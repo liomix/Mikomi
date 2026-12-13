@@ -129,7 +129,7 @@ fun BottomNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(BottomNavigationBarDefaults.Height)
-                .shadow(elevation = 10.dp, shape = CircleShape),
+                .shadow(elevation = Theme.elevation.floating, shape = CircleShape),
         ) {
             Glass(
                 role = GlassRole.Bar,

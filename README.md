@@ -63,7 +63,7 @@ Mikomi/
 ## 3. UI 链路：七层，只准往下看
 
 ```
-① core:designsystem        设计令牌：色板、字阶、形状、间距、图标尺寸、动效、玻璃
+① core:designsystem        设计令牌：色板、字阶、形状、间距、图标尺寸、动效、玻璃、投影
         ↓
 ② core:component           基础通用组件：零业务语义
         ↓
@@ -82,7 +82,7 @@ Mikomi/
 
 | 层 | 现有 | 不许出现 | 一句话判定 |
 |---|---|---|---|
-| ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
+| ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Elevation` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
 | ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
@@ -132,6 +132,16 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 **浮层不等于 `Container`。** `Container` 是卡片的化身，默认就跟着卡片透明度；要做「毛玻璃但不跟设置」的东西，直接 `Glass(role = Overlay)` 自己排内容，别拿 `Container` 再想办法盖掉它的 alpha。
 
+**投影只有两档。** `Elevation.subtle`（1dp，滑块压着轨道那种）与 `.floating`（10dp，底栏、搜索建议、提示条）。
+它是**高度差的语言**：一块面要说明自己离开了原位才配拿投影，贴在同一面上的不用。组件里不再出现裸 `10.dp`。
+
+两个用法上的坑（都踩过）：
+
+- 投影必须挂在**淡入淡出图层的外面**。`AnimatedVisibility` 的 alpha / scale 会给内容套一层自带边界的图层，
+  投影落在里面会被那层边界切平，模糊的边变成直角。
+- 挂在外面的代价是它不跟着淡出，所以退场时要自己把 elevation 动画到 0（`Toast` 就是这么做的），
+  否则内容透明了影子还压在那儿。
+
 **一套动效。** `Motion` 只放跨页面必须一致的三档：`revealMs` / `quickMs` / `standardMs` 与曲线。曲线写 `CubicBezierEasing` 的控制点而不是 `FastOutSlowIn` 这类名字——预置曲线会随版本变。
 
 **日夜擦除。** 切主题时先抓一帧旧画面，换完主题按圆形从点击处擦掉旧画面。抓帧、锚点、遮罩都在 app 层编排，`core:component-pro` 只提供 `RevealOverlay` 与 `DayNightSwitch` 接口；页面只上交「切到哪、从哪个点长出来」。
@@ -168,6 +178,62 @@ LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarInset.current +
 - 拖动时胶囊中心直接取手指横坐标，中途叠 `4t(1-t)` 的鼓包——「液体」只有这两件事，没有第二套动画。
 - 手势用 `awaitHorizontalTouchSlopOrCancellation`：只接管横向，纵向还给外层滚动；越过阈值前不抢点击。
 
+### 底栏会因三种原因消失，所以显隐只有一个所有者
+
+| 情况 | 谁决定 | 什么时候收回来 |
+|---|---|---|
+| 二级页（详情 / 播放 / 设置） | 路由（`topLevelIndex < 0`） | 不回来，直到退出这一页 |
+| 巡礼页沉浸 | 页面申请（进页 2 秒后） | 用户按返回，或离开这一页 |
+| 指示器 / 返回键叫出来 | 宿主（`barPeek`） | 2 秒后自动收 |
+
+页面**不持有**「栏现在看不看得见」：它只申请沉浸（`onImmersiveChange`）、读事实（`barVisible`）、
+提请求（`onRevealBar`）。在页面里再存一份就会有两套真相 —— 返回键拉起的栏，页面还以为自己是沉浸的，
+指示器该不该摆也就判错了。
+
+滑走 / 滑回走 `Theme.motion.standardMs` 的位移 + 渐隐，不是 `if (showBar)` 硬切。
+`LocalBottomBarInset` **不跟着动画**：那是内容留白，逐帧改会让列表每帧重新测量。
+
+### 返回键：一个决定者，页面可以让开
+
+`BackHandler` 是**后注册者优先**。这条返回的注册位置是实测定下来的，不是猜的：
+
+- 写在 `NavHost` **之前** → 被导航库那条吃掉（首页 → 巡礼页时返回栈有两层，它是启用的），
+  表现是「在巡礼页按返回直接跳回首页」，自己的代码一行都没跑；
+- 写在 `NavHost` **之后** → 轮到它了，但巡礼页自己那条（"搜索开着先收起搜索"）又抢不到。
+
+所以：**宿主的那条写在 `NavHost` 之后**，页面要自己吃返回时用 `onBackTakenChange` 把宿主**让开**：
+
+```kotlin
+// app
+BackHandler(enabled = !mapTakesBack) {
+    when {
+        !isTopLevel     -> navController.popBackStack()   // 二级页：退出这一页
+        !showBar        -> barPeek = true                // 巡礼页：先把底栏还给你，看一眼
+        toast.isVisible -> { toast.dismiss(); activity?.finish() }
+        else            -> toast.show("再按一次退出")
+    }
+}
+
+// 巡礼页（feature/map）
+BackHandler(enabled = searchingActive && !loading) { collapse() }
+LaunchedEffect(searchingActive) { onBackTakenChange(searchingActive) }
+```
+
+导航库自己那条另用 `navController.enableOnBackPressed(false)` 关掉，避免两个决定者。
+
+| 第几次 | 当时的样子 | 动作 |
+|---|---|---|
+| 1 | 底栏藏着 | 叫出来**看一眼**：和指示器同一条路，2 秒后自己收回去 |
+| 1 | 底栏在 | 弹「再按一次退出」，提示还挂着时再按就真退 |
+| 2 | 提示还在屏幕上 | `activity.finish()` |
+
+两条容易写错的地方，都踩过：
+
+- **叫回底栏别做成「粘住」**。做成粘住就得再补一套「什么时候恢复沉浸」，而且它和指示器的行为不一致 ——
+  同一个人点了两种入口，得到两种结果。
+- **「再按一次」的窗口别另开计时器**。用**提示自己的可见性**当窗口：提示还挂在屏幕上就是「已经提醒过了」。
+  两个计时器一定会错位 —— 提示还在、2 秒窗口已经过期，于是又弹一次，永远退不出去。
+
 ## 6. 每个 feature 内部长什么样
 
 ```
@@ -201,8 +267,8 @@ feature/home/
 
   `web/` 是**模块内的特殊一层**：它不并入 `com.liomix…` 包树（`package web`），也不下沉到
   `core:*` —— 这套「往别人页面里注入脚本」的做法只服务这一张地图，换个站点整段都要重写。
-- 它会**进入沉浸**：进页 2 秒后把底栏藏起来，底部留一个 `Indicator` 作「叫回底栏」的入口；
-  沉浸状态交给宿主（`mapSection(onImmersiveChange = …)`），底栏显隐仍由 `app` 决定。
+- 它会**进入沉浸**：进页 2 秒后申请宿主把底栏藏起来，底部留一个 `Indicator`（假玻璃薄片）
+  作「叫回底栏」的入口。页面只管申请与请求，显隐、自动收回、返回键都归 `app`（见 §5）。
 - 顶部也是沉浸的：地图铺到状态栏底下（只有搜索框按 `statusBars` 避让），同时把状态栏图标
   临时转成深色 —— 地图永远是浅色底，深色主题下系统给的浅色图标压上去看不见。离页写回原值。
 - 搜索框与底部指示器都**等地图就绪才出现**：加载期间站点自己的头部还没被样式藏掉，

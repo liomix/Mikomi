@@ -6,6 +6,12 @@ import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -55,9 +61,6 @@ private const val MAP_URL = "https://www.anitabi.cn/map?c=138.5098%2C37.2073&z=5
 /** 进页后多久进入沉浸（把底栏藏起来）：留两秒让人先看清这是地图 */
 private const val IMMERSE_DELAY_MILLIS = 2_000L
 
-/** 指示器唤出底栏后多久自动收起 */
-private const val NAV_BAR_RESTORE_DELAY_MILLIS = 2_000L
-
 /** 输入防抖：检索在页面内完成，防抖只为少跨几次 JSBridge */
 private const val SEARCH_DEBOUNCE_MILLIS = 240L
 
@@ -85,9 +88,9 @@ private val MapBackground = Color(0xFF9DDBF1)
  *
  * 三件需要解释的事：
  *
- * 1. **沉浸**：进页 2 秒后把应用底栏藏起来（[onImmersiveChange] 交给宿主），地图因此
- *    铺满整屏；底部的 [Indicator] 是「底栏还能叫回来」的唯一线索，点它临时唤出、
- *    2 秒后自动再收起。
+ * 1. **沉浸**：进页 2 秒后申请宿主把应用底栏藏起来（[onImmersiveChange]），地图因此
+ *    铺满整屏。底栏**显隐归宿主**：指示器只提请求（[onRevealBar]），是否显示由 [barVisible]
+ *    告诉页面 —— 因为返回键也要能叫回底栏，页面不该有第二份显隐状态。
  * 2. **加载遮罩不等于 `onPageFinished`**：文档到齐时地图还是空白的，站点原本用浅蓝
  *    启动页盖住这段空窗；启动页被藏之后由我们接住，所以用 [Loading] 盖到「地图真画出来」。
  * 3. **键盘避让**：搜索态之外给地图加 `imePadding` —— WebView 只有自身尺寸变了，才会
@@ -100,6 +103,9 @@ private val MapBackground = Color(0xFF9DDBF1)
 fun MapScreen(
     onAnimeClick: (String) -> Unit,
     onImmersiveChange: (Boolean) -> Unit = {},
+    barVisible: Boolean = true,
+    onRevealBar: () -> Unit = {},
+    onBackTakenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -118,24 +124,21 @@ fun MapScreen(
     var searching by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
 
-    // 沉浸：进页 2 秒后藏底栏；指示器点按临时唤出，2 秒后自动收起
-    var immersive by remember { mutableStateOf(false) }
-    var navBarTemp by remember { mutableStateOf(false) }
+    // 沉浸：进页 2 秒后申请宿主把底栏藏起来。
+    //
+    // 之后**不再持有**「底栏现在看不看得见」：返回键也要能把栏叫回来，两处各存一份状态
+    // 迟早对不上（比如返回键拉起的栏，页面这边还以为自己是沉浸的）。
+    // 所以页面只发申请（`onImmersiveChange`）、只读事实（[barVisible]）、只提请求（[onRevealBar]）。
     LaunchedEffect(Unit) {
         delay(IMMERSE_DELAY_MILLIS)
-        immersive = true
         onImmersiveChange(true)
-    }
-    LaunchedEffect(navBarTemp) {
-        if (navBarTemp) {
-            delay(NAV_BAR_RESTORE_DELAY_MILLIS)
-            navBarTemp = false
-            onImmersiveChange(true)
-        }
     }
     // 离开页面必须把底栏还回去，否则其它页面会带着「沉浸」进来
     DisposableEffect(Unit) {
-        onDispose { onImmersiveChange(false) }
+        onDispose {
+            onImmersiveChange(false)
+            onBackTakenChange(false)
+        }
     }
 
     // 面板会被「加载中」卸下，焦点也跟着丢；不主动清掉 focused 的话，加载结束后会凭空
@@ -176,7 +179,11 @@ fun MapScreen(
 
     // 搜索态优先吃掉返回键：先收起搜索，而不是直接离开巡礼页。
     // 加载期间搜索框不在屏幕上，返回键就该直接离开 —— 否则会「按了没反应」（收起了一个看不见的面板）
+    //
+    // 但按下顺序上宿主的处理器更靠后（它必须压在导航库上面），所以这里还要**告诉宿主让开**：
+    // 否则搜索态下按返回会被宿主的「再按一次退出」截走。谁吃这一下，只能由页面说了算。
     BackHandler(enabled = searchingActive && !loading) { collapse() }
+    LaunchedEffect(searchingActive) { onBackTakenChange(searchingActive) }
 
     // 面板底边（px，相对本 Box）：点空白的判定范围从这里往下，不能盖住输入框与建议条目
     var panelBottomPx by remember { mutableIntStateOf(0) }
@@ -256,19 +263,23 @@ fun MapScreen(
             )
         }
 
-        // 沉浸中的常驻指示器：地图模式式的底部薄片，是「如何再显示底栏」的可发现入口。
-        // 加载中不摆：那时候屏幕上只有遮罩，没有可沉浸的画面，摆个「叫回底栏」的把手只是噪音
-        if (!loading && immersive && !navBarTemp) {
-            Indicator(
-                onClick = {
-                    navBarTemp = true
-                    onImmersiveChange(false)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = Theme.spacing.sm),
-            )
+        // 底栏藏起来时才有这条薄片：它是「怎么把底栏叫回来」的唯一可见入口。
+        // 加载中不摆 —— 那时屏幕上只有遮罩，没有可沉浸的画面，摆个把手只是噪音。
+        //
+        // 淡入淡出而不是硬切：它出现/消失的那一帧，正好是底栏滑走/滑回的那一帧，
+        // 两条动画叠着走，看起来才是「换了个把手」而不是「换了张图」
+        AnimatedVisibility(
+            visible = !loading && !barVisible,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = Theme.spacing.sm),
+            enter = fadeIn(tween(Theme.motion.quickMs)) +
+                slideInVertically(tween(Theme.motion.quickMs)) { height -> height / 2 },
+            exit = fadeOut(tween(Theme.motion.quickMs)) +
+                slideOutVertically(tween(Theme.motion.quickMs)) { height -> height / 2 },
+        ) {
+            Indicator(onClick = onRevealBar)
         }
 
         // 搜索面板最后声明，且**等地图就绪才出现**：加载期间站点自己的头部还在

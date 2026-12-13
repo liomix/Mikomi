@@ -74,7 +74,7 @@ fun MapSearchSuggestions(
             .heightIn(max = SuggestionListMaxHeight),
         shape = RoundedCornerShape(Theme.spacing.lg),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 10.dp,
+        shadowElevation = Theme.elevation.floating,
     ) {
         when {
             hits.isNotEmpty() -> {

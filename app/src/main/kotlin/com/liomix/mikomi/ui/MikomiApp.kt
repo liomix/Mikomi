@@ -1,13 +1,26 @@
 package com.liomix.mikomi.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +38,8 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.liomix.mikomi.core.component.Toast
+import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
@@ -48,7 +63,14 @@ import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** 巡礼页点一下指示器（或按一次返回）把底栏叫出来后，停多久再自动收回 */
+private const val BAR_PEEK_MILLIS = 2_000L
+
+/** 退出提示。只说接下来会发生什么，不解释 */
+private const val EXIT_HINT = "再按一次退出"
 
 /** 擦除遮罩要的那一帧、锚点，以及过渡期间画在遮罩上面的图标 */
 private data class DayNightReveal(
@@ -154,9 +176,30 @@ private fun AppNavigation() {
 
     // 详情 / 播放 / 设置是二级页，不显示底栏；巡礼页会自己进入沉浸，也把底栏收起来
     val topLevelIndex = currentDestination.topLevelIndex()
-    var mapImmersive by remember { mutableStateOf(false) }
-    val showBar = topLevelIndex >= 0 && !mapImmersive
+    val isTopLevel = topLevelIndex >= 0
 
+    // ## 底栏显隐：两种「不显示」分开记
+    // - mapImmersive：巡礼页**申请**的沉浸（页面自己发，进页两秒后），一直有效；
+    // - barPeek：**临时**叫出来看一眼（指示器点一下），过两秒自己收回。
+    //
+    // 页面那边不存自己是不是沉浸的：返回键也能把栏叫回来，两份状态一定会分叉。
+    var mapImmersive by remember { mutableStateOf(false) }
+    var barPeek by remember { mutableStateOf(false) }
+    // 巡礼页宣布「这一下返回归我」（搜索开着要收起搜索）。宿主据此让开，
+    // 否则它的处理器注册得更晚、会把页面那一下抢走
+    var mapTakesBack by remember { mutableStateOf(false) }
+    LaunchedEffect(barPeek) {
+        if (barPeek) {
+            delay(BAR_PEEK_MILLIS)
+            barPeek = false
+        }
+    }
+    val showBar = isTopLevel && (!mapImmersive || barPeek)
+
+    // ## 返回键：一级页接管，二级页照旧 popBackStack
+    // 一次一级页的返回只做一件事：先「把底栏还给你」，再说「再按一次退出」，最后才真的走。
+    val toast = rememberToastState()
+    val activity = LocalActivity.current
     CompositionLocalProvider(LocalBottomBarInset provides bottomBarInset(showBar)) {
         // 内容铺满整个窗口：状态栏、刘海、手势条由各页自己避让。
         //
@@ -182,8 +225,11 @@ private fun AppNavigation() {
                 )
                 mapSection(
                     onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    // 巡礼页把地图铺满整屏时会藏起底栏；沉浸状态由页面持有，宿主只负责显隐
+                    // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
                     onImmersiveChange = { mapImmersive = it },
+                    barVisible = showBar,
+                    onRevealBar = { barPeek = true },
+                    onBackTakenChange = { mapTakesBack = it },
                 )
                 profileSection(
                     onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
@@ -203,9 +249,47 @@ private fun AppNavigation() {
                 themeSection(onBack = { navController.popBackStack() })
             }
 
+            // ## 返回键只有一个决定者
+            // 这条必须写在 `NavHost` **之后**：`BackHandler` 是后注册者优先，
+            // 写在前面会被导航库那条（首页 → 巡礼页时返回栈有两层，它是启用的）先吃掉，
+            // 表现为「在巡礼页按返回，直接跳回首页」。
+            // 代价是巡礼页自己的「先收起搜索」抢不到 —— 所以它用 [mapTakesBack] 让宿主让开，
+            // 那一小段时间由页面全权处理。
+            DisposableEffect(navController) {
+                navController.enableOnBackPressed(false)
+                onDispose { navController.enableOnBackPressed(true) }
+            }
+            BackHandler(enabled = !mapTakesBack) {
+                when {
+                    // 二级页：这一下就是退出这一页
+                    !isTopLevel -> navController.popBackStack()
+                    // 底栏藏着：不是「要退出」，是「让我先看见壳」。走和指示器**同一条路** ——
+                    // 都是「看一眼就走」，两秒后自己收回去，不会留在屏幕上
+                    !showBar -> barPeek = true
+                    // 提示还挂在屏幕上 = 「已经提醒过一次了」。用**提示自己的可见性**当窗口，
+                    // 而不是另开一个计时器：两个计时器一定会错位（提示还在、窗口已经过了，
+                    // 于是又弹一次，永远退不出去）
+                    toast.isVisible -> {
+                        toast.dismiss()
+                        activity?.finish()
+                    }
+                    else -> toast.show(EXIT_HINT)
+                }
+            }
+
             // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，
             // 玻璃也就永远透不出「从底下过去的东西」。各页该留的底边留白由 LocalBottomBarInset 给
-            if (showBar) {
+            //
+            // 滑走 / 滑回，不是凭空出现：底栏是「壳」，它有走向。时长取动效令牌的默认过渡 ——
+            // `LocalBottomBarInset` 不跟着动画（那是内容留白，逐帧改会让列表每帧重新测量）
+            AnimatedVisibility(
+                visible = showBar,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(Theme.motion.standardMs)) { height -> height } +
+                    fadeIn(tween(Theme.motion.standardMs)),
+                exit = slideOutVertically(tween(Theme.motion.standardMs)) { height -> height } +
+                    fadeOut(tween(Theme.motion.standardMs)),
+            ) {
                 BottomNavigationBar(
                     items = TopLevelDestination.items,
                     selectedIndex = topLevelIndex,
@@ -217,9 +301,18 @@ private fun AppNavigation() {
                             restoreState = true
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+
+            // 退出提示浮在底栏**上方**：`LocalBottomBarInset` 就是「底栏占了多少」，
+            // 栏在时它让开，栏不在时它落回手势条上面 —— 不用这里再判断一次显隐
+            Toast(
+                state = toast,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = LocalBottomBarInset.current + Theme.spacing.md),
+            )
         }
     }
 }

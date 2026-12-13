@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +55,7 @@ object ToastDefaults {
 
     /** 最宽 320dp：一句提示不该横贯整屏，也不该被压成一条竖排的字柱 */
     val MaxWidth = 320.dp
+
 }
 
 /**
@@ -144,9 +146,23 @@ fun Toast(
     // 提示是「别处发生了一件事」的通知，读屏要主动念，不能等人摸到它
     val announce = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 
+    // 投影自己淡到 0，而不是跟着节点一起被撤掉：它在入场退场图层的**外面**（放里面会被那层
+    // 的边界把模糊切平，露出直角），所以得单独给它一条与淡出同步的动画 ——
+    // 否则退场时内容已经透明了，影子还实打实压在那儿，收尾那一下会很硬
+    val elevation by animateDpAsState(
+        targetValue = if (state.isVisible) Theme.elevation.floating else 0.dp,
+        animationSpec = tween(Theme.motion.quickMs),
+        label = "toast-elevation",
+    )
+
     AnimatedVisibility(
         visible = state.isVisible,
-        modifier = modifier.then(announce),
+        // 投影必须挂在这一层，也就是入场/退场图层的**外面**：
+        // 缩放和淡入淡出会给内容套一层自带边界的图层，投影留在里面就会被那层边界切平 ——
+        // 露出直角的边，看起来像「有棱角」
+        modifier = modifier
+            .shadow(elevation = elevation, shape = CircleShape)
+            .then(announce),
         enter = fadeIn(tween(Theme.motion.quickMs)) +
             scaleIn(tween(Theme.motion.quickMs), initialScale = 0.92f),
         exit = fadeOut(tween(Theme.motion.quickMs)) +
@@ -158,12 +174,7 @@ fun Toast(
 
 @Composable
 private fun ToastBubble(text: String, round: Int) {
-    Box(
-        modifier = Modifier
-            .widthIn(max = ToastDefaults.MaxWidth)
-            // 高度差只能由玻璃身下这一层给：Glass 自己只管材质，不说自己浮着
-            .shadow(elevation = 10.dp, shape = CircleShape),
-    ) {
+    Box(modifier = Modifier.widthIn(max = ToastDefaults.MaxWidth)) {
         Glass(
             role = GlassRole.Overlay,
             shape = CircleShape,

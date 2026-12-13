@@ -20,6 +20,7 @@ fun Theme(
     themeMode: ThemeMode = ThemeMode.System,
     hue: Int = Hue.Default,
     glass: GlassSpec = GlassSpec.Solid,
+    elevation: Elevation = Elevation.Default,
     motion: Motion = Motion.Default,
     content: @Composable () -> Unit,
 ) {
@@ -41,6 +42,7 @@ fun Theme(
         LocalHue provides accentHue,
         LocalGlass provides glass,
         LocalMotion provides motion,
+        LocalElevation provides elevation,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -75,6 +77,10 @@ object Theme {
      */
     val accent: Color
         @Composable @ReadOnlyComposable get() = accentColor(LocalHue.current)
+
+    /** 投影档位：`Theme.elevation.floating` / `.subtle` */
+    val elevation: Elevation
+        @Composable @ReadOnlyComposable get() = LocalElevation.current
 
     /** 动效令牌：`Theme.motion.revealMs` / `.revealEasing` */
     val motion: Motion

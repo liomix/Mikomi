@@ -43,7 +43,10 @@ class UserSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
-    /** 色相只存 0..359，脏数据进不来（滑杆拖到 360 会被折回 0）。 */
+    /**
+     * 色相只存 0..359。这里的折回纯粹是脏数据兜底（外面传 400 存成 40），
+     * 正常路径不会触发：主题页的滑杆自己就停在 0..359，不会再送出 360。
+     */
     suspend fun setAccentHue(hue: Int) {
         dataStore.edit { it[Keys.ACCENT_HUE] = ((hue % 360) + 360) % 360 }
     }

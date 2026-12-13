@@ -77,7 +77,7 @@ fun ThemeContent(
 
     // 落盘是异步的：等传回来的值追上草稿再清，否则会闪回旧值再跳一次
     LaunchedEffect(hue) {
-        if (draftHue?.roundToInt()?.mod(360) == hue) draftHue = null
+        if (draftHue?.roundToInt() == hue) draftHue = null
     }
     LaunchedEffect(cardTransparency) {
         if (draftCard?.roundToInt() == cardTransparency) draftCard = null
@@ -87,8 +87,9 @@ fun ThemeContent(
     }
 
     val hueNow = draftHue ?: hue.toFloat()
-    // 360 折回 0：色相环首尾是同一个颜色
-    val previewHue = hueNow.roundToInt().mod(360)
+    // 值域就是 0..Hue.Max(359)，**不做 360 折回**：折回会让拖到右端的瞬间整屏跳成红色，
+    // 松手后滑块又从右端弹回左端 —— 两端是色相环上同一个颜色，但在滑杆上是两个位置，得分开站住
+    val previewHue = hueNow.roundToInt().coerceIn(Hue.Min, Hue.Max)
     val cardPercent = draftCard ?: cardTransparency.toFloat()
     val barPercent = draftBar ?: barTransparency.toFloat()
     val previewGlass = remember(cardPercent, barPercent) {
@@ -160,10 +161,12 @@ fun ThemeContent(
                     }
                     Spacer(Modifier.height(Theme.spacing.sm))
                     ProgressBar(
-                        progress = hueNow / 360f,
-                        onProgressChange = { draftHue = it * 360f },
+                        // 滑杆的值域与色相的值域对齐（0..359 ↔ 0..1），两端都刚好落在头上：
+                        // 用 360 当分母的话，存下来的 359 只能走到 99.7%，松手会往里缩一点点
+                        progress = hueNow / Hue.Max.toFloat(),
+                        onProgressChange = { draftHue = it * Hue.Max },
                         onProgressChangeFinished = {
-                            draftHue?.let { onHueChange(it.roundToInt().mod(360)) }
+                            draftHue?.let { onHueChange(it.roundToInt().coerceIn(Hue.Min, Hue.Max)) }
                         },
                         brush = spectrum,
                         height = ProgressBarDefaults.TallHeight,

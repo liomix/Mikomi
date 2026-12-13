@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.sp
  * 改动只在 Material3 默认字阶上收紧字重与行高 —— 流媒体界面信息密度高，
  * 默认字重偏轻、行高偏松，看起来像文档而不像首页。
  */
-internal val MikomiTypography = Typography().run {
+internal val defaultTypography = Typography().run {
     copy(
         displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
         headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold),

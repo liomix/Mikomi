@@ -1,7 +1,6 @@
 package com.liomix.mikomi.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +30,8 @@ import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
 import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Motion
+import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.detail.DetailRoute
@@ -47,12 +47,6 @@ import com.liomix.mikomi.feature.settings.ThemeRoute
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
 import kotlinx.coroutines.launch
-
-/**
- * 圆形擦除的时长。Telegram 用 400ms，这里放慢到 560ms：
- * 擦除的半径要扫过整屏，400ms 下边缘走得太快，几乎看不清是「从图标长出来的」。
- */
-private const val RevealDurationMs = 560
 
 /** 擦除遮罩要的那一帧、锚点，以及过渡期间画在遮罩上面的图标 */
 private data class DayNightReveal(
@@ -103,10 +97,11 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                     revealProgress.snapTo(0f)
                     revealProgress.animateTo(
                         targetValue = 1f,
+                        // 擦除跑在 Theme 之外（遮罩要盖住整棵树），所以取令牌默认值；
+                        // 要按宿主覆盖动效，得把 switcher 挪进 Theme 内部
                         animationSpec = tween(
-                            durationMillis = RevealDurationMs,
-                            // Telegram Easings.easeInOutQuad 的同一组控制点
-                            easing = CubicBezierEasing(0.455f, 0.03f, 0.515f, 0.955f),
+                            durationMillis = Motion.Default.revealMs,
+                            easing = Motion.Default.revealEasing,
                         ),
                     )
                     reveal = null
@@ -117,7 +112,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 
     CompositionLocalProvider(LocalDayNightSwitch provides switcher) {
         Box(modifier = Modifier.fillMaxSize()) {
-            MikomiTheme(
+            Theme(
                 themeMode = settings.themeMode,
                 hue = settings.accentHue,
                 // 透明度换算成玻璃档位这一步属于设计系统的规则，这里只递百分数

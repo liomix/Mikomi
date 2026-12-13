@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
  *
  * 卡片走 medium(12)，整屏大图走 extraLarge(24)，按钮走 small(8)。
  */
-internal val MikomiShapes = Shapes(
+internal val defaultShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),

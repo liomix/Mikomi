@@ -14,7 +14,7 @@ import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.BaseScreen
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.ThemeMode
@@ -36,8 +36,8 @@ fun SettingsContent(
         modifier = modifier,
         topBar = { TopBar(title = "设置", onBack = onBack) },
         contentPadding = PaddingValues(
-            horizontal = MikomiTheme.spacing.lg,
-            vertical = MikomiTheme.spacing.md,
+            horizontal = Theme.spacing.lg,
+            vertical = Theme.spacing.md,
         ),
     ) {
         Container(
@@ -47,7 +47,7 @@ fun SettingsContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MikomiTheme.spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

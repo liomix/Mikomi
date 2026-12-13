@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 /**
  * 一个 tab 只描述「长什么样」，不描述「去哪里」。
@@ -41,7 +41,7 @@ fun BottomNavigationBar(
 ) {
     // 底栏盖在内容上方，所以用玻璃材质：底色让出来，圆角在屏幕边缘没有意义，取直角
     Glass(
-        alpha = MikomiTheme.glass.barAlpha,
+        alpha = Theme.glass.barAlpha,
         modifier = modifier.fillMaxWidth(),
         shape = RectangleShape,
     ) {

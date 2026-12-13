@@ -16,10 +16,11 @@ import com.liomix.mikomi.core.model.ThemeMode
  * 一旦开启，色相旋钮在 Android 12+ 上就完全失效 —— 两套机制会互相顶掉，只能选一个。
  */
 @Composable
-fun MikomiTheme(
+fun Theme(
     themeMode: ThemeMode = ThemeMode.System,
-    hue: Int = MikomiHue.Default,
+    hue: Int = Hue.Default,
     glass: GlassSpec = GlassSpec.Solid,
+    motion: Motion = Motion.Default,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -28,31 +29,33 @@ fun MikomiTheme(
         ThemeMode.Dark -> true
     }
 
-    val accentHue = MikomiHue.normalize(hue)
+    val accentHue = Hue.normalize(hue)
     val colorScheme = remember(accentHue, darkTheme) {
         if (darkTheme) darkScheme(accentHue) else lightScheme(accentHue)
     }
 
     CompositionLocalProvider(
         LocalSpacing provides Spacing.Default,
-        LocalIconSize provides IconSize.Medium,
-        LocalMikomiHue provides accentHue,
+        // 普通图标默认 24（Large）：20 只留给「次要行尾」那种降一档的场合
+        LocalIconSize provides IconSize.Large,
+        LocalHue provides accentHue,
         LocalGlass provides glass,
+        LocalMotion provides motion,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = MikomiTypography,
-            shapes = MikomiShapes,
+            typography = defaultTypography,
+            shapes = defaultShapes,
             content = content,
         )
     }
 }
 
 /**
- * MaterialTheme 之外的令牌都从这里取：`MikomiTheme.spacing.lg`、`MikomiTheme.hue`。
+ * MaterialTheme 之外的令牌都从这里取：`Theme.spacing.lg`、`Theme.hue`、`Theme.motion`。
  * 颜色和字体照旧走 `MaterialTheme.colorScheme` / `MaterialTheme.typography`，不另起一套。
  */
-object MikomiTheme {
+object Theme {
     val spacing: Spacing
         @Composable @ReadOnlyComposable get() = LocalSpacing.current
 
@@ -60,9 +63,9 @@ object MikomiTheme {
         @Composable @ReadOnlyComposable get() = LocalIconSize.current
 
     val hue: Int
-        @Composable @ReadOnlyComposable get() = LocalMikomiHue.current
+        @Composable @ReadOnlyComposable get() = LocalHue.current
 
-    /** 玻璃材质的当前档位：`MikomiTheme.glass.cardAlpha` / `.barAlpha` */
+    /** 玻璃材质的当前档位：`Theme.glass.cardAlpha` / `.barAlpha` */
     val glass: GlassSpec
         @Composable @ReadOnlyComposable get() = LocalGlass.current
 
@@ -71,6 +74,10 @@ object MikomiTheme {
      * 图标、指示条这类非文字元素用它 —— 否则切明暗时它们会先换色再等背景跟上。
      */
     val accent: Color
-        @Composable @ReadOnlyComposable get() = accentColor(LocalMikomiHue.current)
+        @Composable @ReadOnlyComposable get() = accentColor(LocalHue.current)
+
+    /** 动效令牌：`Theme.motion.revealMs` / `.revealEasing` */
+    val motion: Motion
+        @Composable @ReadOnlyComposable get() = LocalMotion.current
 }
 

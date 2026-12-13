@@ -16,7 +16,7 @@ import kotlin.math.sin
  * 所有品牌色都由它派生，不维护第二套配色表 —— 与参考项目 Pavo 的 `--hue` 同一个思路：
  * 换色相整站跟着换，浅色/深色各自一套明度，色相不参与明暗判断。
  */
-object MikomiHue {
+object Hue {
     /** 默认色相与应用里 `UserSettings.accentHue` 的默认值同源，改一处即可 */
     const val Default = DefaultAccentHue
     const val Min = 0
@@ -37,7 +37,7 @@ object MikomiHue {
     }
 }
 
-val LocalMikomiHue = staticCompositionLocalOf { MikomiHue.Default }
+val LocalHue = staticCompositionLocalOf { Hue.Default }
 
 /**
  * 装饰性品牌色：明暗共用一档，不跟明暗翻转。
@@ -87,7 +87,7 @@ private fun encode(linear: Double): Float {
     return encoded.coerceIn(0.0, 1.0).toFloat()
 }
 
-private fun shift(hue: Int, delta: Int): Int = MikomiHue.normalize(hue + delta)
+private fun shift(hue: Int, delta: Int): Int = Hue.normalize(hue + delta)
 
 // ============================================================
 // 语义色：不跟旋钮走

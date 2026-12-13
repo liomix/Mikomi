@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.BaseScreen
 import com.liomix.mikomi.core.layout.shell.TopBar
 
@@ -48,7 +48,7 @@ fun ProfileContent(
             text = "我的",
             style = MaterialTheme.typography.headlineMedium,
         )
-        Spacer(Modifier.height(MikomiTheme.spacing.md))
+        Spacer(Modifier.height(Theme.spacing.md))
         Text(
             text = "账号与追番的汇总页：登录状态、收藏的作品、最近的观看记录，" +
                 "以及右上角通往设置的入口。",

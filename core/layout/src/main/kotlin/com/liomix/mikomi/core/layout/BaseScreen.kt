@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 /**
  * 页面骨架：底色 + 顶栏槽位 + 内容区，三件事只在这里做一次。
@@ -27,8 +27,8 @@ import com.liomix.mikomi.core.designsystem.MikomiTheme
 fun BaseScreen(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
-    contentPadding: PaddingValues = PaddingValues(horizontal = MikomiTheme.spacing.lg),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(MikomiTheme.spacing.md),
+    contentPadding: PaddingValues = PaddingValues(horizontal = Theme.spacing.lg),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Theme.spacing.md),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(

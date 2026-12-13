@@ -14,14 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 /**
  * 容器：一块玻璃面，圆角、内边距齐全，纵向堆放内容。
  *
  * 全 App 唯一允许「自己决定底色和圆角」的地方 —— 页面里想要一张卡就套它，
  * 而不是各自 `Surface(color = ..., shape = ...)` 重写一遍。底色是玻璃材质，
- * 透明度跟着设置走（`MikomiTheme.glass.cardAlpha`），换材质只改 `Glass` 一处。
+ * 透明度跟着设置走（`Theme.glass.cardAlpha`），换材质只改 `Glass` 一处。
  *
  * 需要点击时传 [onClick]：走 `clickable`，ripple 裁在圆角里，角色与最小触控区都在。
  *
@@ -51,8 +51,8 @@ import com.liomix.mikomi.core.designsystem.MikomiTheme
 fun Container(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
-    alpha: Float = MikomiTheme.glass.cardAlpha,
-    contentPadding: PaddingValues = PaddingValues(MikomiTheme.spacing.lg),
+    alpha: Float = Theme.glass.cardAlpha,
+    contentPadding: PaddingValues = PaddingValues(Theme.spacing.lg),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {

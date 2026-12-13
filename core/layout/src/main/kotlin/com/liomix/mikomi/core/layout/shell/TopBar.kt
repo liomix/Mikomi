@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 private val TopBarHeight: Dp = 56.dp
 private val SlotSize: Dp = 48.dp
@@ -45,7 +45,7 @@ fun TopBar(
         modifier = modifier
             .fillMaxWidth()
             .height(TopBarHeight)
-            .padding(horizontal = MikomiTheme.spacing.xs),
+            .padding(horizontal = Theme.spacing.xs),
     ) {
         if (onBack != null) {
             IconButton(

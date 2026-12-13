@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 /**
  * 唯一的图标渲染入口：尺寸只从 IconSize 令牌取，颜色默认跟随当前内容色。
@@ -22,7 +22,7 @@ fun MikomiIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
-    size: IconSize = MikomiTheme.iconSize,
+    size: IconSize = Theme.iconSize,
 ) {
     Icon(
         imageVector = source,

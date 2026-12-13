@@ -4,7 +4,7 @@ package com.liomix.mikomi.core.model
  * 主题色相：0..359，只决定「是什么颜色」，明暗由主题的浅色/深色两套色板负责。
  *
  * 放在 model 而不是设计系统里，是因为它要被 DataStore 持久化；
- * 设计系统的 `MikomiHue.Default` 直接引用这个常量，避免两处各写一个 165。
+ * 设计系统的 `Hue.Default` 直接引用这个常量，避免两处各写一个 165。
  */
 const val DefaultAccentHue = 165
 

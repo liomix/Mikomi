@@ -38,8 +38,8 @@ import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.component.LottieIconFrame
 import com.liomix.mikomi.core.component.rememberLottieFrame
 import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.MikomiHue
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Hue
+import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.BaseScreen
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.ThemeMode
@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 /**
  * 主题页：主题色（色相滑杆 + 明暗切换）与透明度两张并列的卡。
  *
- * 滑杆底下铺的就是 `MikomiHue.spectrum()` —— 和主题引擎同一个色板，
+ * 滑杆底下铺的就是 `Hue.spectrum()` —— 和主题引擎同一个色板，
  * 所以「条上看到的颜色」和「选完之后的界面」不存在第二套色值。
  *
  * 明暗那行是**动作**语义：月亮 +「切换到夜间模式」表示点了会变夜间 ——
@@ -97,7 +97,7 @@ fun ThemeContent(
 
     // 预览只重配这一页：拖动时本页按草稿上色，松手才轮到全 App。
     // 这也让下面读到的 colorScheme 就是「拖到哪儿」的那一套，不再需要把预览值另存一份
-    MikomiTheme(
+    Theme(
         themeMode = themeMode,
         hue = previewHue,
         glass = previewGlass,
@@ -106,12 +106,12 @@ fun ThemeContent(
             modifier = modifier,
             topBar = { TopBar(title = "主题", onBack = onBack) },
             contentPadding = PaddingValues(
-                horizontal = MikomiTheme.spacing.lg,
-                vertical = MikomiTheme.spacing.md,
+                horizontal = Theme.spacing.lg,
+                vertical = Theme.spacing.md,
             ),
         ) {
             // 拖滑杆时每帧都会重组，色相环只算一次
-            val spectrum = remember { Brush.horizontalGradient(MikomiHue.spectrum()) }
+            val spectrum = remember { Brush.horizontalGradient(Hue.spectrum()) }
             val goesDark = !themeMode.isDark()
             val switcher = LocalDayNightSwitch.current
             // 0 帧月亮、末帧太阳：帧状态由这一处驱动，内容里与遮罩上面两处共用同一个值
@@ -120,7 +120,7 @@ fun ThemeContent(
             var iconBounds by remember { mutableStateOf(Rect.Zero) }
             // 图标用装饰性品牌色：明暗共用一档。用 primary 的话它两套色板里本就是两个颜色，
             // 无论怎么补间，点一下总归会变一次色
-            val accent = MikomiTheme.accent
+            val accent = Theme.accent
             val cardAlpha = previewGlass.cardAlpha
             // 锚点要抹掉旧图标，用的必须是卡片此刻的混合色：高透明下卡片已经淡向页面底色，
             // 还按 surfaceContainer 去盖就会露出一个灰方块
@@ -141,9 +141,9 @@ fun ThemeContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = MikomiTheme.spacing.lg,
-                            end = MikomiTheme.spacing.lg,
-                            top = MikomiTheme.spacing.lg,
+                            start = Theme.spacing.lg,
+                            end = Theme.spacing.lg,
+                            top = Theme.spacing.lg,
                         ),
                 ) {
                     Row(
@@ -158,7 +158,7 @@ fun ThemeContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(Modifier.height(MikomiTheme.spacing.sm))
+                    Spacer(Modifier.height(Theme.spacing.sm))
                     ProgressBar(
                         progress = hueNow / 360f,
                         onProgressChange = { draftHue = it * 360f },
@@ -169,11 +169,11 @@ fun ThemeContent(
                         height = ProgressBarDefaults.TallHeight,
                         contentDescription = "主题色相",
                     )
-                    Spacer(Modifier.height(MikomiTheme.spacing.lg))
+                    Spacer(Modifier.height(Theme.spacing.lg))
                 }
 
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = MikomiTheme.spacing.lg),
+                    modifier = Modifier.padding(horizontal = Theme.spacing.lg),
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
 
@@ -205,9 +205,9 @@ fun ThemeContent(
                                 onThemeModeChange(target)
                             }
                         }
-                        .padding(horizontal = MikomiTheme.spacing.lg, vertical = MikomiTheme.spacing.lg),
+                        .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.lg),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MikomiTheme.spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
                 ) {
                     Box(
                         modifier = Modifier.onGloballyPositioned {
@@ -244,16 +244,16 @@ fun ThemeContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(MikomiTheme.spacing.lg),
+                        .padding(Theme.spacing.lg),
                 ) {
                     Text(text = "透明度", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(MikomiTheme.spacing.xxs))
+                    Spacer(Modifier.height(Theme.spacing.xxs))
                     Text(
                         text = "越高越透，能看到后面的内容。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(MikomiTheme.spacing.md))
+                    Spacer(Modifier.height(Theme.spacing.md))
                     TransparencyRow(
                         label = "卡片",
                         percent = cardPercent,
@@ -262,7 +262,7 @@ fun ThemeContent(
                             draftCard?.let { onCardTransparencyChange(it.roundToInt()) }
                         },
                     )
-                    Spacer(Modifier.height(MikomiTheme.spacing.md))
+                    Spacer(Modifier.height(Theme.spacing.md))
                     TransparencyRow(
                         label = "导航栏",
                         percent = barPercent,
@@ -298,7 +298,7 @@ private fun TransparencyRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(MikomiTheme.spacing.xs))
+        Spacer(Modifier.height(Theme.spacing.xs))
         ProgressBar(
             progress = percent / 100f,
             onProgressChange = { onPercentChange(it * 100f) },

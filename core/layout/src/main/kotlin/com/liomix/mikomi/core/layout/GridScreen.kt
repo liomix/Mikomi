@@ -9,7 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.liomix.mikomi.core.designsystem.MikomiTheme
+import com.liomix.mikomi.core.designsystem.Theme
 
 private const val HeaderKey = "grid-screen-header"
 
@@ -31,13 +31,13 @@ fun <T> GridScreen(
     topBar: @Composable () -> Unit = {},
     gridCells: GridCells = GridCells.Fixed(2),
     contentPadding: PaddingValues = PaddingValues(
-        start = MikomiTheme.spacing.lg,
-        end = MikomiTheme.spacing.lg,
-        top = MikomiTheme.spacing.sm,
-        bottom = MikomiTheme.spacing.xxl,
+        start = Theme.spacing.lg,
+        end = Theme.spacing.lg,
+        top = Theme.spacing.sm,
+        bottom = Theme.spacing.xxl,
     ),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(MikomiTheme.spacing.lg),
-    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(MikomiTheme.spacing.md),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Theme.spacing.lg),
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(Theme.spacing.md),
     key: ((item: T) -> Any)? = null,
     header: (@Composable () -> Unit)? = null,
 ) {

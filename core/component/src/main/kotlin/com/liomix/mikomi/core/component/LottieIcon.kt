@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 
 /**
@@ -99,6 +101,38 @@ fun LottieIconFrame(
     LottieAnimation(
         composition = composition,
         progress = { frame },
+        modifier = modifier
+            .size(size)
+            .then(if (tint != null) Modifier.tinted(tint) else Modifier)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
+    )
+}
+
+/**
+ * 循环播放：给 [Loading] / [EmptyState] 这类「一直在动」的素材用。
+ *
+ * 和 [LottieIcon] 的分工：那个认「目标帧」，用于状态切换；这个自己驱动帧，一直转。
+ * 帧率与时长由素材自己的 `op / fr` 决定，调用方不写毫秒数。
+ *
+ * [tint] 默认不染色：这几个素材本身就是彩色的（角色皮肤、衣服各有颜色），
+ * 单色化会拍平成一张剪影 —— 那是 `sun_moon` 那种线稿才需要的处理。
+ */
+@Composable
+fun LottieLoop(
+    @RawRes resId: Int,
+    contentDescription: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) {
+    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = LottieConstants.IterateForever,
+    )
+    LottieAnimation(
+        composition = composition,
+        progress = { progress },
         modifier = modifier
             .size(size)
             .then(if (tint != null) Modifier.tinted(tint) else Modifier)

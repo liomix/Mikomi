@@ -13,11 +13,13 @@ import io.github.lyxnx.compose.ui.tablericons.outline.MapPin
 import io.github.lyxnx.compose.ui.tablericons.outline.Palette
 import io.github.lyxnx.compose.ui.tablericons.outline.PlayerPlay
 import io.github.lyxnx.compose.ui.tablericons.outline.Route
+import io.github.lyxnx.compose.ui.tablericons.outline.Search
 import io.github.lyxnx.compose.ui.tablericons.outline.Settings
 import io.github.lyxnx.compose.ui.tablericons.outline.Sparkles
 import io.github.lyxnx.compose.ui.tablericons.outline.Star
 import io.github.lyxnx.compose.ui.tablericons.outline.User
 import io.github.lyxnx.compose.ui.tablericons.outline.Wifi
+import io.github.lyxnx.compose.ui.tablericons.outline.X
 
 /**
  * 图标只有一个出口。换图标库只改这个文件，不动任何页面。
@@ -45,4 +47,6 @@ object IconSource {
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     val Back: ImageVector by lazy { TablerIcons.Outline.ChevronLeft }
     val Forward: ImageVector by lazy { TablerIcons.Outline.ChevronRight }
+    val Search: ImageVector by lazy { TablerIcons.Outline.Search }
+    val Close: ImageVector by lazy { TablerIcons.Outline.X }
 }

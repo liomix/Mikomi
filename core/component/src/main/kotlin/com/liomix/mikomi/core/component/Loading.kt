@@ -1,0 +1,72 @@
+package com.liomix.mikomi.core.component
+
+import androidx.annotation.RawRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.designsystem.Theme
+
+/** 加载动画的默认档位 */
+object LoadingDefaults {
+    /** 64dp：单看是「一小块在动」，铺在整屏中心时又不会碎成一颗小点 */
+    val Size = 64.dp
+}
+
+/**
+ * 加载态：一段循环播放的动画 + 可选的说明文字。
+ *
+ * 素材默认 [R.raw.loading_1]；不同页面想换成自己的那只，直接传 [animationRes]
+ * （巡礼页用 `R.raw.loading_2`）—— 组件不判断「哪个页面该用哪只」，那是页面的知识。
+ *
+ * ## 尺寸与位置
+ * 组件自身**只占内容大小**，不 `fillMaxSize`：调用方给 `Modifier.fillMaxSize()` 它就居中铺满，
+ * 给 `Modifier.size(80.dp)` 它就是一个小角落里的指示器。自带 `fillMaxSize` 的话第二种用法就得先拆掉。
+ *
+ * ## 为什么配文是可选的
+ * 一句话就能解释的加载（「正在搜寻附近的圣地」）比一只转圈的动画更让人安心；
+ * 单纯等一下的场景则不需要多一行字，所以默认不传就没有。
+ *
+ * @param animationRes `res/raw` 下的循环动画
+ * @param size 动画盒子的边长
+ * @param text 动画下方的说明；null 时只有动画
+ */
+@Composable
+fun Loading(
+    modifier: Modifier = Modifier,
+    @RawRes animationRes: Int = R.raw.loading_1,
+    size: Dp = LoadingDefaults.Size,
+    text: String? = null,
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            LottieLoop(
+                resId = animationRes,
+                // 动画本身就是「正在加载」的语义，但读屏拿不到画面，得用文字交代
+                contentDescription = "加载中",
+                size = size,
+            )
+            if (text != null) {
+                Spacer(Modifier.height(Theme.spacing.sm))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}

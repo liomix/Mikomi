@@ -75,7 +75,7 @@ Mikomi/
         ↓
 ⑥ feature/*/  share/       模块私有组件（位置预留，当前没有）
         ↓
-⑦ feature/*/  XxxContent   最终页面
+⑦ feature/*/  XxxScreen    最终页面（拿 ViewModel、拿 Context）
 ```
 
 ④⑤ 在同一个 Gradle 模块里，所以模块级依赖只有 ③→④ 一跳；两者之间的箭头是**拼装顺序**：`shell` 当外框包在外面，骨架决定框里怎么摆。
@@ -83,12 +83,12 @@ Mikomi/
 | 层 | 现有 | 不许出现 | 一句话判定 |
 |---|---|---|---|
 | ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`LottieIcon`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`LottieIcon` / `LottieLoop`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
 | ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
 | ⑥ 模块私有 | 位置保留 | 被别的 feature import | 只有这一个页面用得上吗 |
-| ⑦ 页面 | `XxxContent`：无状态，只吃 `UiState` 和回调 | 直接碰 Repository / 拿 `Context` 做业务 | 能直接 `@Preview` 吗 |
+| ⑦ 页面 | `XxxScreen`：页面本体，版面直接写在这里，可以拿 ViewModel / Context | 被别的 feature import、自己决定跳到哪里 | 是不是这一屏本身 |
 
 ### 三条禁令
 
@@ -150,21 +150,23 @@ LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarInset.current +
 ```
 feature/home/
 ├── HomeNavigation.kt   # @Serializable 路由 + NavGraphBuilder 扩展（对外唯一契约）
-├── HomeScreen.kt       # 有状态：hiltViewModel + collectAsStateWithLifecycle
-├── HomeContent.kt      # 无状态：只吃 UiState 和回调，可直接 @Preview
+├── HomeScreen.kt       # 页面本体：hiltViewModel + 版面，最终页面就是它
 ├── HomeUiState.kt      # 屏幕状态（不可变 data class）
 ├── HomeViewModel.kt    # 组合 Flow → UiState
 └── share/              # ⑥ 本模块私有组件（位置预留）
 ```
 
+**页面就是 `XxxScreen`，不再拆 `XxxContent` 中间层。** 一屏只有一份版面，多拆一层只是让「改一个标题」跨两个文件；
+只有同一套版面要在 `@Preview` 或多种状态之间复用时，才把版面抽成一个无状态函数。
+
 文件平铺在 feature 包根，不再套 `ui/`、`navigation/` 子包——模块名已经说明了身份，多一层只是把路径拉长。唯一例外是 `feature/settings/theme/`：主题是设置里的二级页，单独一个包。
 
-**现阶段是占位态**：`home / map / detail / player` 的 `Content` 只渲染标题 + 一段介绍，`Screen` 保留导航契约的参数签名但暂未接 ViewModel；`map` 只有前三件（无 `UiState` / `ViewModel`）。`profile / settings / settings.theme` 三页是真的。
+**现阶段是占位态**：`home / map / detail / player` 仍是标题 + 一段介绍，`Screen` 保留导航契约的参数签名但暂未接 ViewModel；`map` 只有导航与页面两件（无 `UiState` / `ViewModel`）。`profile / settings / settings.theme` 三页是真的。**全部页面都是单文件，仓库里已经没有 `XxxContent`。**
 
 ## 7. 数据流是一条直线，没有回环
 
 ```
-Room/DataStore ──Flow──► Repository ──Flow──► ViewModel ──StateFlow──► Content
+Room/DataStore ──Flow──► Repository ──Flow──► ViewModel ──StateFlow──► Screen
         ▲                                                            │
         └──────────────── 网络回写（refresh*）◄──── 用户操作 ───────────┘
 ```
@@ -175,7 +177,7 @@ Room/DataStore ──Flow──► Repository ──Flow──► ViewModel ─�
 
 **新增页面**
 
-1. `feature/xxx/` 建四件套 + 需要时建 `share/`；`build.gradle.kts` 只写 `plugins { id("mikomi.android.feature") }` + `namespace`。
+1. `feature/xxx/` 建 `XxxNavigation` / `XxxScreen` / `XxxUiState` / `XxxViewModel` 四件，需要时建 `share/`；`build.gradle.kts` 只写 `plugins { id("mikomi.android.feature") }` + `namespace`。
 2. `XxxNavigation.kt` 声明 `@Serializable data object XxxRoute`，加 `fun NavGraphBuilder.xxxSection(...)`，把导航回调当参数传出去。
 3. `settings.gradle.kts` 加 `include(":feature:xxx")`，`app/build.gradle.kts` 加一行依赖。
 4. 在 `app/ui/MikomiApp.kt` 的 `NavHost` 里挂 `xxxSection(...)`。

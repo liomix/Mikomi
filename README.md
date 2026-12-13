@@ -85,9 +85,9 @@ Mikomi/
 | 层 | 放什么 | 不许出现 | 一句话判定 |
 |---|---|---|---|
 | ① 设计系统 | `Color.kt`（OKLCH 色板）/ `Type.kt` / `Shape.kt` / `Spacing.kt` / `IconSize.kt` / `Theme.kt`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `Container`（唯一的卡片底）、`ProgressBar`（进度条 / 滑杆）、`icon/IconSource.kt` + `icon/Icon.kt`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`LottieIcon`、`icon/IconSource.kt` + `icon/Icon.kt`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | 评论区、剧集行、收藏按钮：认识业务模型，允许带格式化、埋点、状态机等少量非 UI 逻辑 | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
-| ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar` | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
+| ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
 | ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
 | ⑥ 模块私有 | 本模块页面专用的小组件 | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxContent`：无状态，只吃 `UiState` 和回调 | 直接碰 Repository / 拿 `Context` 做业务 | 能直接 `@Preview` 吗 |
@@ -123,9 +123,29 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`，因�
 色相走完整条链路：`UserSettings.accentHue` → DataStore（`accent_hue`）→ `AppViewModel.settings` → `MikomiTheme(hue = ...)`。
 主题页拖一下滑杆，全 App 立即换色，不需要任何页面之间互相通知。
 
+### 底栏是浮层，不是槽位
+
+`BottomNavigationBar` 不放进 `Scaffold(bottomBar = …)`：一占槽位，`innerPadding` 就把视口收在栏上方，
+玻璃永远透不出「从底下过去的东西」。现在它是 `Box` 里的兄弟节点，内容铺到栏下面。
+
+代价是那圈留白得内容自己认——需要滚动的页面从 `LocalBottomBarInset` 取底边，而不是给外层加布局 padding
+（那样视口同样会被收窄，效果一样是穿不过去）：
+
+```kotlin
+LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + Theme.spacing.lg))
+```
+
+高度照 Telegram：它的底栏是 `dp(64) + shadow`（`BottomPagerTabs.onMeasure`），贴边通栏。
+悬浮的栏不该比贴边的栏还壮，所以栏本压到 56，省下的 4dp 给底边：顶 4 + 栏 56 + 底 8 = **68**，
+总占位与上一版（60 + 4 + 4）一样，只是更矮、浮得更高。这三个数都在 `BottomNavigationBarDefaults` 里，
+`ContentInset` 由它们算出来，别处不再写第二遍。
+
+胶囊离四边的距离由 `TabBar` 自己保证（`TabBarDefaults.IndicatorInset`，默认 6dp）：
+胶囊整个活在「栏内缩一圈之后」的坐标系里，调用方传不了这个值，也不需要传。
+
 ### 当前状态
 
-① 六个令牌文件已就位；② 有 `Container`、`ProgressBar` 与图标层；④ 有 `TopBar`、`BottomNavigationBar`；⑤ 有 `BaseScreen`、`GridScreen`；③ 还是空模块。
+① 八个令牌文件已就位（Color / Type / Shape / Spacing / IconSize / Motion / Glass / Theme）；② 有 `Container`、`Glass`、`ProgressBar`、`TabBar`、`LottieIcon` 与图标层；④ 有 `TopBar` 与 56dp 悬浮底栏（内部就是 `TabBar`，胶囊四面等距 6dp，内容从栏下穿过）；⑤ 有 `BaseScreen`、`GridScreen`；③ 只有 `RevealOverlay`。
 
 ⑦ 已经有三页是真的：**我的**（顶栏 + 右上角设置入口）、**设置**（主题卡片）、**主题**（色相滑杆）。
 其余四页仍是占位（一段介绍），等各自的组件到位再换。

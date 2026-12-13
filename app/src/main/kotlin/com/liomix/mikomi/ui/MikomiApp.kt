@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,6 +34,8 @@ import com.liomix.mikomi.core.designsystem.GlassSpec
 import com.liomix.mikomi.core.designsystem.Motion
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
+import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
+import com.liomix.mikomi.core.layout.shell.bottomBarInset
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.detail.detailSection
@@ -152,10 +155,49 @@ private fun AppNavigation() {
 
     // 详情 / 播放 / 设置是二级页，不显示底栏
     val topLevelIndex = currentDestination.topLevelIndex()
+    val showBar = topLevelIndex >= 0
 
-    Scaffold(
-        bottomBar = {
-            if (topLevelIndex >= 0) {
+    CompositionLocalProvider(LocalBottomBarInset provides bottomBarInset(showBar)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = HomeRoute,
+                    modifier = Modifier.padding(innerPadding),
+                ) {
+                    homeSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                        onPlayEpisode = { animeId, episodeId ->
+                            navController.navigate(PlayerRoute(animeId, episodeId))
+                        },
+                    )
+                    mapSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                    )
+                    profileSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                        onOpenSettings = { navController.navigate(SettingsRoute) },
+                    )
+                    detailSection(
+                        onBack = { navController.popBackStack() },
+                        onPlayEpisode = { animeId, episodeId ->
+                            navController.navigate(PlayerRoute(animeId, episodeId))
+                        },
+                    )
+                    playerSection(onBack = { navController.popBackStack() })
+                    settingsSection(
+                        onBack = { navController.popBackStack() },
+                        onOpenTheme = { navController.navigate(ThemeRoute) },
+                    )
+                    themeSection(onBack = { navController.popBackStack() })
+                }
+            }
+
+            // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，
+            // 玻璃也就永远透不出「从底下过去的东西」。各页该留的底边留白由 LocalBottomBarInset 给
+            if (showBar) {
                 BottomNavigationBar(
                     items = TopLevelDestination.items,
                     selectedIndex = topLevelIndex,
@@ -167,41 +209,9 @@ private fun AppNavigation() {
                             restoreState = true
                         }
                     },
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = HomeRoute,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            homeSection(
-                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                onPlayEpisode = { animeId, episodeId ->
-                    navController.navigate(PlayerRoute(animeId, episodeId))
-                },
-            )
-            mapSection(
-                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-            )
-            profileSection(
-                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                onOpenSettings = { navController.navigate(SettingsRoute) },
-            )
-            detailSection(
-                onBack = { navController.popBackStack() },
-                onPlayEpisode = { animeId, episodeId ->
-                    navController.navigate(PlayerRoute(animeId, episodeId))
-                },
-            )
-            playerSection(onBack = { navController.popBackStack() })
-            settingsSection(
-                onBack = { navController.popBackStack() },
-                onOpenTheme = { navController.navigate(ThemeRoute) },
-            )
-            themeSection(onBack = { navController.popBackStack() })
         }
     }
 }

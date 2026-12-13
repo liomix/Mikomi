@@ -118,7 +118,10 @@ internal fun lightScheme(hue: Int): ColorScheme = lightColorScheme(
     primary = oklch(0.56, 0.15, hue),
     onPrimary = oklch(0.99, 0.0, hue),
     primaryContainer = oklch(0.94, 0.05, hue),
-    onPrimaryContainer = oklch(0.32, 0.10, hue),
+    // 容器上的图标与文字：同色相压到 L 0.42 / C 0.13 —— 对容器约 6.4:1。
+    // 原来取 0.32（#004225）看着就是黑，染色染到看不出色相了；再浅一档又会掉到 5.8:1 以下，
+    // 12sp 的标签压不住。这一档是「看得出是绿的、又明显比容器深」的交点
+    onPrimaryContainer = oklch(0.42, 0.13, hue),
     inversePrimary = oklch(0.78, 0.13, hue),
 
     secondary = oklch(0.58, 0.08, hue),
@@ -167,7 +170,9 @@ internal fun darkScheme(hue: Int): ColorScheme = darkColorScheme(
     primary = oklch(0.78, 0.13, hue),
     onPrimary = oklch(0.24, 0.07, hue),
     primaryContainer = oklch(0.34, 0.08, hue),
-    onPrimaryContainer = oklch(0.90, 0.06, hue),
+    // 深色下容器自己是深绿（#00442D），内容只能反过来往亮里走 —— 这是「比容器深」在深色主题下
+    // 不成立的地方，也是这里用语义配对而不是写死一个深色的原因。0.88 / C 0.09 对容器约 8:1
+    onPrimaryContainer = oklch(0.88, 0.09, hue),
     inversePrimary = oklch(0.56, 0.15, hue),
 
     secondary = oklch(0.76, 0.07, hue),

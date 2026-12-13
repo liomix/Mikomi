@@ -34,6 +34,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.liomix.mikomi.core.component.BackdropDefaults
 import com.liomix.mikomi.core.component.LocalBackdrop
 import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.backdropSource
@@ -151,7 +152,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                         drawLayer(capture)
                     },
                 ) {
-                    AppNavigation()
+                    AppNavigation(blurStrength = settings.blurStrength)
                 }
             }
             reveal?.let { state ->
@@ -168,7 +169,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun AppNavigation() {
+private fun AppNavigation(blurStrength: Int) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -197,7 +198,7 @@ private fun AppNavigation() {
 
     // 背景源：内容录一份，浮层的玻璃从里面取自己背后那一段。
     // 低版本（< 31）`enabled` 自动为 false，玻璃退回原来的样子，连录制都跳过
-    val backdrop = rememberBackdrop()
+    val backdrop = rememberBackdrop(blurRadius = BackdropDefaults.blurRadiusFor(blurStrength))
 
     // ## 返回键：一级页接管，二级页照旧 popBackStack
     // 一次一级页的返回只做一件事：先「把底栏还给你」，再说「再按一次退出」，最后才真的走。

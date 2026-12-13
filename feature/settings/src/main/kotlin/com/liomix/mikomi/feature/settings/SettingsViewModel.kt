@@ -43,6 +43,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setBarTransparency(percent) }
     }
 
+    fun setBlurStrength(percent: Int) {
+        viewModelScope.launch { settingsRepository.setBlurStrength(percent) }
+    }
+
     fun setQuality(quality: VideoQuality) {
         viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
     }

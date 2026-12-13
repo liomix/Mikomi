@@ -15,6 +15,8 @@ data class UserSettings(
     val cardTransparency: Int = 0,
     /** 底栏玻璃的透明度，0..100，越大越透 */
     val barTransparency: Int = 0,
+    /** 磨砂强度，0..100。0 = 不糊（只剩薄纱），越大背后的内容越糊 */
+    val blurStrength: Int = 50,
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,

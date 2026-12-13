@@ -77,15 +77,18 @@ fun ThemeScreen(
     val themeMode = state.settings.themeMode
     val cardTransparency = state.settings.cardTransparency
     val barTransparency = state.settings.barTransparency
+    val blurStrength = state.settings.blurStrength
     val onHueChange: (Int) -> Unit = viewModel::setAccentHue
     val onThemeModeChange: (ThemeMode) -> Unit = viewModel::setThemeMode
     val onCardTransparencyChange: (Int) -> Unit = viewModel::setCardTransparency
     val onBarTransparencyChange: (Int) -> Unit = viewModel::setBarTransparency
+    val onBlurStrengthChange: (Int) -> Unit = viewModel::setBlurStrength
 
     // 草稿为 null = 没有正在拖的滑杆，回落到设置里的值
     var draftHue by remember { mutableStateOf<Float?>(null) }
     var draftCard by remember { mutableStateOf<Float?>(null) }
     var draftBar by remember { mutableStateOf<Float?>(null) }
+    var draftBlur by remember { mutableStateOf<Float?>(null) }
 
     // 落盘是异步的：等传回来的值追上草稿再清，否则会闪回旧值再跳一次
     LaunchedEffect(hue) {
@@ -97,6 +100,9 @@ fun ThemeScreen(
     LaunchedEffect(barTransparency) {
         if (draftBar?.roundToInt() == barTransparency) draftBar = null
     }
+    LaunchedEffect(blurStrength) {
+        if (draftBlur?.roundToInt() == blurStrength) draftBlur = null
+    }
 
     val hueNow = draftHue ?: hue.toFloat()
     // 值域就是 0..Hue.Max(359)，**不做 360 折回**：折回会让拖到右端的瞬间整屏跳成红色，
@@ -104,6 +110,7 @@ fun ThemeScreen(
     val previewHue = hueNow.roundToInt().coerceIn(Hue.Min, Hue.Max)
     val cardPercent = draftCard ?: cardTransparency.toFloat()
     val barPercent = draftBar ?: barTransparency.toFloat()
+    val blurPercent = draftBlur ?: blurStrength.toFloat()
     val previewGlass = remember(cardPercent, barPercent) {
         GlassSpec.from(cardPercent.roundToInt(), barPercent.roundToInt())
     }
@@ -248,7 +255,7 @@ fun ThemeScreen(
                 }
             }
 
-            // 透明度是并列的第二张卡：它调的是「卡片和底栏本身」，
+            // 玻璃是并列的第二张卡：它调的是「材质本身」，
             // 和主题色不是同一件事，塞进同一张卡里会被读成主题色的子项
             Container(
                 modifier = Modifier.fillMaxWidth(),
@@ -261,16 +268,16 @@ fun ThemeScreen(
                         .fillMaxWidth()
                         .padding(Theme.spacing.lg),
                 ) {
-                    Text(text = "透明度", style = MaterialTheme.typography.titleMedium)
+                    Text(text = "玻璃", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(Theme.spacing.xxs))
                     Text(
-                        text = "越高越透，能看到后面的内容。",
+                        text = "通透度决定「透多少」，磨砂决定「糊不糊」。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(Theme.spacing.md))
-                    TransparencyRow(
-                        label = "卡片",
+                    PercentRow(
+                        label = "卡片透明度",
                         percent = cardPercent,
                         onPercentChange = { draftCard = it },
                         onPercentChangeFinished = {
@@ -278,12 +285,21 @@ fun ThemeScreen(
                         },
                     )
                     Spacer(Modifier.height(Theme.spacing.md))
-                    TransparencyRow(
-                        label = "导航栏",
+                    PercentRow(
+                        label = "导航栏透明度",
                         percent = barPercent,
                         onPercentChange = { draftBar = it },
                         onPercentChangeFinished = {
                             draftBar?.let { onBarTransparencyChange(it.roundToInt()) }
+                        },
+                    )
+                    Spacer(Modifier.height(Theme.spacing.md))
+                    PercentRow(
+                        label = "磨砂强度",
+                        percent = blurPercent,
+                        onPercentChange = { draftBlur = it },
+                        onPercentChangeFinished = {
+                            draftBlur?.let { onBlurStrengthChange(it.roundToInt()) }
                         },
                     )
                 }
@@ -292,9 +308,9 @@ fun ThemeScreen(
     }
 }
 
-/** 一行透明度：标签 + 当前值 + 品牌色滑杆。两档各自独立，互不牵连 */
+/** 一行百分数：标签 + 当前值 + 品牌色滑杆。三档各自独立，互不牵连 */
 @Composable
-private fun TransparencyRow(
+private fun PercentRow(
     label: String,
     percent: Float,
     onPercentChange: (Float) -> Unit,

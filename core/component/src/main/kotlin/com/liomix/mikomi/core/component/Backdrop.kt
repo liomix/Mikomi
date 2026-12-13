@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -34,6 +36,19 @@ object BackdropDefaults {
      * 那层「磨砂」也就没了。
      */
     val BlurRadius = 12.dp
+
+    /** 强度 0..100 → 半径：50 对应 [BlurRadius]，0 表示不糊（只剩薄纱） */
+    fun blurRadiusFor(strength: Int): Dp =
+        (BlurRadius * (strength.coerceIn(0, 100) / 50f)).let { if (strength <= 0) 0.dp else it }
+
+    /**
+     * 饱和度：1.3。
+     *
+     * 模糊本身会把颜色搅匀、看起来发灰 —— 这是「蒙了层雾」和「透过玻璃看」的区别所在。
+     * 提一点饱和，背后那块才像是在玻璃后面**亮着**，而不是被盖住。
+     * 再高就开始假（人脸色会变橙），1.3 是能看出来又不刺眼的位置。
+     */
+    const val Saturation = 1.3f
 
     /**
      * 有模糊时染色还剩多少：0.6。
@@ -57,7 +72,7 @@ object BackdropDefaults {
 @Stable
 class BackdropState internal constructor(
     internal val layer: GraphicsLayer,
-    /** API 31 以下没有 `RenderEffect`：整个机制退化成现在的假玻璃，不再录制 */
+    /** API 31 以下没有 `RenderEffect`：整个机制退化成现在的薄纱玻璃，不再录制 */
     val enabled: Boolean,
     internal val color: Color,
 ) {
@@ -70,7 +85,7 @@ class BackdropState internal constructor(
      * 关掉的原因很实在：录制是把**绘制指令**抄一份进图层，而 `AndroidView`（WebView、
      * 地图、视频）不是绘制指令，是另一棵真实的 View 树 —— 把它录进去会让 hwui 的变换栈
      * 递归到爆（native 崩在 `computeTransformImpl`，栈里几百帧同一个函数）。
-     * 所以带 WebView 的页面必须说一声，那一屏退回假玻璃。
+     * 所以带 WebView 的页面必须说一声，那一屏退回薄纱玻璃。
      */
     var recording by mutableStateOf(true)
         internal set
@@ -79,7 +94,7 @@ class BackdropState internal constructor(
 /**
  * 这一屏里有 `AndroidView` 这类**录不进图层**的子视图：告诉背景源这一屏别录。
  *
- * 进组合时关掉、离开时恢复，页面不用自己管状态。关掉的这一屏上，所有玻璃退回假玻璃
+ * 进组合时关掉、离开时恢复，页面不用自己管状态。关掉的这一屏上，所有玻璃退回薄纱玻璃
  * （只透不糊）—— 这比让整棵树去试「能不能录」安全：能不能录取决于当前画了什么，
  * 只有页面自己知道。
  */
@@ -118,12 +133,18 @@ fun rememberBackdrop(blurRadius: Dp = BackdropDefaults.BlurRadius): BackdropStat
     val layer = rememberGraphicsLayer()
     val background = MaterialTheme.colorScheme.background
     val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
-    val enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRadius > 0.dp
 
     // 必须在图层被画之前设好：`drawLayer` 读的是设置时的效果。
     // `TileMode.Clamp` 而不是 `Decal`：玻璃常常贴着屏幕边缘，Decal 会让最外圈发暗
     SideEffect {
         layer.renderEffect = if (enabled) BlurEffect(radiusPx, radiusPx, TileMode.Clamp) else null
+        // 颜色调整挂在图层上（模糊之后生效）：模糊把颜色搅匀，不提饱和就像蒙了层灰
+        layer.colorFilter = if (enabled) {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(BackdropDefaults.Saturation) })
+        } else {
+            null
+        }
     }
 
     return remember(layer, enabled, background) {

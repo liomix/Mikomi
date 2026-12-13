@@ -18,7 +18,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,8 +97,8 @@ fun bottomBarInset(visible: Boolean): Dp =
  * 手势条的内缩得自己让：`enableEdgeToEdge` 之后整个窗口铺满，M3 的 `NavigationBar`
  * 是自带让位的，我们不是它。所以这里先 `windowInsetsPadding(navigationBars)` 再留一圈边距。
  *
- * 投影而不是描边：悬浮靠高度差跟内容分开，而描边会跟着「导航栏透明度」一起淡，
- * 调到最透时描边先没、栏就散了；投影不参与那套透明度。
+ * 不画投影：栏的「浮着」由玻璃本身交代 —— 模糊、染色、发丝边，加上它上下留出的那两圈空隙。
+ * 影子和淡入淡出又会互相打架（见 README 投影那三条），为这点高度差付出的代价太高。
  *
  * ## 条目
  * 图标 + 文字竖排，**不写 tint / color**：两个都默认吃 `LocalContentColor`，
@@ -128,8 +127,7 @@ fun BottomNavigationBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(BottomNavigationBarDefaults.Height)
-                .shadow(elevation = Theme.elevation.floating, shape = CircleShape),
+                .height(BottomNavigationBarDefaults.Height),
         ) {
             Glass(
                 role = GlassRole.Bar,

@@ -10,31 +10,63 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.graphics.Bitmap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import kotlin.random.Random
 import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
 
+/** 材质的固定档位：和 `Role` / `Elevation` 不同，这些是「材料本身」的属性，调用方调不了 */
+object GlassDefaults {
+    /**
+     * 颗粒强度：3%。
+     *
+     * 磨砂玻璃不是一块干净的色板 —— 它有一层细密的噪点。我们这套画法里唯一「没有模糊」
+     * 的地方就是薄纱玻璃，那点颗粒是它和「半透明色块」之间的差别。3% 刚好能看见，又不会脏。
+     */
+    const val Grain = 0.03f
+}
+
 /**
- * 玻璃材质：半透明底 + 顶部微光 + 1dp 发丝边，内容照常放在里面。
+ * 颗粒贴图：64×64 的白点，随机 alpha，平铺。
+ *
+ * 只建一次（`by lazy`）：每次重组都画一遍的是一张 4KB 的位图，不是重新生成噪声。
+ * 只加白点不加黑点：黑点在浅色底上会显脏，而白点在深浅两种主题里都读成「光落在表面」。
+ */
+private val GrainBrush: Brush by lazy {
+    val size = 64
+    val random = Random(seed = 7)
+    val pixels = IntArray(size * size) { (random.nextInt(256) shl 24) or 0xFFFFFF }
+    val bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
+
+/**
+ * 玻璃材质：半透明底 + 顶部微光 + 底部暗边 + 颗粒 + 1dp 发丝边，内容照常放在里面。
  *
  * ## 两种形态，同一个组件
  *
  * 有背景源（`LocalBackdrop`，见 [rememberBackdrop]）且系统支持 `RenderEffect` 时，
- * 这是**真玻璃**：把背后那一段内容糊出来，再压一层很淡的染色。没有源、或 API < 31 时，
- * 退化成**假玻璃**：只透不糊，靠更浓的染色把边界撑住。
+ * 这是**磨砂玻璃**：把背后那一段内容糊出来，再压一层很淡的染色。没有源、或 API < 31 时，
+ * 退化成**薄纱玻璃**：只透不糊，靠更浓的染色把边界撑住。
  *
  * 分界不是「新旧」，而是**能不能拿到背后的内容**：`Modifier.blur` 只能糊自己那一层，
  * 玻璃本身是透明的，对它模糊等于糊空气 —— 所以必须先有人把内容录下来（[backdropSource]）。
  *
- * 染色跟着一起变：真玻璃的对比由模糊给，染色只到 [BackdropDefaults.TintFactor]；
- * 假玻璃没有模糊，染色就得浓。同一个 `role` 在两种设备上是同一块材料的两种厚薄，
+ * 染色跟着一起变：磨砂玻璃的对比由模糊给，染色只到 [BackdropDefaults.TintFactor]；
+ * 薄纱玻璃没有模糊，染色就得浓。同一个 `role` 在两种设备上是同一块材料的两种厚薄，
  * 不是两种风格。
  *
  * ## 两个入口，按「谁来定多透」分
@@ -75,6 +107,12 @@ fun Glass(
         0f to Color.White.copy(alpha = 0.10f * tint * (1f - tint) * 4f),
         0.45f to Color.Transparent,
     )
+    // 底边压一点暗：只有顶部高光时，这块东西像「被灯照着的一块板」；
+    // 补上底部的暗，才像一片有厚度的玻璃 —— 光从上面来，下缘自然会沉一点
+    val shade = Brush.verticalGradient(
+        0.62f to Color.Transparent,
+        1f to Color.Black.copy(alpha = 0.06f * tint),
+    )
 
     Box(
         modifier = modifier
@@ -90,6 +128,21 @@ fun Glass(
             )
             .background(color = color.copy(alpha = tint))
             .background(brush = sheen)
+            .background(brush = shade)
+            // 颗粒：磨砂的「牙」。表面太干净时，放大看就是一块色块；撒一层噪声才像材料。
+            // 薄纱玻璃尤其需要它 —— 没有模糊的时候，这点颗粒是唯一能摸到的质感
+            .then(
+                if (tint > 0f) {
+                    Modifier.drawBehind {
+                        drawRect(
+                            brush = GrainBrush,
+                            alpha = GlassDefaults.Grain * tint,
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (border) {
                     Modifier.border(

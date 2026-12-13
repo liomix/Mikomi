@@ -42,6 +42,8 @@ dependencies {
     add("implementation", project(":core:layout"))
     // 底栏由组装层自己画，所以直接用到 ② 层的图标渲染组件
     add("implementation", project(":core:component"))
+    // 日夜切换的圆形擦除在 ②-pro：它是需要取景（抓背景帧）的通用组件
+    add("implementation", project(":core:component-pro"))
     add("implementation", project(":core:data"))
     add("implementation", project(":core:datastore"))
 

@@ -18,6 +18,10 @@ import com.liomix.mikomi.core.designsystem.MikomiTheme
  *
  * 顶栏走槽位而不是塞一个 TopBar 参数，是为了让这个骨架不依赖 shell 层：
  * 没有顶栏、换成搜索栏、换成吸顶大标题，都只是少传或多传一个 composable。
+ *
+ * [contentPadding] 与 `Container` 同一个契约：**它给了，内容就别再加**。
+ * 页面级横向留白改这里；内容块自己要贴边（通栏列表、出血图）时把它清成 `PaddingValues()`，
+ * 由各块自己决定缩进 —— 两层各加一次 16 就会得到 32，且看不出是哪边多给的。
  */
 @Composable
 fun BaseScreen(

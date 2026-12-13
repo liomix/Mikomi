@@ -39,6 +39,17 @@ object MikomiHue {
 
 val LocalMikomiHue = staticCompositionLocalOf { MikomiHue.Default }
 
+/**
+ * 装饰性品牌色：明暗共用一档，不跟明暗翻转。
+ *
+ * 文字必须分两套（浅色下要压深、深色下要提亮，否则 4.5:1 过不了），
+ * 但图标、分隔线这类非文字元素只需要 3:1，可以固定一档 —— 固定之后，
+ * 切换明暗时图标就不会跟着换色（那看起来像点了一下「变色」）。
+ *
+ * 取 0.62 明度是两头都过 3:1 的交集：白底约 3.2:1，深底约 4.6:1。
+ */
+internal fun accentColor(hue: Int): Color = oklch(0.62, 0.14, hue)
+
 // ============================================================
 // OKLCH → sRGB
 // ============================================================
@@ -129,10 +140,12 @@ internal fun lightScheme(hue: Int): ColorScheme = lightColorScheme(
     surfaceDim = oklch(0.92, 0.01, hue),
     surfaceBright = oklch(0.99, 0.0, hue),
     surfaceContainerLowest = oklch(1.0, 0.0, hue),
-    surfaceContainerLow = oklch(0.98, 0.004, hue),
-    surfaceContainer = oklch(0.96, 0.008, hue),
-    surfaceContainerHigh = oklch(0.94, 0.012, hue),
-    surfaceContainerHighest = oklch(0.92, 0.016, hue),
+    surfaceContainerLow = oklch(0.96, 0.004, hue),
+    // 与 background(0.97) 拉出 0.04 的台阶：卡片本来就该分得出来，
+    // 玻璃也才有「底色 vs 卡片」的差可透
+    surfaceContainer = oklch(0.93, 0.008, hue),
+    surfaceContainerHigh = oklch(0.90, 0.012, hue),
+    surfaceContainerHighest = oklch(0.87, 0.016, hue),
 
     outline = oklch(0.70, 0.015, hue),
     outlineVariant = oklch(0.86, 0.012, hue),
@@ -176,10 +189,11 @@ internal fun darkScheme(hue: Int): ColorScheme = darkColorScheme(
     surfaceDim = oklch(0.14, 0.0, hue),
     surfaceBright = oklch(0.32, 0.01, hue),
     surfaceContainerLowest = oklch(0.12, 0.0, hue),
-    surfaceContainerLow = oklch(0.18, 0.004, hue),
-    surfaceContainer = oklch(0.21, 0.008, hue),
-    surfaceContainerHigh = oklch(0.25, 0.012, hue),
-    surfaceContainerHighest = oklch(0.29, 0.016, hue),
+    surfaceContainerLow = oklch(0.19, 0.004, hue),
+    // 深色下与 background(0.16) 拉开 0.07：深色里台阶要比浅色更大才看得出
+    surfaceContainer = oklch(0.23, 0.008, hue),
+    surfaceContainerHigh = oklch(0.27, 0.012, hue),
+    surfaceContainerHighest = oklch(0.31, 0.016, hue),
 
     outline = oklch(0.52, 0.015, hue),
     outlineVariant = oklch(0.33, 0.012, hue),

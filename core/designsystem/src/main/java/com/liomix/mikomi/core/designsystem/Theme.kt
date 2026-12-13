@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import com.liomix.mikomi.core.model.ThemeMode
 
 /**
@@ -18,6 +19,7 @@ import com.liomix.mikomi.core.model.ThemeMode
 fun MikomiTheme(
     themeMode: ThemeMode = ThemeMode.System,
     hue: Int = MikomiHue.Default,
+    glass: GlassSpec = GlassSpec.Solid,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -35,6 +37,7 @@ fun MikomiTheme(
         LocalSpacing provides Spacing.Default,
         LocalIconSize provides IconSize.Medium,
         LocalMikomiHue provides accentHue,
+        LocalGlass provides glass,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -58,4 +61,16 @@ object MikomiTheme {
 
     val hue: Int
         @Composable @ReadOnlyComposable get() = LocalMikomiHue.current
+
+    /** 玻璃材质的当前档位：`MikomiTheme.glass.cardAlpha` / `.barAlpha` */
+    val glass: GlassSpec
+        @Composable @ReadOnlyComposable get() = LocalGlass.current
+
+    /**
+     * 装饰性品牌色：明暗共用一个值，不随主题翻转。
+     * 图标、指示条这类非文字元素用它 —— 否则切明暗时它们会先换色再等背景跟上。
+     */
+    val accent: Color
+        @Composable @ReadOnlyComposable get() = accentColor(LocalMikomiHue.current)
 }
+

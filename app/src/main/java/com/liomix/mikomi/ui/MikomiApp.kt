@@ -1,19 +1,39 @@
 package com.liomix.mikomi.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.liomix.mikomi.core.componentpro.DayNightSwitch
+import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
+import com.liomix.mikomi.core.componentpro.RevealAnchor
+import com.liomix.mikomi.core.componentpro.RevealOverlay
+import com.liomix.mikomi.core.designsystem.GlassSpec
 import com.liomix.mikomi.core.designsystem.MikomiTheme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
+import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.detail.detailSection
 import com.liomix.mikomi.feature.home.HomeRoute
@@ -26,73 +46,167 @@ import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
+import kotlinx.coroutines.launch
+
+/**
+ * 圆形擦除的时长。Telegram 用 400ms，这里放慢到 560ms：
+ * 擦除的半径要扫过整屏，400ms 下边缘走得太快，几乎看不清是「从图标长出来的」。
+ */
+private const val RevealDurationMs = 560
+
+/** 擦除遮罩要的那一帧、锚点，以及过渡期间画在遮罩上面的图标 */
+private data class DayNightReveal(
+    val snapshot: ImageBitmap,
+    val anchor: RevealAnchor,
+    val expanding: Boolean,
+    val icon: @Composable () -> Unit,
+)
 
 /**
  * App 组装层：只认识各 feature 的路由类型和 section 扩展，
  * 不认识它们的 ViewModel，也不认识它们的内部文件。
+ *
+ * 日夜切换的「圆形阴影擦除」也归这一层：切换前先抓一帧旧画面，换完主题再按圆形裁掉旧画面。
+ * 页面只上交「切到哪、从哪个点长出来」。
  */
 @Composable
 fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
     val settings by appViewModel.settings.collectAsStateWithLifecycle()
 
-    MikomiTheme(themeMode = settings.themeMode, hue = settings.accentHue) {
-        val navController = rememberNavController()
-        val backStackEntry by navController.currentBackStackEntryAsState()
-        val currentDestination = backStackEntry?.destination
+    val capture = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    val revealProgress = remember { Animatable(0f) }
+    var reveal by remember { mutableStateOf<DayNightReveal?>(null) }
 
-        // 详情 / 播放 / 设置是二级页，不显示底栏
-        val topLevelIndex = currentDestination.topLevelIndex()
-
-        Scaffold(
-            bottomBar = {
-                if (topLevelIndex >= 0) {
-                    BottomNavigationBar(
-                        items = TopLevelDestination.items,
-                        selectedIndex = topLevelIndex,
-                        onSelect = { index ->
-                            navController.navigate(TopLevelDestination.entries[index].route) {
-                                // 回到起始页再切 Tab，避免返回栈无限堆叠
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                    )
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = HomeRoute,
-                modifier = Modifier.padding(innerPadding),
+    val switcher = remember {
+        object : DayNightSwitch {
+            override fun toggle(
+                target: ThemeMode,
+                anchor: RevealAnchor,
+                icon: @Composable () -> Unit,
             ) {
-                homeSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    onPlayEpisode = { animeId, episodeId ->
-                        navController.navigate(PlayerRoute(animeId, episodeId))
-                    },
-                )
-                mapSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                )
-                profileSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                )
-                detailSection(
-                    onBack = { navController.popBackStack() },
-                    onPlayEpisode = { animeId, episodeId ->
-                        navController.navigate(PlayerRoute(animeId, episodeId))
-                    },
-                )
-                playerSection(onBack = { navController.popBackStack() })
-                settingsSection(
-                    onBack = { navController.popBackStack() },
-                    onOpenTheme = { navController.navigate(ThemeRoute) },
-                )
-                themeSection(onBack = { navController.popBackStack() })
+                // 动画期间忽略重复触发：连点两下会叠两层遮罩
+                if (reveal != null) return
+                scope.launch {
+                    // 抓的必须是切换前这一帧，所以顺序不能换：先抓帧，再写设置
+                    val snapshot = runCatching { capture.toImageBitmap() }.getOrNull()
+                    appViewModel.setThemeMode(target)
+                    if (snapshot == null) return@launch
+
+                    reveal = DayNightReveal(
+                        snapshot = snapshot,
+                        anchor = anchor,
+                        // 切夜间：旧画面从图标处被挖开（发散）；切日间：旧画面收进图标（收敛）
+                        expanding = target == ThemeMode.Dark,
+                        icon = icon,
+                    )
+                    revealProgress.snapTo(0f)
+                    revealProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = RevealDurationMs,
+                            // Telegram Easings.easeInOutQuad 的同一组控制点
+                            easing = CubicBezierEasing(0.455f, 0.03f, 0.515f, 0.955f),
+                        ),
+                    )
+                    reveal = null
+                }
             }
+        }
+    }
+
+    CompositionLocalProvider(LocalDayNightSwitch provides switcher) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MikomiTheme(
+                themeMode = settings.themeMode,
+                hue = settings.accentHue,
+                // 透明度换算成玻璃档位这一步属于设计系统的规则，这里只递百分数
+                glass = GlassSpec.from(
+                    cardTransparency = settings.cardTransparency,
+                    barTransparency = settings.barTransparency,
+                ),
+            ) {
+                Box(
+                    modifier = Modifier.drawWithContent {
+                        // 每帧记一层：点下去时手上有「此刻」的画面，不会抓到过期帧
+                        capture.record { this@drawWithContent.drawContent() }
+                        drawLayer(capture)
+                    },
+                ) {
+                    AppNavigation()
+                }
+            }
+            reveal?.let { state ->
+                RevealOverlay(
+                    snapshot = state.snapshot,
+                    anchor = state.anchor,
+                    progress = { revealProgress.value },
+                    expanding = state.expanding,
+                    icon = state.icon,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppNavigation() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+
+    // 详情 / 播放 / 设置是二级页，不显示底栏
+    val topLevelIndex = currentDestination.topLevelIndex()
+
+    Scaffold(
+        bottomBar = {
+            if (topLevelIndex >= 0) {
+                BottomNavigationBar(
+                    items = TopLevelDestination.items,
+                    selectedIndex = topLevelIndex,
+                    onSelect = { index ->
+                        navController.navigate(TopLevelDestination.entries[index].route) {
+                            // 回到起始页再切 Tab，避免返回栈无限堆叠
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = HomeRoute,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            homeSection(
+                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                onPlayEpisode = { animeId, episodeId ->
+                    navController.navigate(PlayerRoute(animeId, episodeId))
+                },
+            )
+            mapSection(
+                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+            )
+            profileSection(
+                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+            )
+            detailSection(
+                onBack = { navController.popBackStack() },
+                onPlayEpisode = { animeId, episodeId ->
+                    navController.navigate(PlayerRoute(animeId, episodeId))
+                },
+            )
+            playerSection(onBack = { navController.popBackStack() })
+            settingsSection(
+                onBack = { navController.popBackStack() },
+                onOpenTheme = { navController.navigate(ThemeRoute) },
+            )
+            themeSection(onBack = { navController.popBackStack() })
         }
     }
 }

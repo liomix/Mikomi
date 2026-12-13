@@ -9,4 +9,6 @@ dependencies {
     add("implementation", libs.coil.network.okhttp)
     // 图标库只在这里出现一次：对外暴露的是 ImageVector 与 IconSource，不是 Tabler 的类型
     add("implementation", libs.tabler.icons)
+    // 矢量动画同理：资源在 src/main/res/raw，对外只暴露资源 id 与 LottieIcon
+    add("implementation", libs.lottie.compose)
 }

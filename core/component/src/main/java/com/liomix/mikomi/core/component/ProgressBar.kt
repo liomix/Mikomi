@@ -30,7 +30,14 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val TrackHeight: Dp = 24.dp
+/**
+ * 两档高度：默认 16dp（通栏滑杆，和 Pavo 的 slider 同档），色相环 24dp。
+ * 差一档就够区分「调数值」和「选颜色」，不用传裸 Dp。
+ */
+object ProgressBarDefaults {
+    val Height: Dp = 16.dp
+    val TallHeight: Dp = 24.dp
+}
 
 /**
  * 进度条：一条圆角轨道 + 一个白色药丸滑块（样式照 Pavo 的主题色滑杆）。
@@ -48,14 +55,16 @@ fun ProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     onProgressChange: ((Float) -> Unit)? = null,
+    onProgressChangeFinished: (() -> Unit)? = null,
     brush: Brush? = null,
-    height: Dp = TrackHeight,
+    height: Dp = ProgressBarDefaults.Height,
     contentDescription: String? = null,
 ) {
     val fraction = progress.coerceIn(0f, 1f)
     // 手势块要读「最新」回调，但 pointerInput 的 key 不能跟着 lambda 变：
     // 拖动 → 状态更新 → 重组 → 新 lambda → key 变化 → 手势重启，拖到一半就断
     val onChange = rememberUpdatedState(onProgressChange)
+    val onFinished = rememberUpdatedState(onProgressChangeFinished)
     val trackShape = RoundedCornerShape(height / 4)
     val thumbWidth = height / 3
     val thumbHeight = height * 2 / 3
@@ -71,7 +80,7 @@ fun ProgressBar(
                 contentDescription = contentDescription,
                 onChange = onChange,
             )
-            .progressGestures(onChange = onChange),
+            .progressGestures(onChange = onChange, onFinished = onFinished),
     ) {
         if (brush != null) {
             Box(modifier = Modifier.matchParentSize().background(brush))
@@ -124,11 +133,17 @@ private fun Modifier.progressSemantics(
  * 点与拖分成两个 pointerInput，顺序不能换：点击在外层、拖动在内层。
  * 反过来「点击」会先消费掉按下事件，拖动永远收不到 start，滑杆就哑了。
  */
-private fun Modifier.progressGestures(onChange: State<((Float) -> Unit)?>): Modifier {
+private fun Modifier.progressGestures(
+    onChange: State<((Float) -> Unit)?>,
+    onFinished: State<(() -> Unit)?>,
+): Modifier {
     if (onChange.value == null) return this
     return this
         .pointerInput(Unit) {
-            detectTapGestures { offset -> onChange.value?.invoke(offset.x / size.width) }
+            detectTapGestures { offset ->
+                onChange.value?.invoke(offset.x / size.width)
+                onFinished.value?.invoke()
+            }
         }
         .pointerInput(Unit) {
             detectHorizontalDragGestures(
@@ -136,6 +151,8 @@ private fun Modifier.progressGestures(onChange: State<((Float) -> Unit)?>): Modi
                 onHorizontalDrag = { change, _ ->
                     onChange.value?.invoke(change.position.x / size.width)
                 },
+                // 松手才轮到落盘：拖动过程中每一次位移都写设置，是整个 App 被重组的源头
+                onDragEnd = { onFinished.value?.invoke() },
             )
         }
 }

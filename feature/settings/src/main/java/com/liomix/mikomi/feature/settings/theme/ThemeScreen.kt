@@ -21,7 +21,13 @@ fun ThemeScreen(
 
     ThemeContent(
         hue = state.settings.accentHue,
+        themeMode = state.settings.themeMode,
+        cardTransparency = state.settings.cardTransparency,
+        barTransparency = state.settings.barTransparency,
         onHueChange = viewModel::setAccentHue,
+        onThemeModeChange = viewModel::setThemeMode,
+        onCardTransparencyChange = viewModel::setCardTransparency,
+        onBarTransparencyChange = viewModel::setBarTransparency,
         onBack = onBack,
         modifier = modifier,
     )

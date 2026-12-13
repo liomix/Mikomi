@@ -35,6 +35,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setAccentHue(hue) }
     }
 
+    fun setCardTransparency(percent: Int) {
+        viewModelScope.launch { settingsRepository.setCardTransparency(percent) }
+    }
+
+    fun setBarTransparency(percent: Int) {
+        viewModelScope.launch { settingsRepository.setBarTransparency(percent) }
+    }
+
     fun setQuality(quality: VideoQuality) {
         viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
     }

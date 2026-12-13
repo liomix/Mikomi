@@ -17,6 +17,7 @@ import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.core.designsystem.MikomiTheme
 import com.liomix.mikomi.core.layout.BaseScreen
 import com.liomix.mikomi.core.layout.shell.TopBar
+import com.liomix.mikomi.core.model.ThemeMode
 
 /**
  * 设置页：目前只有「主题」一张卡。
@@ -54,7 +55,13 @@ fun SettingsContent(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "${state.settings.themeMode.label} · 色相 ${state.settings.accentHue}°",
+                        // 跟随系统是默认状态，不写出来；手动设过才标出是浅色还是深色
+                        text = buildString {
+                            if (state.settings.themeMode != ThemeMode.System) {
+                                append(state.settings.themeMode.label).append(" · ")
+                            }
+                            append("色相 ").append(state.settings.accentHue).append("°")
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

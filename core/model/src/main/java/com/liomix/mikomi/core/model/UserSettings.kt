@@ -11,6 +11,10 @@ const val DefaultAccentHue = 165
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.System,
     val accentHue: Int = DefaultAccentHue,
+    /** 卡片玻璃的透明度，0..100，越大越透 */
+    val cardTransparency: Int = 0,
+    /** 底栏玻璃的透明度，0..100，越大越透 */
+    val barTransparency: Int = 0,
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,

@@ -52,7 +52,7 @@ fun Loading(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            LottieLoop(
+            LottiePlayback(
                 resId = animationRes,
                 // 动画本身就是「正在加载」的语义，但读屏拿不到画面，得用文字交代
                 contentDescription = "加载中",

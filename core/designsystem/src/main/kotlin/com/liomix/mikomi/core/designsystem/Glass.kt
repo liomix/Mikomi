@@ -16,12 +16,50 @@ fun cardAlpha(transparency: Float): Float = 1f - transparency.coerceIn(0f, 1f)
 fun barAlpha(transparency: Float): Float =
     1f - transparency.coerceIn(0f, 1f) * 0.8f
 
+/**
+ * 玻璃的归属：这块表层的底色有多透，由谁说了算。
+ *
+ * 两个设置（卡片 / 导航栏）是**用户对整屏观感的偏好**，只管「背后有页面底色托底」的表层：
+ * 卡片透到 0 也不影响读，因为字仍压在页面底色上；导航栏最多透到 80%，因为总留一层染色
+ * 把「栏」这个形状撑住。
+ *
+ * 浮层背后是不可控的内容（海报 / 视频 / 地图），透多少不是口味而是**可读性下界** ——
+ * 所以它恒定、不跟设置，也不该被 [GlassSpec.from] 影响。
+ *
+ * 用玻璃的地方都必须回答一次「我算哪一种」，这就是它存在的理由：
+ * 让「跟不跟设置」变成写代码时就看得见的选择，而不是某个默认值悄悄带进来的。
+ */
+enum class GlassRole {
+    Card,
+    Bar,
+    Overlay,
+}
+
 @Immutable
 data class GlassSpec(
     val cardAlpha: Float = 1f,
     val barAlpha: Float = 1f,
 ) {
+    /** 按归属取不透明度：两种设置只管前两档，浮层恒定 */
+    fun alphaOf(role: GlassRole): Float = when (role) {
+        GlassRole.Card -> cardAlpha
+        GlassRole.Bar -> barAlpha
+        GlassRole.Overlay -> OverlayAlpha
+    }
+
     companion object {
+        /**
+         * 浮层的不透明度：0.92。
+         *
+         * 这是**下界**不是口味 —— 假玻璃只靠底色撑对比，再低就压不住深色海报，
+         * 浅色主题下的字会糊在图上；再高又和实心没差别，看不出是玻璃。
+         * 等真模糊做出来、背后那层被糊掉之后，这一档才谈得上往下走：
+         * 那种低不透明度是模糊给的，不是染色给的。
+         *
+         * 所以它是常量而不是设置项 —— 用户调不动它，因为它管的不是审美。
+         */
+        const val OverlayAlpha = 0.92f
+
         val Solid = GlassSpec()
 
         /** 设置里的百分比（0..100，越大越透）→ 两档 alpha，规则各自不同 */

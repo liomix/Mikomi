@@ -30,8 +30,8 @@ private val SlotSize: Dp = 48.dp
  * 「预留」是字面意思：两个槽位即使空着也占满宽度，标题才永远停在屏幕正中。
  * 如果槽位按内容测宽，加了按钮标题就会偏 —— 这是顶栏最常见的错位来源。
  *
- * 状态栏区域不在这里处理：作为 Scaffold 的 topBar 用时由宿主给 insets，
- * 自己塞 `statusBarsPadding()` 会在两种用法下各错一次。
+ * 状态栏区域不在这里处理：`BaseScreen` 统一按 `SafeDrawing` 让位，顶栏只是它下面的第一行。
+ * 自己塞 `statusBarsPadding()` 会在「骨架里」和「整屏页里」两种用法下各错一次。
  */
 @Composable
 fun TopBar(

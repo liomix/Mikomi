@@ -69,11 +69,11 @@ Mikomi/
         ↓
 ③ core:component-pro       业务通用组件：认识 Anime/Episode，可带少量非 UI 逻辑
         ↓
-④ core:layout  shell/      页面外框：顶栏、底栏、insets、沉浸式
+④ core:layout  shell/      页面外框：顶栏、悬浮底栏、沉浸式指示器
         ↓
 ⑤ core:layout  根包         页面骨架：BaseScreen / GridScreen
         ↓
-⑥ feature/*/  share/       模块私有组件（位置预留，当前没有）
+⑥ feature/*/  share/       模块私有组件（只有本模块的页面用得上）
         ↓
 ⑦ feature/*/  XxxScreen    最终页面（拿 ViewModel、拿 Context）
 ```
@@ -83,11 +83,11 @@ Mikomi/
 | 层 | 现有 | 不许出现 | 一句话判定 |
 |---|---|---|---|
 | ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`LottieIcon` / `LottieLoop`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
-| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
-| ⑥ 模块私有 | 位置保留 | 被别的 feature import | 只有这一个页面用得上吗 |
+| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区，并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
+| ⑥ 模块私有 | `feature/map/share/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表） | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxScreen`：页面本体，版面直接写在这里，可以拿 ViewModel / Context | 被别的 feature import、自己决定跳到哪里 | 是不是这一屏本身 |
 
 ### 三条禁令
@@ -118,7 +118,19 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 色相走完整条链路：`UserSettings.accentHue` → DataStore（`accent_hue`）→ `AppViewModel.settings` → `Theme(hue = …)`。主题页拖一下滑杆全 App 立即换色，页面之间不需要互相通知。滑杆值域就是 0..359，**不做 360 折回**——两端是环上同一个颜色，但在滑杆上是两个位置，得各站各的。
 
-**两种材质。** `Glass` 是假玻璃：半透明底 + 顶部微光 + 1dp 发丝边，不糊背后内容。卡片敢让它一路透到 0（整块消失、只剩内容），导航栏最多透到 80%（留 0.2 染色把栏的形状撑住）——两档规则不同，所以是 `GlassSpec.from(cardTransparency, barTransparency)` 而不是一个 alpha。
+**一种材质，三种归属。** `Glass` 是假玻璃：半透明底 + 顶部微光 + 1dp 发丝边，不糊背后内容。多透由 `GlassRole` 决定，不是由调用方随手给个数：
+
+| 归属 | alpha 从哪来 | 为什么 |
+|---|---|---|
+| `Card` | 卡片透明度，可到 0 | 背后是页面底色，字照样读得清 |
+| `Bar` | 导航栏透明度，最多透 80% | 总留 0.2 染色把「栏」的形状撑住 |
+| `Overlay` | **恒定 0.92，不跟设置** | 背后是海报 / 视频 / 地图，透多少是可读性下界，不是口味 |
+
+卡片与导航栏规则不同，所以是 `GlassSpec.from(cardTransparency, barTransparency)` 而不是一个 alpha；浮层根本不进这条链路（`Glass(role = GlassRole.Overlay)`），因为它和那两个设置不是同一类东西——用户调的是观感，浮层要的是可读。设成常量还有个好处：等真模糊做出来，背后那层被糊掉，这一档才能往下走，而「往下走」是模糊给的对比，不是染色给的。
+
+现在用 `Overlay` 的两处是 `SearchBox` 与 `Toast`：一个不能跟着卡片透没，一个必须压在任何图上都读得清。
+
+**浮层不等于 `Container`。** `Container` 是卡片的化身，默认就跟着卡片透明度；要做「毛玻璃但不跟设置」的东西，直接 `Glass(role = Overlay)` 自己排内容，别拿 `Container` 再想办法盖掉它的 alpha。
 
 **一套动效。** `Motion` 只放跨页面必须一致的三档：`revealMs` / `quickMs` / `standardMs` 与曲线。曲线写 `CubicBezierEasing` 的控制点而不是 `FastOutSlowIn` 这类名字——预置曲线会随版本变。
 
@@ -126,7 +138,18 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 ## 5. 底栏：浮层 + TabBar
 
-`BottomNavigationBar` 不放进 `Scaffold(bottomBar = …)`：一占槽位，`innerPadding` 就把视口收在栏上方，玻璃永远透不出「从底下过去的东西」。它是 `Box` 里的兄弟节点，内容铺到栏下面。
+### 宿主不 inset，各页自己避
+
+`app` 里没有 `Scaffold`，`NavHost` 也不加内边距：内容铺满整个窗口。原因不是个人偏好 ——
+宿主一旦统一让位，就**再没有「整屏页」**：地图要把画面画到状态栏底下，拿到的却永远是已经缩过一圈的区域。
+`MapScreen` 顶部那条灰底就是这么来的（`Scaffold` 的底色露在状态栏那条，地图从下方才开始）。
+
+规矩一句话：**底色画到 0，内容各页自己避。**
+
+- 普通页面走 `BaseScreen`，它按 `WindowInsets.safeDrawing` 统一避让（状态栏 / 刘海 / 手势条）；
+- 整屏页（`MapScreen`、`PlayerScreen`）不套骨架，自己决定避哪条边 —— 地图只让搜索框避开状态栏，
+  播放页只让返回键避开；
+- 底栏是 `Box` 里的兄弟节点，自带 `navigationBars` 内缩，内容从它下面穿过。
 
 代价是那圈留白得内容自己认——需要滚动的页面从 `LocalBottomBarInset` 取底边，而不是给外层加布局 padding（那样视口同样被收窄，效果一样是穿不过去）：
 
@@ -153,7 +176,7 @@ feature/home/
 ├── HomeScreen.kt       # 页面本体：hiltViewModel + 版面，最终页面就是它
 ├── HomeUiState.kt      # 屏幕状态（不可变 data class）
 ├── HomeViewModel.kt    # 组合 Flow → UiState
-└── share/              # ⑥ 本模块私有组件（位置预留）
+└── share/              # ⑥ 本模块私有组件，真实存在时才有（如 map/share/）
 ```
 
 **页面就是 `XxxScreen`，不再拆 `XxxContent` 中间层。** 一屏只有一份版面，多拆一层只是让「改一个标题」跨两个文件；
@@ -161,7 +184,29 @@ feature/home/
 
 文件平铺在 feature 包根，不再套 `ui/`、`navigation/` 子包——模块名已经说明了身份，多一层只是把路径拉长。唯一例外是 `feature/settings/theme/`：主题是设置里的二级页，单独一个包。
 
-**现阶段是占位态**：`home / map / detail / player` 仍是标题 + 一段介绍，`Screen` 保留导航契约的参数签名但暂未接 ViewModel；`map` 只有导航与页面两件（无 `UiState` / `ViewModel`）。`profile / settings / settings.theme` 三页是真的。**全部页面都是单文件，仓库里已经没有 `XxxContent`。**
+**现阶段**：`profile / settings / settings.theme / map` 四页是真的，`home / detail / player` 还是标题 + 一段介绍（`Screen` 保留导航契约的参数签名但暂未接 ViewModel）。**全部页面都是单文件，仓库里已经没有 `XxxContent`。**
+
+`map` 与其它页不同的两处：
+
+- 它没有数据层，数据在地图站点的页面内存里（`window.mapApp`）。Kotlin 侧靠往 WebView 注入 JS
+  并把 return 读回来。模块内部按用途分了四块：
+
+  ```
+  map/
+  ├── MapNavigation.kt · MapScreen.kt    对外契约 + 页面本体
+  ├── data/    MapCache（WebView 单实例缓存）· MapSearchHit（合同包 + 三类命中）
+  ├── web/     MapScripts（读 assets + 占位符替换）· MapWebView（注入时机 + 回包解析）
+  └── share/   Indicator · MapSearchBox · MapSearchSuggestions   面板只管排版，搜索逻辑在页面
+  ```
+
+  `web/` 是**模块内的特殊一层**：它不并入 `com.liomix…` 包树（`package web`），也不下沉到
+  `core:*` —— 这套「往别人页面里注入脚本」的做法只服务这一张地图，换个站点整段都要重写。
+- 它会**进入沉浸**：进页 2 秒后把底栏藏起来，底部留一个 `Indicator` 作「叫回底栏」的入口；
+  沉浸状态交给宿主（`mapSection(onImmersiveChange = …)`），底栏显隐仍由 `app` 决定。
+- 顶部也是沉浸的：地图铺到状态栏底下（只有搜索框按 `statusBars` 避让），同时把状态栏图标
+  临时转成深色 —— 地图永远是浅色底，深色主题下系统给的浅色图标压上去看不见。离页写回原值。
+- 搜索框与底部指示器都**等地图就绪才出现**：加载期间站点自己的头部还没被样式藏掉，
+  两个顶部控件会叠在一起；遮罩上也没有「叫回底栏」可言。顶部因此只变这一次。
 
 ## 7. 数据流是一条直线，没有回环
 
@@ -239,7 +284,6 @@ SDK 级别在 `MikomiConfig.kt`，库版本在 `gradle/libs.versions.toml`。约
 
 - ③ 层只有 `RevealOverlay`：评论区、剧集行、收藏按钮都还没有。
 - 首页 / 巡礼 / 详情 / 播放仍是占位；`home / detail / player / profile` 的 `ViewModel` / `UiState` 在磁盘上但未接线。
-- ⑥ `share/` 目录全空，等组件补上再建。
 - `core:network` 的 `BASE_URL` 是占位域名（`https://api.mikomi.app/`），接真实接口时改 `NetworkModule`。
 - Room 目前 `version = 1` 且未写迁移策略，加表 / 改字段时补 `Migration` 或显式声明破坏性迁移。
 - 播放器为前台单实例，未接 `MediaSession`；需要后台 / 锁屏播放时在 `core:media` 增加 `MediaSessionService`，feature 层无需改动。

@@ -62,7 +62,7 @@ fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            LottieLoop(
+            LottiePlayback(
                 resId = illustrationRes,
                 // 插画是情绪，不是信息：结论由下面那行字说，插画不必再念一遍
                 contentDescription = null,

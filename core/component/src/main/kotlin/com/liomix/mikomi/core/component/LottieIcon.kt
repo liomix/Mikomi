@@ -109,26 +109,31 @@ fun LottieIconFrame(
 }
 
 /**
- * 循环播放：给 [Loading] / [EmptyState] 这类「一直在动」的素材用。
+ * 自己驱动播放：从第 0 帧走到最后，按 [iterations] 决定走几遍。
  *
- * 和 [LottieIcon] 的分工：那个认「目标帧」，用于状态切换；这个自己驱动帧，一直转。
+ * 和 [LottieIcon] 的分工：那个认「目标帧」，用于状态切换（太阳↔月亮那种）；
+ * 这个认「播放」，用于「一直在动」或「演一遍就停」。
  * 帧率与时长由素材自己的 `op / fr` 决定，调用方不写毫秒数。
+ *
+ * - 默认 `IterateForever`：[Loading] / [EmptyState] 这类一直在转的素材；
+ * - 传 `1`：[Toast] 那种「出现时演一遍」的素材 —— 演完停在末帧，不会自己回到开头。
  *
  * [tint] 默认不染色：这几个素材本身就是彩色的（角色皮肤、衣服各有颜色），
  * 单色化会拍平成一张剪影 —— 那是 `sun_moon` 那种线稿才需要的处理。
  */
 @Composable
-fun LottieLoop(
+fun LottiePlayback(
     @RawRes resId: Int,
     contentDescription: String?,
     size: Dp,
     modifier: Modifier = Modifier,
+    iterations: Int = LottieConstants.IterateForever,
     tint: Color? = null,
 ) {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
     val progress by animateLottieCompositionAsState(
         composition = composition,
-        iterations = LottieConstants.IterateForever,
+        iterations = iterations,
     )
     LottieAnimation(
         composition = composition,

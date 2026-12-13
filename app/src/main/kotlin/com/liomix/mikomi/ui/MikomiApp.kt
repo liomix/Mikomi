@@ -2,11 +2,10 @@ package com.liomix.mikomi.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -153,46 +152,55 @@ private fun AppNavigation() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    // 详情 / 播放 / 设置是二级页，不显示底栏
+    // 详情 / 播放 / 设置是二级页，不显示底栏；巡礼页会自己进入沉浸，也把底栏收起来
     val topLevelIndex = currentDestination.topLevelIndex()
-    val showBar = topLevelIndex >= 0
+    var mapImmersive by remember { mutableStateOf(false) }
+    val showBar = topLevelIndex >= 0 && !mapImmersive
 
     CompositionLocalProvider(LocalBottomBarInset provides bottomBarInset(showBar)) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-            ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = HomeRoute,
-                    modifier = Modifier.padding(innerPadding),
-                ) {
-                    homeSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                        onPlayEpisode = { animeId, episodeId ->
-                            navController.navigate(PlayerRoute(animeId, episodeId))
-                        },
-                    )
-                    mapSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    )
-                    profileSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                        onOpenSettings = { navController.navigate(SettingsRoute) },
-                    )
-                    detailSection(
-                        onBack = { navController.popBackStack() },
-                        onPlayEpisode = { animeId, episodeId ->
-                            navController.navigate(PlayerRoute(animeId, episodeId))
-                        },
-                    )
-                    playerSection(onBack = { navController.popBackStack() })
-                    settingsSection(
-                        onBack = { navController.popBackStack() },
-                        onOpenTheme = { navController.navigate(ThemeRoute) },
-                    )
-                    themeSection(onBack = { navController.popBackStack() })
-                }
+        // 内容铺满整个窗口：状态栏、刘海、手势条由各页自己避让。
+        //
+        // 这里刻意不用 `Scaffold` + `innerPadding`：宿主一统一让位，就再没有「整屏页」了 ——
+        // 地图页顶部那条灰底就是这么来的（`Scaffold` 的底色露在状态栏那条，
+        // 因为 NavHost 被整体下移，地图永远从状态栏下方开始）。
+        // 普通页面交给 `BaseScreen` 统一避让，地图、播放这类整屏页自己决定避不避。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            NavHost(
+                navController = navController,
+                startDestination = HomeRoute,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                homeSection(
+                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                    onPlayEpisode = { animeId, episodeId ->
+                        navController.navigate(PlayerRoute(animeId, episodeId))
+                    },
+                )
+                mapSection(
+                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                    // 巡礼页把地图铺满整屏时会藏起底栏；沉浸状态由页面持有，宿主只负责显隐
+                    onImmersiveChange = { mapImmersive = it },
+                )
+                profileSection(
+                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                )
+                detailSection(
+                    onBack = { navController.popBackStack() },
+                    onPlayEpisode = { animeId, episodeId ->
+                        navController.navigate(PlayerRoute(animeId, episodeId))
+                    },
+                )
+                playerSection(onBack = { navController.popBackStack() })
+                settingsSection(
+                    onBack = { navController.popBackStack() },
+                    onOpenTheme = { navController.navigate(ThemeRoute) },
+                )
+                themeSection(onBack = { navController.popBackStack() })
             }
 
             // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，

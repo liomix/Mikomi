@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
 
 /**
@@ -131,7 +132,7 @@ fun BottomNavigationBar(
                 .shadow(elevation = 10.dp, shape = CircleShape),
         ) {
             Glass(
-                alpha = Theme.glass.barAlpha,
+                role = GlassRole.Bar,
                 shape = CircleShape,
                 modifier = Modifier.fillMaxSize(),
             ) {

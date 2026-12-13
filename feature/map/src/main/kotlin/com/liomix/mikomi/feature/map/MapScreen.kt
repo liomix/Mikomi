@@ -1,44 +1,337 @@
 package com.liomix.mikomi.feature.map
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ApplicationInfo
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
+import com.liomix.mikomi.core.component.Loading
+import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.feature.map.data.MapCache
+import com.liomix.mikomi.feature.map.data.MapSearchHit
+import com.liomix.mikomi.feature.map.data.MapSearchPayload
+import com.liomix.mikomi.feature.map.share.Indicator
+import com.liomix.mikomi.feature.map.share.MapSearchBox
+import web.MapWebView
+
+/** 巡礼地图（anitabi）页面地址 */
+private const val MAP_URL = "https://www.anitabi.cn/map?c=138.5098%2C37.2073&z=5.2"
+
+/** 进页后多久进入沉浸（把底栏藏起来）：留两秒让人先看清这是地图 */
+private const val IMMERSE_DELAY_MILLIS = 2_000L
+
+/** 指示器唤出底栏后多久自动收起 */
+private const val NAV_BAR_RESTORE_DELAY_MILLIS = 2_000L
+
+/** 输入防抖：检索在页面内完成，防抖只为少跨几次 JSBridge */
+private const val SEARCH_DEBOUNCE_MILLIS = 240L
 
 /**
- * 巡礼：最终页面本体，版面直接写在这里（不再有 `MapContent` 中间层）。
+ * 「最近更新」还没拿到时的重试：地图刚打开、作品数据还在路上，用户却已经点开了搜索框。
+ * 5 × 400ms 够覆盖这段空窗，又不会在确实没数据时一直卡着「加载中」。
+ */
+private const val LATEST_RETRY_COUNT = 5
+private const val LATEST_RETRY_DELAY_MILLIS = 400L
+
+/**
+ * 加载遮罩底色：与站点地图底色一致（`#9DDBF1`），不随夜间模式变深。
  *
- * 现在仍是占位（标题 + 一段介绍）。回调参数属于导航契约的一部分，先保留签名；
- * 接数据时 `hiltViewModel()` 与 `collectAsStateWithLifecycle()` 也加在这个函数里。
+ * 它顶替的是站点那块同色的启动页（`.ui-loading`，已被样式藏掉），作用是把「还没画出来的
+ * 地图」整块盖住。取同一个色值，遮罩撤掉时不会有底色跳变 —— 看起来就是地图在上面画出来。
+ */
+private val MapBackground = Color(0xFF9DDBF1)
+
+/**
+ * 巡礼：一张内嵌的 anitabi 地图（WebView）+ 自绘的搜索框与底部指示器。
+ *
+ * 这个页面没有自己的数据层：作品、地标、取景地全在页面内存里（`window.mapApp`）。
+ * Kotlin 侧能做的是「往页面里注入一段 JS，把 return 读回来」—— 脚本放在模块根的
+ * `scripts/`，经 [web.MapScripts] 读入并替换参数，[web.MapWebView] 只管注入时机与回包解析。
+ *
+ * 三件需要解释的事：
+ *
+ * 1. **沉浸**：进页 2 秒后把应用底栏藏起来（[onImmersiveChange] 交给宿主），地图因此
+ *    铺满整屏；底部的 [Indicator] 是「底栏还能叫回来」的唯一线索，点它临时唤出、
+ *    2 秒后自动再收起。
+ * 2. **加载遮罩不等于 `onPageFinished`**：文档到齐时地图还是空白的，站点原本用浅蓝
+ *    启动页盖住这段空窗；启动页被藏之后由我们接住，所以用 [Loading] 盖到「地图真画出来」。
+ * 3. **键盘避让**：搜索态之外给地图加 `imePadding` —— WebView 只有自身尺寸变了，才会
+ *    当成 viewport 变化去重排，页内输入框才不会压在键盘下面。搜索态里打字的是 App
+ *    自己的输入框，地图再缩一次只会白跳一下。
+ *
+ * @param onImmersiveChange 沉浸状态变化，宿主据此显隐底栏
  */
 @Composable
 fun MapScreen(
-    onAnimeClick: (animeId: String) -> Unit,
+    onAnimeClick: (String) -> Unit,
+    onImmersiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(Theme.spacing.xl),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = "圣地巡礼",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(Theme.spacing.md))
-        Text(
-            text = "把番剧里的取景地标到地图上。点开一个地点，能看到它出现在哪部作品、" +
-                "哪一话，以及实景照片和去过的人留下的记录。",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val field = rememberTextFieldState()
+    val query = field.text.toString()
+
+    // 地图铺到状态栏下之后，状态栏图标得转深色：地图永远是浅色底，深色主题下系统给的是
+    // 浅色图标，压在浅色地图上等于看不见。离页恢复原值，别的页面仍按主题走
+    LightStatusBarIcons()
+
+    var loading by remember { mutableStateOf(true) }
+    var map by remember { mutableStateOf<MapWebView?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    var hits by remember { mutableStateOf<List<MapSearchHit>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
+
+    // 沉浸：进页 2 秒后藏底栏；指示器点按临时唤出，2 秒后自动收起
+    var immersive by remember { mutableStateOf(false) }
+    var navBarTemp by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(IMMERSE_DELAY_MILLIS)
+        immersive = true
+        onImmersiveChange(true)
     }
+    LaunchedEffect(navBarTemp) {
+        if (navBarTemp) {
+            delay(NAV_BAR_RESTORE_DELAY_MILLIS)
+            navBarTemp = false
+            onImmersiveChange(true)
+        }
+    }
+    // 离开页面必须把底栏还回去，否则其它页面会带着「沉浸」进来
+    DisposableEffect(Unit) {
+        onDispose { onImmersiveChange(false) }
+    }
+
+    // 面板会被「加载中」卸下，焦点也跟着丢；不主动清掉 focused 的话，加载结束后会凭空
+    // 冒出一屏建议（输入框并没有被聚焦，键盘也不会弹）
+    LaunchedEffect(loading) { if (loading) focused = false }
+
+    // 搜索：聚焦但没输入时给「最近更新」，输入后按关键词检索。两者同一套回包结构
+    LaunchedEffect(query, focused) {
+        if (!focused && query.isBlank()) return@LaunchedEffect
+        searching = true
+        if (query.isBlank()) {
+            var payload = map?.latestHits() ?: MapSearchPayload()
+            var attempt = 0
+            // 首屏数据常在地图加载完之后才到，此刻列表空是「还不能查」而不是「没有作品」
+            while (!payload.ready && attempt < LATEST_RETRY_COUNT) {
+                delay(LATEST_RETRY_DELAY_MILLIS)
+                payload = map?.latestHits() ?: MapSearchPayload()
+                attempt++
+            }
+            hits = payload.hits
+            ready = payload.ready
+        } else {
+            delay(SEARCH_DEBOUNCE_MILLIS)
+            val payload = map?.search(query.trim()) ?: MapSearchPayload()
+            hits = payload.hits
+            ready = payload.ready
+        }
+        searching = false
+    }
+
+    val searchingActive = focused || query.isNotBlank()
+
+    val collapse: () -> Unit = {
+        field.clearText()
+        focusManager.clearFocus()
+        hits = emptyList()
+    }
+
+    // 搜索态优先吃掉返回键：先收起搜索，而不是直接离开巡礼页。
+    // 加载期间搜索框不在屏幕上，返回键就该直接离开 —— 否则会「按了没反应」（收起了一个看不见的面板）
+    BackHandler(enabled = searchingActive && !loading) { collapse() }
+
+    // 面板底边（px，相对本 Box）：点空白的判定范围从这里往下，不能盖住输入框与建议条目
+    var panelBottomPx by remember { mutableIntStateOf(0) }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier
+                .fillMaxSize()
+                // 地图铺到状态栏底下：沉浸感的来源就是这一块。搜索框自己避让（见下方面板），
+                // 所以不会被时钟压住；不给地图让位，状态栏那条就会露出页面底色，看着像没贴合屏幕
+                .then(if (searchingActive) Modifier else Modifier.imePadding()),
+            factory = { ctx ->
+                MapCache.acquire(ctx, MAP_URL).also { acquired ->
+                    map = acquired
+                    acquired.onLoadingChanged = { loading = it }
+                    // 缓存页已经完整画过一次，切回来应当瞬时出现；新页要从遮罩开始
+                    loading = !acquired.hasCachedWebView
+                }
+            },
+            onRelease = {
+                // 容器随本次组合卸载：搜索不能再对着一个已经摘下来的 WebView 求值
+                map = null
+                MapCache.release(it.detachForCache())
+            },
+        )
+
+        if (loading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MapBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                Loading(
+                    animationRes = R.raw.loading_2,
+                    text = "地图加载中…",
+                )
+            }
+        }
+
+        // 点建议框以外的任何地方都收起搜索。这里**不消费**手势，只在 Initial 阶段旁听，
+        // 判据是「按下到抬起几乎没有位移」：遮罩下面是地图，一旦 consume 掉 down，
+        // 搜索态下地图就彻底拖不动了。所以拖动照旧交给地图，只有轻点才算「点空白」。
+        //
+        // 三个条件缺一不可：面板在屏幕上、面板位置量过了（> 0）、正在加载时不铺 ——
+        // 最后一条是因为加载期面板根本不显示，铺一层看不见的判定区只会让地图点不动。
+        if (searchingActive && !loading && panelBottomPx > 0) {
+            val topInset = with(LocalDensity.current) { panelBottomPx.toDp() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topInset)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val down = awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = PointerEventPass.Initial,
+                                )
+                                var dragged = false
+                                var up = false
+                                while (!up) {
+                                    val change = awaitPointerEvent(PointerEventPass.Initial)
+                                        .changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!dragged &&
+                                        (change.position - down.position).getDistance() >
+                                        viewConfiguration.touchSlop
+                                    ) {
+                                        dragged = true
+                                    }
+                                    up = !change.pressed
+                                }
+                                if (!dragged) collapse()
+                            }
+                        }
+                    },
+            )
+        }
+
+        // 沉浸中的常驻指示器：地图模式式的底部薄片，是「如何再显示底栏」的可发现入口。
+        // 加载中不摆：那时候屏幕上只有遮罩，没有可沉浸的画面，摆个「叫回底栏」的把手只是噪音
+        if (!loading && immersive && !navBarTemp) {
+            Indicator(
+                onClick = {
+                    navBarTemp = true
+                    onImmersiveChange(false)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = Theme.spacing.sm),
+            )
+        }
+
+        // 搜索面板最后声明，且**等地图就绪才出现**：加载期间站点自己的头部还在
+        // （隐藏样式是边加载边注入的），两个顶部控件会叠在一起，看起来像上部分 UI 错乱；
+        // 等地图画出来再摆，顶部只变这一次
+        if (!loading) {
+            MapSearchBox(
+                state = field,
+                active = searchingActive,
+                hits = hits,
+                searching = searching,
+                ready = ready,
+                onFocusChanged = { focused = it },
+                onSearch = { focusManager.clearFocus() },
+                onHitClick = { hit ->
+                    focusManager.clearFocus()
+                    map?.openHit(hit) { result ->
+                        // 只有调试包回报：这个页面全靠注入脚本驱动，出问题时要能分清
+                        // 「脚本没跑 / 对象没找到 / 飞了但落点不对」
+                        if (context.isDebuggable()) {
+                            Toast.makeText(context, "地图定位：$result", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    collapse()
+                },
+                // 面板底边（px，相对本 Box）由页面记：它就是「点空白收起」的下界。
+                // 挂在 modifier 上而不是让组件回调 —— 组件不知道自己在谁里面，也量不出父坐标系
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .onGloballyPositioned { panelBottomPx = it.boundsInParent().bottom.toInt() },
+            )
+        }
+    }
+}
+
+private fun Context.isDebuggable(): Boolean =
+    applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+/**
+ * 让状态栏图标在栈期间保持深色（浅色地图配深色图标）。
+ *
+ * 这是页面级的临时改动，不是全局主题设置：`Theme` 只管应用内的颜色，状态栏属于窗口，
+ * 只有地图这一页有「内容始终浅色」的前提。所以进页存下原值、离页写回，
+ * 别的页面照旧按明暗主题走。
+ */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        if (window == null) return@DisposableEffect onDispose {}
+        val controller = WindowCompat.getInsetsController(window, view)
+        val previous = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = true
+        onDispose { controller.isAppearanceLightStatusBars = previous }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var context = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
 }

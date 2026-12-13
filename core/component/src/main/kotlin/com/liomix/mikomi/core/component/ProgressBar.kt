@@ -141,18 +141,28 @@ private fun Modifier.progressGestures(
     return this
         .pointerInput(Unit) {
             detectTapGestures { offset ->
-                onChange.value?.invoke(offset.x / size.width)
+                onChange.value?.invoke(offset.x.fractionOf(size.width))
                 onFinished.value?.invoke()
             }
         }
         .pointerInput(Unit) {
             detectHorizontalDragGestures(
-                onDragStart = { offset -> onChange.value?.invoke(offset.x / size.width) },
+                onDragStart = { offset -> onChange.value?.invoke(offset.x.fractionOf(size.width)) },
                 onHorizontalDrag = { change, _ ->
-                    onChange.value?.invoke(change.position.x / size.width)
+                    onChange.value?.invoke(change.position.x.fractionOf(size.width))
                 },
                 // 松手才轮到落盘：拖动过程中每一次位移都写设置，是整个 App 被重组的源头
                 onDragEnd = { onFinished.value?.invoke() },
             )
         }
 }
+
+/**
+ * 手势坐标 → 0..1。
+ *
+ * 点在滑杆左外侧、或拖过两端继续往外甩，坐标会跑到 `0..width` 之外 ——
+ * 不夹住就会把负数（或 >1）原样交给调用方，色相 -37°、音量 -12% 都是这么来的。
+ * 夹在这里而不是每个回调里各写一遍：这是**坐标换算的边界**，不是某一处手势的细节。
+ */
+private fun Float.fractionOf(width: Int): Float =
+    if (width <= 0) 0f else (this / width).coerceIn(0f, 1f)

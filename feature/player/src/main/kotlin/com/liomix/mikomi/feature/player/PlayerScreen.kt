@@ -3,9 +3,12 @@ package com.liomix.mikomi.feature.player
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +33,8 @@ fun PlayerScreen(
             onClick = onBack,
             modifier = Modifier
                 .align(Alignment.TopStart)
+                // 播放页整屏铺满（将来是视频画面），状态栏不让位；但返回键得避开它
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(Theme.spacing.xs),
         ) {
             Text("返回")

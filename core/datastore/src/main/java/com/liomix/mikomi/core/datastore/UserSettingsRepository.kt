@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.liomix.mikomi.core.model.DefaultAccentHue
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.UserSettings
 import com.liomix.mikomi.core.model.VideoQuality
@@ -28,6 +30,7 @@ class UserSettingsRepository @Inject constructor(
         .map { preferences ->
             UserSettings(
                 themeMode = preferences[Keys.THEME_MODE].toThemeMode(),
+                accentHue = preferences[Keys.ACCENT_HUE] ?: DefaultAccentHue,
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),
                 subtitleLanguage = preferences[Keys.SUBTITLE_LANGUAGE] ?: "zh-Hans",
                 preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
@@ -36,6 +39,11 @@ class UserSettingsRepository @Inject constructor(
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    /** 色相只存 0..359，脏数据进不来（滑杆拖到 360 会被折回 0）。 */
+    suspend fun setAccentHue(hue: Int) {
+        dataStore.edit { it[Keys.ACCENT_HUE] = ((hue % 360) + 360) % 360 }
     }
 
     suspend fun setPreferredQuality(quality: VideoQuality) {
@@ -52,6 +60,7 @@ class UserSettingsRepository @Inject constructor(
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_HUE = intPreferencesKey("accent_hue")
         val QUALITY = stringPreferencesKey("preferred_quality")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")

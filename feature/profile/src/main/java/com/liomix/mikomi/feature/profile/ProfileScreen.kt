@@ -4,8 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * 占位页：只渲染一段介绍。
- * 回调参数属于导航契约的一部分，先保留签名，等页面做起来再接上。
+ * `onAnimeClick` 暂时还没接上（收藏列表未做），先留着签名维持导航契约。
  */
 @Composable
 fun ProfileScreen(
@@ -13,5 +12,5 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ProfileContent(modifier = modifier)
+    ProfileContent(onOpenSettings = onOpenSettings, modifier = modifier)
 }

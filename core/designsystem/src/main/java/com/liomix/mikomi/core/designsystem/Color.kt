@@ -1,0 +1,194 @@
+package com.liomix.mikomi.core.designsystem
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import com.liomix.mikomi.core.model.DefaultAccentHue
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+
+/**
+ * 主题色只有一个旋钮：色相 0..359。
+ *
+ * 所有品牌色都由它派生，不维护第二套配色表 —— 与参考项目 Pavo 的 `--hue` 同一个思路：
+ * 换色相整站跟着换，浅色/深色各自一套明度，色相不参与明暗判断。
+ */
+object MikomiHue {
+    /** 默认色相与应用里 `UserSettings.accentHue` 的默认值同源，改一处即可 */
+    const val Default = DefaultAccentHue
+    const val Min = 0
+    const val Max = 359
+
+    fun normalize(hue: Int): Int = ((hue % 360) + 360) % 360
+
+    /**
+     * 色相环在 sRGB 里走一圈，给色相滑杆当底。
+     *
+     * 首尾同色（0° 和 360° 都是红）所以闭合，滑块拖到头不会出现一道接缝。
+     * 明度压得比品牌色亮、彩度收窄（L 0.78 / C 0.10），
+     * 这样白色滑块压在上面还看得清 —— 与参考项目 Pavo 的彩虹条同一档。
+     */
+    fun spectrum(steps: Int = 12): List<Color> {
+        require(steps >= 2) { "色相环至少要两段" }
+        return List(steps + 1) { index -> oklch(0.78, 0.10, index * 360 / steps) }
+    }
+}
+
+val LocalMikomiHue = staticCompositionLocalOf { MikomiHue.Default }
+
+// ============================================================
+// OKLCH → sRGB
+// ============================================================
+
+/**
+ * 用 OKLCH 而不是 HSL：OKLCH 的 L 是感知明度，同一个 L 在任何色相下看起来一样重。
+ * 这正是色相旋钮能随便转的前提 —— 换成 HSL，转到黄色就刺眼、转到蓝色就发灰。
+ *
+ * 超出 sRGB 色域时直接裁边界，不做 gamut mapping：结果是「同一档色相略微降饱和」，
+ * 没有意外跳变，也不需要一张查找表。
+ */
+private fun oklch(lightness: Double, chroma: Double, hue: Int): Color {
+    val radians = Math.toRadians(hue.toDouble())
+    val a = chroma * cos(radians)
+    val b = chroma * sin(radians)
+
+    val l = cube(lightness + 0.3963377774 * a + 0.2158037573 * b)
+    val m = cube(lightness - 0.1055613458 * a - 0.0638541728 * b)
+    val s = cube(lightness - 0.0894841775 * a - 1.2914855480 * b)
+
+    return Color(
+        red = encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+        green = encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+        blue = encode(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+    )
+}
+
+/** 手写三次方而不是 pow(3)：色域外的负基数组 pow 会得到 NaN。 */
+private fun cube(value: Double): Double = value * value * value
+
+/** 线性光 → sRGB 传递函数。 */
+private fun encode(linear: Double): Float {
+    val clamped = linear.coerceIn(0.0, 1.0)
+    val encoded = if (clamped <= 0.0031308) clamped * 12.92 else 1.055 * clamped.pow(1.0 / 2.4) - 0.055
+    return encoded.coerceIn(0.0, 1.0).toFloat()
+}
+
+private fun shift(hue: Int, delta: Int): Int = MikomiHue.normalize(hue + delta)
+
+// ============================================================
+// 语义色：不跟旋钮走
+// ============================================================
+
+/**
+ * 错误/成功这类颜色必须是固定的。旋钮只管品牌色，
+ * 一旦让「删除」跟着色相变绿，语义就废了。
+ */
+private val ErrorLight = oklch(0.55, 0.19, 25)
+private val ErrorDark = oklch(0.72, 0.16, 25)
+private val OnErrorLight = oklch(0.99, 0.0, 0)
+private val OnErrorDark = oklch(0.26, 0.08, 25)
+private val ErrorContainerLight = oklch(0.93, 0.05, 25)
+private val ErrorContainerDark = oklch(0.36, 0.12, 25)
+private val OnErrorContainerLight = oklch(0.35, 0.13, 25)
+private val OnErrorContainerDark = oklch(0.93, 0.05, 25)
+
+// ============================================================
+// 两套色板
+// ============================================================
+
+/**
+ * 浅色：底色保持中性（chroma 0），只有品牌色族带色相 ——
+ * 大面积色块一旦跟着色相走，转到某些色相就会整屏发闷。
+ */
+internal fun lightScheme(hue: Int): ColorScheme = lightColorScheme(
+    primary = oklch(0.56, 0.15, hue),
+    onPrimary = oklch(0.99, 0.0, hue),
+    primaryContainer = oklch(0.94, 0.05, hue),
+    onPrimaryContainer = oklch(0.32, 0.10, hue),
+    inversePrimary = oklch(0.78, 0.13, hue),
+
+    secondary = oklch(0.58, 0.08, hue),
+    onSecondary = oklch(0.99, 0.0, hue),
+    secondaryContainer = oklch(0.95, 0.025, hue),
+    onSecondaryContainer = oklch(0.30, 0.04, hue),
+
+    tertiary = oklch(0.60, 0.11, shift(hue, 60)),
+    onTertiary = oklch(0.99, 0.0, hue),
+    tertiaryContainer = oklch(0.94, 0.04, shift(hue, 60)),
+    onTertiaryContainer = oklch(0.32, 0.08, shift(hue, 60)),
+
+    background = oklch(0.97, 0.0, hue),
+    onBackground = oklch(0.24, 0.02, hue),
+    surface = oklch(0.99, 0.0, hue),
+    onSurface = oklch(0.24, 0.02, hue),
+    surfaceVariant = oklch(0.95, 0.015, hue),
+    onSurfaceVariant = oklch(0.45, 0.03, hue),
+    surfaceDim = oklch(0.92, 0.01, hue),
+    surfaceBright = oklch(0.99, 0.0, hue),
+    surfaceContainerLowest = oklch(1.0, 0.0, hue),
+    surfaceContainerLow = oklch(0.98, 0.004, hue),
+    surfaceContainer = oklch(0.96, 0.008, hue),
+    surfaceContainerHigh = oklch(0.94, 0.012, hue),
+    surfaceContainerHighest = oklch(0.92, 0.016, hue),
+
+    outline = oklch(0.70, 0.015, hue),
+    outlineVariant = oklch(0.86, 0.012, hue),
+    inverseSurface = oklch(0.30, 0.02, hue),
+    inverseOnSurface = oklch(0.97, 0.0, hue),
+    scrim = Color.Black,
+
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
+)
+
+/**
+ * 深色：底色压到 0.16 左右，卡片靠 surfaceContainer 分档抬亮 ——
+ * 深色下用描边区分卡片会显脏，用明度差更干净。
+ */
+internal fun darkScheme(hue: Int): ColorScheme = darkColorScheme(
+    primary = oklch(0.78, 0.13, hue),
+    onPrimary = oklch(0.24, 0.07, hue),
+    primaryContainer = oklch(0.34, 0.08, hue),
+    onPrimaryContainer = oklch(0.90, 0.06, hue),
+    inversePrimary = oklch(0.56, 0.15, hue),
+
+    secondary = oklch(0.76, 0.07, hue),
+    onSecondary = oklch(0.24, 0.03, hue),
+    secondaryContainer = oklch(0.33, 0.035, hue),
+    onSecondaryContainer = oklch(0.89, 0.04, hue),
+
+    tertiary = oklch(0.78, 0.10, shift(hue, 60)),
+    onTertiary = oklch(0.24, 0.05, shift(hue, 60)),
+    tertiaryContainer = oklch(0.34, 0.06, shift(hue, 60)),
+    onTertiaryContainer = oklch(0.90, 0.05, shift(hue, 60)),
+
+    background = oklch(0.16, 0.0, hue),
+    onBackground = oklch(0.92, 0.0, hue),
+    surface = oklch(0.20, 0.0, hue),
+    onSurface = oklch(0.92, 0.0, hue),
+    surfaceVariant = oklch(0.27, 0.015, hue),
+    onSurfaceVariant = oklch(0.75, 0.02, hue),
+    surfaceDim = oklch(0.14, 0.0, hue),
+    surfaceBright = oklch(0.32, 0.01, hue),
+    surfaceContainerLowest = oklch(0.12, 0.0, hue),
+    surfaceContainerLow = oklch(0.18, 0.004, hue),
+    surfaceContainer = oklch(0.21, 0.008, hue),
+    surfaceContainerHigh = oklch(0.25, 0.012, hue),
+    surfaceContainerHighest = oklch(0.29, 0.016, hue),
+
+    outline = oklch(0.52, 0.015, hue),
+    outlineVariant = oklch(0.33, 0.012, hue),
+    inverseSurface = oklch(0.92, 0.0, hue),
+    inverseOnSurface = oklch(0.24, 0.0, hue),
+    scrim = Color.Black,
+
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
+)

@@ -7,4 +7,6 @@ dependencies {
     add("api", project(":core:designsystem"))
     add("implementation", libs.coil.compose)
     add("implementation", libs.coil.network.okhttp)
+    // 图标库只在这里出现一次：对外暴露的是 ImageVector 与 IconSource，不是 Tabler 的类型
+    add("implementation", libs.tabler.icons)
 }

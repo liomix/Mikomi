@@ -3,12 +3,11 @@ package com.liomix.mikomi.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
-import com.liomix.mikomi.core.model.ThemeMode
+import com.liomix.mikomi.core.model.UserSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
@@ -16,12 +15,14 @@ class AppViewModel @Inject constructor(
     settingsRepository: UserSettingsRepository,
 ) : ViewModel() {
 
-    /** 主题偏好只在这一层读取一次，整个 App 的配色随设置实时切换。 */
-    val themeMode: StateFlow<ThemeMode> = settingsRepository.settings
-        .map { it.themeMode }
+    /**
+     * 外观相关的设置只在这一层订阅一次：主题明暗与色相都从这一份数据来，
+     * 设置页改完立刻生效，不需要页面之间互相通知。
+     */
+    val settings: StateFlow<UserSettings> = settingsRepository.settings
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = ThemeMode.System,
+            initialValue = UserSettings(),
         )
 }

@@ -84,11 +84,11 @@ Mikomi/
 
 | 层 | 放什么 | 不许出现 | 一句话判定 |
 |---|---|---|---|
-| ① 设计系统 | `Color.kt` / `Type.kt` / `Theme.kt` / `MikomiIcons` | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `MikomiCard` / `MikomiAsyncImage` / `StateViews` / `SectionHeader` | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ① 设计系统 | `Color.kt`（OKLCH 色板）/ `Type.kt` / `Shape.kt` / `Spacing.kt` / `IconSize.kt` / `Theme.kt`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`ProgressBar`（进度条 / 滑杆）、`icon/IconSource.kt` + `icon/Icon.kt`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | 评论区、剧集行、收藏按钮：认识业务模型，允许带格式化、埋点、状态机等少量非 UI 逻辑 | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
-| ④ 页面外框 | `MikomiPageShell` / `MikomiHeroShell` / `MikomiImmersiveShell` | 具体内容的排版 | 只管「外框」不管「内容」吗 |
-| ⑤ 版面编排 | `AnimePosterGrid` / `AnimePosterRow` | 数据来源、跳转 | 只决定「怎么摆」吗 |
+| ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar` | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
+| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
 | ⑥ 模块私有 | 本模块页面专用的小组件 | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxContent`：无状态，只吃 `UiState` 和回调 | 直接碰 Repository / 拿 `Context` 做业务 | 能直接 `@Preview` 吗 |
 
@@ -109,10 +109,26 @@ core:designsystem ← core:component ← core:component-pro ← core:layout
 feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`，因为链上是 `api` 而不是 `implementation`，**一条依赖就拿到 ①~⑤ 整条 UI 链路**。所以新增 feature、新增组件，都不用改任何别人的 `build.gradle.kts`。
 
 > 例外说明：`core:media` 里的 `MikomiPlayerSurface` 本质属于 ② 层，但它必须持有 media3 依赖，所以寄居在 `core:media`。
+>
+> 组装层的两条直达：底栏与顶栏由 `app` 自己画，所以 `app` 直接依赖 `:core:layout`（外壳）与 `:core:component`（图标），
+> 不走 feature 那条 `:core:layout` 链路。路由与返回栈策略也只在这一层，组件本身不认识 `NavController`。
+
+### 主题色是一个旋钮
+
+`MikomiTheme(themeMode, hue)`：`hue` 是 0..359 的色相，所有品牌色由它按 OKLCH 派生（同参考项目 Pavo 的 `--hue`）。
+色相只管色，明暗由浅色/深色两套明度表负责；错误红这类语义色固定在色相 25，不跟旋钮走。
+
+不接 Material You：动态取色的优先级高于品牌色，开着它旋钮在 Android 12+ 上就是摆设。
+
+色相走完整条链路：`UserSettings.accentHue` → DataStore（`accent_hue`）→ `AppViewModel.settings` → `MikomiTheme(hue = ...)`。
+主题页拖一下滑杆，全 App 立即换色，不需要任何页面之间互相通知。
 
 ### 当前状态
 
-① 已有主题与图标；②③ 和 `core:layout`（④⑤）目前是空模块，只有 `build.gradle.kts`，组件按上面的分层陆续补；⑦ 是占位页，每屏只有一段介绍。
+① 六个令牌文件已就位；② 有 `Container`、`ProgressBar` 与图标层；④ 有 `TopBar`、`BottomNavigationBar`；⑤ 有 `BaseScreen`、`GridScreen`；③ 还是空模块。
+
+⑦ 已经有三页是真的：**我的**（顶栏 + 右上角设置入口）、**设置**（主题卡片）、**主题**（色相滑杆）。
+其余四页仍是占位（一段介绍），等各自的组件到位再换。
 
 ## 4. 每个 feature 内部长什么样
 
@@ -189,8 +205,9 @@ Room/DataStore ──Flow──► Repository ──Flow──► ViewModel ─�
 
 ## 10. 待接入
 
-- ②③④⑤ 四层组件未写，页面暂为占位（每屏一段介绍）。
-- 五个 feature 的 `ViewModel` / `UiState` 已就绪但未接线，组件到位后把 `Screen` 接回去即可。
+- ③ 层组件未写；首页 / 巡礼 / 详情 / 播放仍是占位。
+- 主题页只有主题色（色相）；明暗切换（跟随系统 / 浅色 / 深色）的入口还没做，`SettingsViewModel.setThemeMode` 已就绪。
+- `home` / `detail` / `player` / `profile` 的 `ViewModel` / `UiState` 仍未接线，组件到位后把 `Screen` 接回去即可。
 - `core:network` 的 `BASE_URL` 是占位域名，接真实接口时改 `NetworkModule`。
 - Room 目前 `version = 1` 且未写迁移策略，加表/改字段时补 `Migration` 或显式声明破坏性迁移。
 - 播放器为前台单实例，未接 `MediaSession`；需要后台/锁屏播放时在 `core:media` 增加 `MediaSessionService`，feature 层无需改动。

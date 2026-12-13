@@ -1,16 +1,24 @@
 package com.liomix.mikomi.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/**
- * 占位页：只渲染一段介绍。
- * 回调参数属于导航契约的一部分，先保留签名，等页面做起来再接上。
- */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenTheme: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    SettingsContent(onBack = onBack, modifier = modifier)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    SettingsContent(
+        state = state,
+        onBack = onBack,
+        onOpenTheme = onOpenTheme,
+        modifier = modifier,
+    )
 }

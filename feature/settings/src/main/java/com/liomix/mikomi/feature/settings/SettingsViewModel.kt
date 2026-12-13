@@ -30,6 +30,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     }
 
+    /** 拖动色相滑杆时会被高频调用，直接落盘：DataStore 自己会合并连续写入 */
+    fun setAccentHue(hue: Int) {
+        viewModelScope.launch { settingsRepository.setAccentHue(hue) }
+    }
+
     fun setQuality(quality: VideoQuality) {
         viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
     }

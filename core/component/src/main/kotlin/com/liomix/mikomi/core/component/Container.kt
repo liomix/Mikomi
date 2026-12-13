@@ -67,7 +67,8 @@ fun Container(
                 },
             ),
     ) {
-        Glass(alpha = alpha, modifier = Modifier.matchParentSize(), shape = shape)
+        // 卡片背后是页面底色：糊一块纯色和原样画它是同一张图，不值得每张卡多一次离屏
+        Glass(alpha = alpha, modifier = Modifier.matchParentSize(), shape = shape, blur = false)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }

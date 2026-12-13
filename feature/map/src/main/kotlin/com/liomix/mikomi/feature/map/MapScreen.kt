@@ -47,6 +47,7 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R
+import com.liomix.mikomi.core.component.suppressBackdrop
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.feature.map.data.MapCache
 import com.liomix.mikomi.feature.map.data.MapSearchHit
@@ -112,6 +113,10 @@ fun MapScreen(
     val focusManager = LocalFocusManager.current
     val field = rememberTextFieldState()
     val query = field.text.toString()
+
+    // 这一屏里有一棵 WebView：它录不进 `GraphicsLayer`（硬塞会让 hwui 的变换栈递归到爆），
+    // 所以先跟背景源说一声 —— 这一屏的玻璃退回假玻璃，别的页照旧
+    suppressBackdrop()
 
     // 地图铺到状态栏下之后，状态栏图标得转深色：地图永远是浅色底，深色主题下系统给的是
     // 浅色图标，压在浅色地图上等于看不见。离页恢复原值，别的页面仍按主题走

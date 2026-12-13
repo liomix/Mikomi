@@ -1,7 +1,6 @@
 package com.liomix.mikomi.core.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -121,7 +119,8 @@ fun rememberToastState(): ToastState = remember { ToastState() }
  * - **跟设置脱钩**：提示是一层临时浮层，用户把卡片调透之后它不该跟着一起消失，
  *   所以用 `Glass(role = GlassRole.Overlay)` —— 0.92 是常量，跟两个透明度设置无关。
  *   可读性不靠反色、靠那个下界加投影：玻璃再透也压得住背后的海报。
- * - **投影而不是描边**：投影说明它是「浮起来的、暂时的」，描边会让人读成一张卡片。
+ * - **不带投影**：它的高度差由玻璃和模糊交代，不需要影子。投影和淡入淡出天生打架
+ *   （影子画在边界外，alpha 图层的边界就是那条边界），试过两轮都是在跟它较劲，索性不要。
  *
  * ## 为什么形态是状态
  * 出现在屏幕上的时机、停留多久、什么时候收，都是提示条自己的事。
@@ -146,23 +145,12 @@ fun Toast(
     // 提示是「别处发生了一件事」的通知，读屏要主动念，不能等人摸到它
     val announce = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 
-    // 投影自己淡到 0，而不是跟着节点一起被撤掉：它在入场退场图层的**外面**（放里面会被那层
-    // 的边界把模糊切平，露出直角），所以得单独给它一条与淡出同步的动画 ——
-    // 否则退场时内容已经透明了，影子还实打实压在那儿，收尾那一下会很硬
-    val elevation by animateDpAsState(
-        targetValue = if (state.isVisible) Theme.elevation.floating else Theme.elevation.none,
-        animationSpec = tween(Theme.motion.quickMs),
-        label = "toast-elevation",
-    )
-
     AnimatedVisibility(
         visible = state.isVisible,
-        // 投影必须挂在这一层，也就是入场/退场图层的**外面**：
-        // 缩放和淡入淡出会给内容套一层自带边界的图层，投影留在里面就会被那层边界切平 ——
-        // 露出直角的边，看起来像「有棱角」
-        modifier = modifier
-            .shadow(elevation = elevation, shape = CircleShape)
-            .then(announce),
+        // 提示条**不带投影**。投影画在节点边界之外，而淡入淡出要离屏图层、边界正好是节点边界 ——
+        // 两者凑一起只会互相切：留在图层里被裁成直角，挂到外面又不跟着淡。
+        // 它要靠「玻璃 + 模糊」和内容分开，这一层高度差交给材质，不交给影子
+        modifier = modifier.then(announce),
         enter = fadeIn(tween(Theme.motion.quickMs)) +
             scaleIn(tween(Theme.motion.quickMs), initialScale = 0.92f),
         exit = fadeOut(tween(Theme.motion.quickMs)) +

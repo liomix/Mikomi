@@ -130,6 +130,16 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 现在用 `Overlay` 的两处是 `SearchBox` 与 `Toast`：一个不能跟着卡片透没，一个必须压在任何图上都读得清。
 
+**真玻璃只在 API 31+ 出现，靠一个背景源。** `rememberBackdrop()` 把内容录进一个 `GraphicsLayer`
+（`Modifier.backdropSource` 标出来），`Glass` 从这层里取「自己背后那一段」画出来，模糊来自
+`layer.renderEffect = BlurEffect(12dp)`。没源、或 API < 31 时自动退回假玻璃，染色从 0.6 回到 0.92 ——
+同一块材料的两种厚薄，不是两种风格。卡片（`Container`）不参与：它背后就是页面底色，糊纯色等于没糊。
+
+**有一类页面必须关掉它。** `AndroidView`（WebView / 地图 / 视频）不是绘制指令、是另一棵真实的 View 树，
+硬塞进图层会让 hwui 的变换栈递归到爆 —— 真机上表现为「地图加载完立刻闪退」，
+栈在 `libhwui.so` 的 `computeTransformImpl` 里几百帧同一个函数。所以带 WebView 的页面必须调
+`suppressBackdrop()`：进组合时关掉录制、离开时恢复，那一屏的玻璃退回假玻璃。
+
 **浮层不等于 `Container`。** `Container` 是卡片的化身，默认就跟着卡片透明度；要做「毛玻璃但不跟设置」的东西，直接 `Glass(role = Overlay)` 自己排内容，别拿 `Container` 再想办法盖掉它的 alpha。
 
 **投影只有三档。** `none`（0，只给动画收尾用）、`subtle`（1dp，滑块压着轨道那种）、`floating`（10dp，底栏、搜索建议、提示条）。

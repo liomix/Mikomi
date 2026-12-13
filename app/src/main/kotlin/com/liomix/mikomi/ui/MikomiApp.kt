@@ -34,7 +34,10 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.liomix.mikomi.core.component.LocalBackdrop
 import com.liomix.mikomi.core.component.Toast
+import com.liomix.mikomi.core.component.backdropSource
+import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
@@ -192,11 +195,18 @@ private fun AppNavigation() {
     }
     val showBar = isTopLevel && (!mapImmersive || barPeek)
 
+    // 背景源：内容录一份，浮层的玻璃从里面取自己背后那一段。
+    // 低版本（< 31）`enabled` 自动为 false，玻璃退回原来的样子，连录制都跳过
+    val backdrop = rememberBackdrop()
+
     // ## 返回键：一级页接管，二级页照旧 popBackStack
     // 一次一级页的返回只做一件事：先「把底栏还给你」，再说「再按一次退出」，最后才真的走。
     val toast = rememberToastState()
     val activity = LocalActivity.current
-    CompositionLocalProvider(LocalBottomBarInset provides bottomBarInset(showBar)) {
+    CompositionLocalProvider(
+        LocalBackdrop provides backdrop,
+        LocalBottomBarInset provides bottomBarInset(showBar),
+    ) {
         // 内容铺满整个窗口：状态栏、刘海、手势条由各页自己避让。
         //
         // 这里刻意不用 `Scaffold` + `innerPadding`：宿主一统一让位，就再没有「整屏页」了 ——
@@ -211,7 +221,9 @@ private fun AppNavigation() {
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .backdropSource(backdrop),
             ) {
                 homeSection(
                     onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },

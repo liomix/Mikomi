@@ -17,11 +17,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.MikomiTheme
 
 /**
  * 帧状态：给一个目标帧，按动画自己的时长补间过去。
@@ -54,13 +53,17 @@ fun rememberLottieFrame(@RawRes resId: Int, target: Float): State<Float> {
  *
  * 只认「0..1 的帧位置」不认业务含义 —— 什么算「开」由调用方决定，
  * 组件不知道太阳和月亮代表什么。
+ *
+ * [size] 直接收 Dp，**不走 `IconSize` 令牌**：令牌那几个档位是给矢量图标的线性尺寸，
+ * Lottie 的可见图形由素材内部留白决定，同一个 24 在不同素材里可能只有 19。
+ * 所以这里要的是「这个素材的盒子多大」，属于素材知识，只能由调用方按素材给具体值。
  */
 @Composable
 fun LottieIcon(
     @RawRes resId: Int,
     contentDescription: String?,
+    size: Dp,
     modifier: Modifier = Modifier,
-    size: IconSize = MikomiTheme.iconSize,
     progress: Float = 0f,
     tint: Color? = LocalContentColor.current,
 ) {
@@ -87,8 +90,8 @@ fun LottieIconFrame(
     @RawRes resId: Int,
     frame: Float,
     contentDescription: String?,
+    size: Dp,
     modifier: Modifier = Modifier,
-    size: IconSize = MikomiTheme.iconSize,
     tint: Color? = LocalContentColor.current,
 ) {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
@@ -97,7 +100,7 @@ fun LottieIconFrame(
         composition = composition,
         progress = { frame },
         modifier = modifier
-            .size(size.dp)
+            .size(size)
             .then(if (tint != null) Modifier.tinted(tint) else Modifier)
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
     )

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
@@ -37,7 +38,6 @@ import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.component.LottieIconFrame
 import com.liomix.mikomi.core.component.rememberLottieFrame
 import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.core.designsystem.MikomiHue
 import com.liomix.mikomi.core.designsystem.MikomiTheme
 import com.liomix.mikomi.core.layout.BaseScreen
@@ -195,7 +195,8 @@ fun ThemeContent(
                                             resId = R.raw.sun_moon,
                                             frame = frame.value,
                                             contentDescription = null,
-                                            size = IconSize.XLarge,
+                                            // 素材图形约占画布 82%：28dp 盒子 ≈ 23dp 可见（TG 用 dp(28)）
+                                            size = 28.dp,
                                             tint = accent,
                                         )
                                     },
@@ -218,7 +219,7 @@ fun ThemeContent(
                             frame = frame.value,
                             // 文字已经把「点了会怎样」说完了，图标是装饰，不念第二遍
                             contentDescription = null,
-                            size = IconSize.XLarge,
+                            size = 28.dp,
                             tint = accent,
                         )
                     }

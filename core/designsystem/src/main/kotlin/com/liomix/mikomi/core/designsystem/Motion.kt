@@ -1,7 +1,12 @@
 package com.liomix.mikomi.core.designsystem
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -30,6 +35,22 @@ data class Motion(
     /** 默认过渡：页面内元素位移、尺寸变化 */
     val standardMs: Int = 240,
 ) {
+    /**
+     * 浮层从下方进来：**只有位移，没有淡**。
+     *
+     * 不是偷懒，是这个项目的浮层都带投影，而投影和 alpha 图层的边界天生冲突：
+     * 淡入要离屏图层，投影却画在节点边界之外，落进去就会被逐帧裁切（表现为直角边或闪烁）。
+     * 位移走的是 `SlideModifier`（布局偏移），不建图层，投影原样跟手。
+     *
+     * 所以「浮层怎么出现」在令牌这一层就定死成滑 —— 页面和组件都拿这两条，
+     * 不会有人自己配出 `fadeIn` 再踩一次。确实需要淡的（比如提示条），
+     * 那不是用这两条，而是把投影拎到动画图层外面单独做动画。
+     */
+    fun enterFromBottom(): EnterTransition = slideInVertically(tween(standardMs)) { it }
+
+    /** 与其对应：[enterFromBottom] 的说法在这里同样成立 */
+    fun exitToBottom(): ExitTransition = slideOutVertically(tween(standardMs)) { it }
+
     companion object {
         val Default = Motion()
     }

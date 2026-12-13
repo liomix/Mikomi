@@ -4,10 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -280,15 +276,16 @@ private fun AppNavigation() {
             // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，
             // 玻璃也就永远透不出「从底下过去的东西」。各页该留的底边留白由 LocalBottomBarInset 给
             //
-            // 滑走 / 滑回，不是凭空出现：底栏是「壳」，它有走向。时长取动效令牌的默认过渡 ——
-            // `LocalBottomBarInset` 不跟着动画（那是内容留白，逐帧改会让列表每帧重新测量）
+            // 滑走 / 滑回，**只滑不淡**。淡入会给内容套一层带 alpha 的离屏图层，
+            // 而底栏自身带投影 —— 投影是画在节点边界之外的，落进那层就被裁到边界、逐帧重裁，
+            // 看起来就是「阴影在闪」。滑是布局偏移（`SlideModifier`），不建图层，投影原样跟手。
+            //
+            // `LocalBottomBarInset` 不跟着动画：那是内容留白，逐帧改会让列表每帧重新测量
             AnimatedVisibility(
                 visible = showBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = slideInVertically(tween(Theme.motion.standardMs)) { height -> height } +
-                    fadeIn(tween(Theme.motion.standardMs)),
-                exit = slideOutVertically(tween(Theme.motion.standardMs)) { height -> height } +
-                    fadeOut(tween(Theme.motion.standardMs)),
+                enter = Theme.motion.enterFromBottom(),
+                exit = Theme.motion.exitToBottom(),
             ) {
                 BottomNavigationBar(
                     items = TopLevelDestination.items,

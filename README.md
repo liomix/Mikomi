@@ -132,7 +132,7 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 **浮层不等于 `Container`。** `Container` 是卡片的化身，默认就跟着卡片透明度；要做「毛玻璃但不跟设置」的东西，直接 `Glass(role = Overlay)` 自己排内容，别拿 `Container` 再想办法盖掉它的 alpha。
 
-**投影只有两档。** `Elevation.subtle`（1dp，滑块压着轨道那种）与 `.floating`（10dp，底栏、搜索建议、提示条）。
+**投影只有三档。** `none`（0，只给动画收尾用）、`subtle`（1dp，滑块压着轨道那种）、`floating`（10dp，底栏、搜索建议、提示条）。
 它是**高度差的语言**：一块面要说明自己离开了原位才配拿投影，贴在同一面上的不用。组件里不再出现裸 `10.dp`。
 
 两个用法上的坑（都踩过）：
@@ -141,6 +141,9 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
   投影落在里面会被那层边界切平，模糊的边变成直角。
 - 挂在外面的代价是它不跟着淡出，所以退场时要自己把 elevation 动画到 0（`Toast` 就是这么做的），
   否则内容透明了影子还压在那儿。
+- 带投影的东西**别用淡入淡出做主过渡**：alpha 要离屏图层，投影落进去会被逐帧重裁，看起来是「阴影在闪」。
+  所以「浮层怎么出现」在令牌里定死成位移：`Theme.motion.enterFromBottom()` / `.exitToBottom()`
+  （`SlideModifier` 是布局偏移，不建图层）。提示条是唯一要淡的例外，就得像上面那样把投影单独拎出去。
 
 **一套动效。** `Motion` 只放跨页面必须一致的三档：`revealMs` / `quickMs` / `standardMs` 与曲线。曲线写 `CubicBezierEasing` 的控制点而不是 `FastOutSlowIn` 这类名字——预置曲线会随版本变。
 
@@ -190,7 +193,7 @@ LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarInset.current +
 提请求（`onRevealBar`）。在页面里再存一份就会有两套真相 —— 返回键拉起的栏，页面还以为自己是沉浸的，
 指示器该不该摆也就判错了。
 
-滑走 / 滑回走 `Theme.motion.standardMs` 的位移 + 渐隐，不是 `if (showBar)` 硬切。
+滑走 / 滑回走 `Theme.motion.standardMs` 的位移，**只滑不淡**，也不是 `if (showBar)` 硬切。
 `LocalBottomBarInset` **不跟着动画**：那是内容留白，逐帧改会让列表每帧重新测量。
 
 ### 返回键：一个决定者，页面可以让开

@@ -150,7 +150,7 @@ fun Toast(
     // 的边界把模糊切平，露出直角），所以得单独给它一条与淡出同步的动画 ——
     // 否则退场时内容已经透明了，影子还实打实压在那儿，收尾那一下会很硬
     val elevation by animateDpAsState(
-        targetValue = if (state.isVisible) Theme.elevation.floating else 0.dp,
+        targetValue = if (state.isVisible) Theme.elevation.floating else Theme.elevation.none,
         animationSpec = tween(Theme.motion.quickMs),
         label = "toast-elevation",
     )

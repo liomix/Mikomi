@@ -1,0 +1,65 @@
+package com.liomix.mikomi.core.datastore
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.liomix.mikomi.core.model.ThemeMode
+import com.liomix.mikomi.core.model.UserSettings
+import com.liomix.mikomi.core.model.VideoQuality
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+@Singleton
+class UserSettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
+
+    val settings: Flow<UserSettings> = dataStore.data
+        .catch { throwable ->
+            if (throwable is IOException) emit(emptyPreferences()) else throw throwable
+        }
+        .map { preferences ->
+            UserSettings(
+                themeMode = preferences[Keys.THEME_MODE].toThemeMode(),
+                preferredQuality = preferences[Keys.QUALITY].toQuality(),
+                subtitleLanguage = preferences[Keys.SUBTITLE_LANGUAGE] ?: "zh-Hans",
+                preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
+            )
+        }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setPreferredQuality(quality: VideoQuality) {
+        dataStore.edit { it[Keys.QUALITY] = quality.name }
+    }
+
+    suspend fun setSubtitleLanguage(languageTag: String) {
+        dataStore.edit { it[Keys.SUBTITLE_LANGUAGE] = languageTag }
+    }
+
+    suspend fun setWifiOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.WIFI_ONLY] = enabled }
+    }
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val QUALITY = stringPreferencesKey("preferred_quality")
+        val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
+        val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+    }
+}
+
+private fun String?.toThemeMode(): ThemeMode =
+    ThemeMode.entries.firstOrNull { it.name == this } ?: ThemeMode.System
+
+private fun String?.toQuality(): VideoQuality =
+    VideoQuality.entries.firstOrNull { it.name == this } ?: VideoQuality.Auto

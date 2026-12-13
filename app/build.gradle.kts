@@ -1,0 +1,57 @@
+plugins {
+    id("mikomi.android.application")
+}
+
+android {
+    namespace = "com.liomix.mikomi"
+
+    defaultConfig {
+        applicationId = "com.liomix.mikomi"
+        versionCode = 1
+        versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+dependencies {
+    // 组装层：只依赖 feature 的导航契约，不触碰 feature 内部实现
+    add("implementation", project(":feature:home"))
+    add("implementation", project(":feature:map"))
+    add("implementation", project(":feature:detail"))
+    add("implementation", project(":feature:player"))
+    add("implementation", project(":feature:profile"))
+    add("implementation", project(":feature:settings"))
+
+    add("implementation", project(":core:designsystem"))
+    add("implementation", project(":core:data"))
+    add("implementation", project(":core:datastore"))
+
+    add("implementation", libs.androidx.core.ktx)
+    add("implementation", libs.androidx.activity.compose)
+    add("implementation", libs.androidx.lifecycle.runtime.ktx)
+    add("implementation", libs.androidx.lifecycle.viewmodel.compose)
+    add("implementation", libs.androidx.navigation.compose)
+    add("implementation", libs.coil.compose)
+    add("implementation", libs.androidx.hilt.navigation.compose)
+
+    add("androidTestImplementation", platform(libs.androidx.compose.bom))
+    add("androidTestImplementation", libs.androidx.compose.ui.test.junit4)
+    add("androidTestImplementation", libs.androidx.espresso.core)
+    add("androidTestImplementation", libs.androidx.junit)
+    add("debugImplementation", libs.androidx.compose.ui.test.manifest)
+}

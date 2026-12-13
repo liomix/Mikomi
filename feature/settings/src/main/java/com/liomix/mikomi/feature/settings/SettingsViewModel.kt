@@ -1,0 +1,40 @@
+package com.liomix.mikomi.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.liomix.mikomi.core.datastore.UserSettingsRepository
+import com.liomix.mikomi.core.model.ThemeMode
+import com.liomix.mikomi.core.model.VideoQuality
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: UserSettingsRepository,
+) : ViewModel() {
+
+    val uiState: StateFlow<SettingsUiState> = settingsRepository.settings
+        .map { SettingsUiState(settings = it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SettingsUiState(),
+        )
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setQuality(quality: VideoQuality) {
+        viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
+    }
+
+    fun setWifiOnly(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setWifiOnly(enabled) }
+    }
+}

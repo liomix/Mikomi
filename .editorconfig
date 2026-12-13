@@ -1,0 +1,31 @@
+root = true
+
+# 兜底：所有文件 LF、UTF-8、末尾留空行
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Windows 批处理例外
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+# shell 脚本
+[gradlew]
+end_of_line = lf
+
+# 紧凑格式用两格
+[*.{json,toml,yml,yaml}]
+indent_size = 2
+
+# Markdown 行尾两个空格表示换行，不能裁
+[*.md]
+trim_trailing_whitespace = false
+
+# Gradle / properties 不要额外缩进
+[*.properties]
+indent_size = 4
+insert_final_newline = true

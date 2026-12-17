@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.map.data
 
 import android.content.Context
 import android.webkit.WebView
-import web.MapWebView
+import com.liomix.mikomi.feature.map.web.MapWebView
 
 /**
  * 地图页的 WebView 单实例缓存：从别的页面切回巡礼，不该重新加载一次地图。

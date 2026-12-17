@@ -73,7 +73,7 @@ Mikomi/
         ↓
 ⑤ core:layout  根包         页面骨架：BaseScreen / GridScreen
         ↓
-⑥ feature/*/  share/       模块私有组件（只有本模块的页面用得上）
+⑥ feature/*/  shared/      模块私有组件（只有本模块的页面用得上）
         ↓
 ⑦ feature/*/  XxxScreen    最终页面（拿 ViewModel、拿 Context）
 ```
@@ -83,11 +83,11 @@ Mikomi/
 | 层 | 现有 | 不许出现 | 一句话判定 |
 |---|---|---|---|
 | ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Elevation` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`Backdrop`（背景源 `rememberBackdrop` / `backdropSource` / `suppressBackdrop`）、`Avatar`（圆形头像）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏，`cornerRadius` 决定液体指示器与外层同心的内缩圆角）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
-| ④ 页面外框 | `shell/TopBar`（返回 + 居中标题 + 两个预留槽）、`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
-| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 内容区，并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
-| ⑥ 模块私有 | `feature/map/share/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表） | 被别的 feature import | 只有这一个页面用得上吗 |
+| ④ 页面外框 | `shell/TopBar.kt`：`TopBar`（常规顶栏内容：返回 + 居中标题 + 两个预留槽）与 `BlurredTopBar`（毛玻璃宿主：录内容图层，正文滚进栏下才出现渐进模糊，`bar` 槽位放任意顶栏内容）；`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
+| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 头部槽位 + 内容区，顶栏走 `BlurredTopBar` 并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
+| ⑥ 模块私有 | `feature/map/shared/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表）；`feature/profile/shared/`：`ProfileHeader`（头像融挖孔 + 昵称简介 + 顶部裸图标）、`ProfileTabBar`（历史 / 收藏标签栏）、`ProfileGoo`（融合渲染管线）、`HistoryContent` / `CollectContent`（两个标签的内容区） | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxScreen`：页面本体，版面直接写在这里，可以拿 ViewModel / Context | 被别的 feature import、自己决定跳到哪里 | 是不是这一屏本身 |
 
 ### 三条禁令
@@ -138,9 +138,8 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 `layer.renderEffect = BlurEffect(12dp)`。没源、或 API < 31 时自动退回薄纱玻璃，染色从 0.6 回到 0.92 ——
 同一块材料的两种厚薄，不是两种风格。卡片（`Container`）不参与：它背后就是页面底色，糊纯色等于没糊。
 
-材质本身还有三个固定档（用户调不了，调了只会调坏）：`Saturation` 1.3（模糊会把颜色搅匀，
-不提饱和就是「蒙了层灰」）、`Grain` 3%（磨砂的牙，薄纱玻璃尤其需要）、底边 6% 的暗（光从上方来，
-下缘要沉一点才像有厚度）。
+材质本身：`Glass` 保留半透明底 + 顶部微光 + 1dp 发丝边（颗粒与底部暗边已删除）；`Backdrop` 的默认档是 `BlurRadius` 12dp、`Saturation` 1.3、`TintFactor` 0.6。
+顶栏走 `BlurredTopBar` 独立录一份内容图层：正文没滚到栏下面时整条透明，正文越过栏底后立刻满强度（默认 20dp 模糊 + 页面底色 160/255 叠层，模糊底边 32dp、底色底边 56dp 渐隐）。
 
 **有一类页面必须关掉它。** `AndroidView`（WebView / 地图 / 视频）不是绘制指令、是另一棵真实的 View 树，
 硬塞进图层会让 hwui 的变换栈递归到爆 —— 真机上表现为「地图加载完立刻闪退」，
@@ -264,7 +263,7 @@ feature/home/
 ├── HomeScreen.kt       # 页面本体：hiltViewModel + 版面，最终页面就是它
 ├── HomeUiState.kt      # 屏幕状态（不可变 data class）
 ├── HomeViewModel.kt    # 组合 Flow → UiState
-└── share/              # ⑥ 本模块私有组件，真实存在时才有（如 map/share/）
+└── shared/             # ⑥ 本模块私有组件，真实存在时才有（如 map/shared/）
 ```
 
 **页面就是 `XxxScreen`，不再拆 `XxxContent` 中间层。** 一屏只有一份版面，多拆一层只是让「改一个标题」跨两个文件；
@@ -284,10 +283,10 @@ feature/home/
   ├── MapNavigation.kt · MapScreen.kt    对外契约 + 页面本体
   ├── data/    MapCache（WebView 单实例缓存）· MapSearchHit（合同包 + 三类命中）
   ├── web/     MapScripts（读 assets + 占位符替换）· MapWebView（注入时机 + 回包解析）
-  └── share/   Indicator · MapSearchBox · MapSearchSuggestions   面板只管排版，搜索逻辑在页面
+  └── shared/  Indicator · MapSearchBox · MapSearchSuggestions   面板只管排版，搜索逻辑在页面
   ```
 
-  `web/` 是**模块内的特殊一层**：它不并入 `com.liomix…` 包树（`package web`），也不下沉到
+  `web/` 是模块内的特殊一层：包名 `com.liomix.mikomi.feature.map.web`，也不下沉到
   `core:*` —— 这套「往别人页面里注入脚本」的做法只服务这一张地图，换个站点整段都要重写。
 - 它会**进入沉浸**：进页 2 秒后申请宿主把底栏藏起来，底部留一个 `Indicator`（薄纱玻璃薄片）
   作「叫回底栏」的入口。页面只管申请与请求，显隐、自动收回、返回键都归 `app`（见 §5）。
@@ -295,6 +294,14 @@ feature/home/
   临时转成深色 —— 地图永远是浅色底，深色主题下系统给的浅色图标压上去看不见。离页写回原值。
 - 搜索框与底部指示器都**等地图就绪才出现**：加载期间站点自己的头部还没被样式藏掉，
   两个顶部控件会叠在一起；遮罩上也没有「叫回底栏」可言。顶部因此只变这一次。
+
+`profile` 也不走 `BaseScreen`：整屏铺满、`BlurredTopBar` 托住毛玻璃顶栏与顶部裸图标（`ProfileTopActions`），`ProfileHeader` 负责头像融挖孔与昵称/简介浮层，正文是两个标签页 `HistoryContent` / `CollectContent`：
+
+```
+profile/
+├── ProfileNavigation.kt · ProfileScreen.kt · ProfileUiState.kt · ProfileViewModel.kt
+└── shared/   ProfileHeader · ProfileTabBar · ProfileGoo · HistoryContent · CollectContent
+```
 
 ## 7. 数据流是一条直线，没有回环
 
@@ -310,7 +317,7 @@ Room/DataStore ──Flow──► Repository ──Flow──► ViewModel ─�
 
 **新增页面**
 
-1. `feature/xxx/` 建 `XxxNavigation` / `XxxScreen` / `XxxUiState` / `XxxViewModel` 四件，需要时建 `share/`；`build.gradle.kts` 只写 `plugins { id("mikomi.android.feature") }` + `namespace`。
+1. `feature/xxx/` 建 `XxxNavigation` / `XxxScreen` / `XxxUiState` / `XxxViewModel` 四件，需要时建 `shared/`；`build.gradle.kts` 只写 `plugins { id("mikomi.android.feature") }` + `namespace`。
 2. `XxxNavigation.kt` 声明 `@Serializable data object XxxRoute`，加 `fun NavGraphBuilder.xxxSection(...)`，把导航回调当参数传出去。
 3. `settings.gradle.kts` 加 `include(":feature:xxx")`，`app/build.gradle.kts` 加一行依赖。
 4. 在 `app/ui/MikomiApp.kt` 的 `NavHost` 里挂 `xxxSection(...)`。

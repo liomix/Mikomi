@@ -1,4 +1,4 @@
-package web
+package com.liomix.mikomi.feature.map.web
 
 import android.content.Context
 import kotlinx.serialization.builtins.serializer

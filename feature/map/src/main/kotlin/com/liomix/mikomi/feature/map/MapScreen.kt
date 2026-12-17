@@ -52,9 +52,9 @@ import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.feature.map.data.MapCache
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 import com.liomix.mikomi.feature.map.data.MapSearchPayload
-import com.liomix.mikomi.feature.map.share.Indicator
-import com.liomix.mikomi.feature.map.share.MapSearchBox
-import web.MapWebView
+import com.liomix.mikomi.feature.map.shared.Indicator
+import com.liomix.mikomi.feature.map.shared.MapSearchBox
+import com.liomix.mikomi.feature.map.web.MapWebView
 
 /** 巡礼地图（anitabi）页面地址 */
 private const val MAP_URL = "https://www.anitabi.cn/map?c=138.5098%2C37.2073&z=5.2"
@@ -85,7 +85,7 @@ private val MapBackground = Color(0xFF9DDBF1)
  *
  * 这个页面没有自己的数据层：作品、地标、取景地全在页面内存里（`window.mapApp`）。
  * Kotlin 侧能做的是「往页面里注入一段 JS，把 return 读回来」—— 脚本放在模块根的
- * `scripts/`，经 [web.MapScripts] 读入并替换参数，[web.MapWebView] 只管注入时机与回包解析。
+ * `scripts/`，经 [com.liomix.mikomi.feature.map.web.MapScripts] 读入并替换参数，[MapWebView] 只管注入时机与回包解析。
  *
  * 三件需要解释的事：
  *

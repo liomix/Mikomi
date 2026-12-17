@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.map.share
+package com.liomix.mikomi.feature.map.shared
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

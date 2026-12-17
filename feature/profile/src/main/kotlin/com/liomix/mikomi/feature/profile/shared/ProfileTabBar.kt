@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.profile.share
+package com.liomix.mikomi.feature.profile.shared
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth

@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.map.share
+package com.liomix.mikomi.feature.map.shared
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets

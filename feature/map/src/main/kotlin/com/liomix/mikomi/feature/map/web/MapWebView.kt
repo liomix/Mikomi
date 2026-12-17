@@ -1,4 +1,4 @@
-package web
+package com.liomix.mikomi.feature.map.web
 
 import android.annotation.SuppressLint
 import android.content.Context

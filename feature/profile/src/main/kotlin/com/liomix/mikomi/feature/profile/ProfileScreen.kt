@@ -27,20 +27,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
-import com.liomix.mikomi.feature.profile.share.ProfileHeader
-import com.liomix.mikomi.feature.profile.share.ProfileHeaderDefaults
-import com.liomix.mikomi.feature.profile.share.ProfileTabBar
-import com.liomix.mikomi.feature.profile.share.ProfileTopActions
+import com.liomix.mikomi.feature.profile.shared.CollectContent
+import com.liomix.mikomi.feature.profile.shared.HistoryContent
+import com.liomix.mikomi.feature.profile.shared.ProfileHeader
+import com.liomix.mikomi.feature.profile.shared.ProfileHeaderDefaults
+import com.liomix.mikomi.feature.profile.shared.ProfileTabBar
+import com.liomix.mikomi.feature.profile.shared.ProfileTopActions
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
@@ -184,16 +184,8 @@ fun ProfileScreen(
                             .height(contentHeight),
                     ) {
                         when (selectedTab) {
-                            0 -> EmptyState(
-                                title = "还没有动态",
-                                description = "发布照片和视频，展示在你的个人主页上",
-                                modifier = Modifier.align(Alignment.Center),
-                            )
-                            else -> EmptyState(
-                                title = "暂无已归档的动态",
-                                description = "只有你能看到已归档的动态，除非你选择将它们保留在个人主页上。",
-                                modifier = Modifier.align(Alignment.Center),
-                            )
+                            0 -> HistoryContent(Modifier.fillMaxSize())
+                            else -> CollectContent(Modifier.fillMaxSize())
                         }
                     }
                 }

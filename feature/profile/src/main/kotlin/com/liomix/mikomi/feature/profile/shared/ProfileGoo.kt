@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.profile.share
+package com.liomix.mikomi.feature.profile.shared
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode

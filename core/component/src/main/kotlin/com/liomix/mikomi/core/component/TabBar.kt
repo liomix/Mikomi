@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -68,8 +70,8 @@ object TabBarDefaults {
     /** 途中胶囊最多多胖出 0.35 个格宽 —— 就是「液体」那一下 */
     const val Stretch = 0.35f
 
-    /** 开启左右滑动切标签时的滑动距离阈值（与参考项目1 的 SwipeThreshold 一致） */
-    val SwipeThreshold = 72.dp
+    /** 左右滑动松手时的快甩速度阈值：超过它按甩动方向切到相邻标签，否则看胶囊是否越过半格 */
+    val SwipeFlingVelocity = 400.dp
 }
 
 /**
@@ -177,8 +179,8 @@ fun rememberTabBarState(initialIndex: Int = 0): TabBarState {
  * @param cornerRadius 外层容器（TabBar 背后的胶囊/圆角卡片）的圆角半径。指示器圆角按
  *   `容器圆角 - IndicatorInset` 同心收一档，四边和四角的间距才都是同一个 inset；
  *   不传按整条栏的胶囊处理（`height / 2`），此时等价于两端半圆
- * @param swipeEnabled 是否开启「左右滑动切到相邻标签」：横向滑动超过 [TabBarDefaults.SwipeThreshold]
- *   就切到前/后一个标签；不开启时按原行为拖到哪格松手选哪格。默认关闭，避免底栏等场景被误触
+ * @param swipeEnabled 是否开启「左右滑动切到相邻标签」：横向拖动时胶囊跟手，松手看胶囊是否越过半格
+ *   （或甩动够快）决定切到前/后一个标签；不开启时按原行为拖到哪格松手选哪格。默认关闭，避免底栏等场景被误触
  * @param state 胶囊位置的共享状态；默认在内部新建。只有内容区也要用 `Modifier.tabSwipe`
  *   把胶囊一起拖着走时，才由页面传入同一份
  * @param content 自定义条目内容。颜色由外部经 `LocalContentColor` 注入，图标与文字都会跟着胶囊变色
@@ -358,13 +360,15 @@ fun TabBar(
 }
 
 /**
- * 给标签内容区用的「左右滑动切标签」修饰符：横向拖过 [TabBarDefaults.SwipeThreshold]
- * 切到相邻标签（左滑下一个、右滑上一个），默认关闭。
+ * 给标签内容区用的「左右滑动切标签」修饰符：左滑下一个、右滑上一个，默认关闭。
  *
- * 跟手靠与 [TabBar] 共用同一份 [state]：拖动时按位移直接写胶囊位置
- * （拖满一个阈值 = 胶囊走完一格），松手后 [state] 从指尖位置弹到落点，
- * 所以内容区和标签栏是同一个胶囊在动，不会切完才跳。
+ * 跟手比例照翻页的直觉来：**拖满一整个内容区宽度，胶囊才走完一格**。按固定位移
+ * （如 72dp）算比例会让小半下就扫过整条栏，看起来像瞬移；按内容宽算，胶囊始终
+ * 以拖动内容同样的缓急移动。松手时：
+ * - 甩得够快（越过 [TabBarDefaults.SwipeFlingVelocity]）按甩动方向切到相邻标签；
+ * - 否则胶囊已经越过半格就切过去，没到半格弹回原位。
  *
+ * 与 [TabBar] 共用同一份 [state]，内容区和标签栏动的是同一个胶囊。
  * 手势挂在内容区而不是 TabBar 内：TabBar 只占那一条栏，用户在卡片/内容区左右滑也要能切。
  */
 fun Modifier.tabSwipe(
@@ -377,10 +381,13 @@ fun Modifier.tabSwipe(
     this
 } else {
     pointerInput(state, selectedIndex, tabCount) {
-        val thresholdPx = TabBarDefaults.SwipeThreshold.toPx()
+        val velocityTracker = VelocityTracker()
         awaitEachGesture {
+            velocityTracker.resetTracking()
             val lastIndex = (tabCount - 1).coerceAtLeast(0)
+            val pageWidth = size.width.coerceAtLeast(1).toFloat()
             val down = awaitFirstDown(requireUnconsumed = false)
+            velocityTracker.addPointerInputChange(down)
             val fromIndex = selectedIndex.coerceIn(0, lastIndex)
             val startPosition = state.position
             // 只允许拖向相邻标签：多拖的部分停在邻居上，不会越过一格
@@ -390,12 +397,13 @@ fun Modifier.tabSwipe(
             var dragDelta = 0f
             fun follow() {
                 state.dragTo(
-                    (startPosition - dragDelta / thresholdPx).coerceIn(minPosition, maxPosition),
+                    (startPosition - dragDelta / pageWidth).coerceIn(minPosition, maxPosition),
                 )
             }
             // 和 TabBar 同一条手势链：横向越过 slop 才接管，纵向留给外层滚动
             val dragged = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
                 change.consume()
+                velocityTracker.addPointerInputChange(change)
                 dragDelta += change.position.x - x
                 x = change.position.x
                 follow()
@@ -403,12 +411,16 @@ fun Modifier.tabSwipe(
             follow()
             horizontalDrag(dragged.id) { change ->
                 change.consume()
+                velocityTracker.addPointerInputChange(change)
                 dragDelta += change.position.x - x
                 x = change.position.x
                 follow()
             }
-            // 落点看胶囊已经走过多少：越过半格就换过去，过 60% 还在弹回是因为之前按 72dp 原始位移判
+            val flingThresholdPx = TabBarDefaults.SwipeFlingVelocity.toPx()
+            val velocityX = velocityTracker.calculateVelocity().x
             val target = when {
+                velocityX <= -flingThresholdPx -> (fromIndex + 1).coerceAtMost(lastIndex)
+                velocityX >= flingThresholdPx -> (fromIndex - 1).coerceAtLeast(0)
                 state.position >= fromIndex + 0.5f -> (fromIndex + 1).coerceAtMost(lastIndex)
                 state.position <= fromIndex - 0.5f -> (fromIndex - 1).coerceAtLeast(0)
                 else -> fromIndex

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -100,6 +101,9 @@ internal object ProfileHeaderDefaults {
 
     /** 收起吸附的甩动速度阈值（px/s）：比它更快的上甩直接吸到收起锚点，否则弹回展开 */
     const val CollapseFlingVelocity = -1000f
+
+    /** 展开吸附的下甩速度阈值（px/s）：比它更快的下甩直接弹回展开 */
+    const val ExpandFlingVelocity = 1000f
 }
 
 /** 仅接受居中的圆形挖孔：非居中、横屏或宽刘海按「没有挖孔」走回退路径 */
@@ -166,7 +170,7 @@ private data class HeaderGeometry(
 }
 
 /**
- * 个人资料头部浮层：大头像 + 姓名 + 副标题 + 顶部操作图标，整个头部不跟着列表滚，
+ * 个人资料头部浮层：大头像 + 姓名 + 副标题，整个头部不跟着列表滚，
  * 而是按 Telegram 13.4.6 的几何公式随滚动进度换算位置与缩放。
  *
  * [scrollState] 只在绘制阶段（`graphicsLayer` / `Canvas`）读取，滚动不触发重组。
@@ -186,8 +190,6 @@ private data class HeaderGeometry(
 @Composable
 fun ProfileHeader(
     scrollState: ScrollState,
-    onThemeClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -340,13 +342,6 @@ fun ProfileHeader(
                     translationY = geometry.subtitleTopPx(diff)
                 },
         )
-
-        // 5. 顶部裸图标操作条（左上主题色板、右上设置齿轮）
-        ProfileTopActions(
-            onThemeClick = onThemeClick,
-            onSettingsClick = onSettingsClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -357,15 +352,19 @@ fun ProfileHeader(
  * （状态栏下方大致垂直居中），左右与屏幕留 4dp 的触控内缩。
  */
 @Composable
-private fun ProfileTopActions(
+internal fun ProfileTopActions(
     onThemeClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
+            .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
-            .padding(top = 4.dp, start = 4.dp, end = 4.dp),
+            .height(56.dp)
+            // Telegram SimpleActionBar：46dp 圆钮、两侧各 6dp、动作栏内居中（顶 5dp）
+            // 裸图标沿用同一个圆心：48dp 触控框下，左右内缩 5dp、垂直居中 → 圆心 (29dp, 28dp)
+            .padding(horizontal = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

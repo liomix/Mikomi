@@ -33,12 +33,15 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.liomix.mikomi.core.component.BackdropDefaults
 import com.liomix.mikomi.core.component.LocalBackdrop
+import com.liomix.mikomi.core.component.LocalInsideBackdropSource
 import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.backdropSource
 import com.liomix.mikomi.core.component.rememberBackdrop
@@ -231,6 +234,16 @@ private fun AppNavigation(blurStrength: Int) {
     }
     val showBar = isTopLevel && (!mapImmersive || barPeek)
 
+    // 返回按页守卫：页面退场过渡期间仍留在组合里，同一位置的连点会再次触发它的 onBack，
+    // 无守卫的 `popBackStack()` 会把下面一页也弹掉（连点主题页左上角会一路退回首页）。
+    // 只有当前落点仍是这一页时才退，否则视为过渡期的陈旧回调直接忽略。
+    fun backFrom(route: Any): () -> Unit = {
+        val current = navController.currentDestination
+        if (current != null && current.hierarchy.any { it.hasRoute(route::class) }) {
+            navController.popBackStack()
+        }
+    }
+
     // 背景源：内容录一份，浮层的玻璃从里面取自己背后那一段。
     // 低版本（< 31）`enabled` 自动为 false，玻璃退回原来的样子，连录制都跳过
     val backdrop = rememberBackdrop(blurRadius = BackdropDefaults.blurRadiusFor(blurStrength))
@@ -254,43 +267,52 @@ private fun AppNavigation(blurStrength: Int) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = HomeRoute,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .backdropSource(backdrop),
-            ) {
-                homeSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    onPlayEpisode = { animeId, episodeId ->
-                        navController.navigate(PlayerRoute(animeId, episodeId))
-                    },
-                )
-                mapSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
-                    onImmersiveChange = { mapImmersive = it },
-                    barVisible = showBar,
-                    onRevealBar = { barPeek = true },
-                    onBackTakenChange = { mapTakesBack = it },
-                )
-                profileSection(
-                    onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                )
-                detailSection(
-                    onBack = { navController.popBackStack() },
-                    onPlayEpisode = { animeId, episodeId ->
-                        navController.navigate(PlayerRoute(animeId, episodeId))
-                    },
-                )
-                playerSection(onBack = { navController.popBackStack() })
-                settingsSection(
-                    onBack = { navController.popBackStack() },
-                    onOpenTheme = { navController.navigate(ThemeRoute) },
-                )
-                themeSection(onBack = { navController.popBackStack() })
+            CompositionLocalProvider(LocalInsideBackdropSource provides true) {
+                NavHost(
+                    navController = navController,
+                    startDestination = HomeRoute,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .backdropSource(backdrop),
+                ) {
+                    homeSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                        onPlayEpisode = { animeId, episodeId ->
+                            navController.navigate(PlayerRoute(animeId, episodeId))
+                        },
+                    )
+                    mapSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                        // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
+                        onImmersiveChange = { mapImmersive = it },
+                        barVisible = showBar,
+                        onRevealBar = { barPeek = true },
+                        onBackTakenChange = { mapTakesBack = it },
+                    )
+                    profileSection(
+                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                        onOpenTheme = {
+                            navController.navigate(ThemeRoute) { launchSingleTop = true }
+                        },
+                        onOpenSettings = {
+                            navController.navigate(SettingsRoute) { launchSingleTop = true }
+                        },
+                    )
+                    detailSection(
+                        onBack = backFrom(DetailRoute),
+                        onPlayEpisode = { animeId, episodeId ->
+                            navController.navigate(PlayerRoute(animeId, episodeId))
+                        },
+                    )
+                    playerSection(onBack = backFrom(PlayerRoute))
+                    settingsSection(
+                        onBack = backFrom(SettingsRoute),
+                        onOpenTheme = {
+                            navController.navigate(ThemeRoute) { launchSingleTop = true }
+                        },
+                    )
+                    themeSection(onBack = backFrom(ThemeRoute))
+                }
             }
 
             // ## 返回键只有一个决定者

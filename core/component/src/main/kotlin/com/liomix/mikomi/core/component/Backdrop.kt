@@ -116,6 +116,17 @@ fun suppressBackdrop() {
 val LocalBackdrop = staticCompositionLocalOf<BackdropState?> { null }
 
 /**
+ * 是否身处 [backdropSource] 的子树里（即被录进背景层的内容自身）。
+ *
+ * 源的子树里再画玻璃是「自己录自己」：玻璃取景时 `drawLayer(源图层)` 会把对自身的引用
+ * 写进源图层的绘制指令，hwui 构树时无限递归直接崩。所以由宿主在源内容外标记真值，
+ * [Glass] 看到真值就退回薄纱玻璃（只透不糊）。
+ *
+ * 全局背景源只服务浮在源**之上**的层（底栏、顶栏、Toast）；页面内部的玻璃不该取这份景。
+ */
+val LocalInsideBackdropSource = staticCompositionLocalOf { false }
+
+/**
  * 建一个背景源。放在页面最外层，把要当背景的内容用 [backdropSource] 标出来。
  *
  * ```kotlin

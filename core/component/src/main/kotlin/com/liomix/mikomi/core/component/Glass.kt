@@ -65,7 +65,9 @@ fun Glass(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = LocalBackdrop.current?.takeIf { blur && it.enabled && it.recording }
+    val source = LocalBackdrop.current?.takeIf {
+        blur && !LocalInsideBackdropSource.current && it.enabled && it.recording
+    }
 
     // 自己的位置：图层记在源的坐标系里，取景要按两者的原点差反向平移。
     // 只在绘制阶段读它，所以底栏滑动时是「重绘」而不是「重组」

@@ -9,11 +9,13 @@ data object ProfileRoute
 
 fun NavGraphBuilder.profileSection(
     onAnimeClick: (animeId: String) -> Unit,
+    onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     composable<ProfileRoute> {
         ProfileScreen(
             onAnimeClick = onAnimeClick,
+            onOpenTheme = onOpenTheme,
             onOpenSettings = onOpenSettings,
         )
     }

@@ -66,5 +66,6 @@ signing.properties
 # ============================================================
 .workbuddy/
 docs/
+feature/profile/src/main/res/drawable/profile_avatar.jpg
 
 # 注意：core/database/schemas/ 是 Room 导出的迁移基线，属于源码，必须提交。

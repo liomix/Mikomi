@@ -78,11 +78,6 @@ fun ProfileScreen(
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val collapsePx = with(density) { ProfileHeaderDefaults.CollapseHeight.roundToPx() }
-    // 顶栏只在「有东西滚进下面」时才显形：展开态与刚好收起（首行还贴着栏底外侧）都是 0，
-    // 整条透明、和页面底色没有色差；首行一越过栏底（进到顶栏里面）就立刻给满强度，不设渐入。
-    val barAlpha: () -> Float = {
-        if (scrollState.value > collapsePx) 1f else 0f
-    }
     val scope = rememberCoroutineScope()
     // 吸附动画进行中：防止 onPreFling 与空闲监听在同一帧里各弹一次（抢同一个滚动锁）
     val snapGate = remember { SnapGate() }
@@ -152,14 +147,12 @@ fun ProfileScreen(
         val contentHeight = (viewportHeight - contentTop - tabsBlockHeight - bottomInset)
             .coerceAtLeast(240.dp)
 
-        // 顶栏毛玻璃：正文铺满整屏从它下面滚过；下面没内容时整条透明，有内容经过才按 TG
-        // 的渐进模糊（7dp 模糊 + 页面底色 160/255，底部 32/56dp 渐隐）糊出来
+        // 顶栏毛玻璃：正文铺满整屏从它下面滚过；下面没内容时整条透明，有内容经过立刻糊出来
         BlurredTopBar(
             modifier = Modifier.fillMaxSize(),
-            barColor = Theme.layer.base,
-            barAlpha = barAlpha,
-            blurRadius = 7.dp,
-            progressive = true,
+            // 标签栏初始在栏底下方 CollapseHeight；只有它真滚进顶栏下面才立刻显形
+            scrollState = scrollState,
+            contentGap = ProfileHeaderDefaults.CollapseHeight,
             bar = {
                 ProfileTopActions(
                     onThemeClick = onOpenTheme,

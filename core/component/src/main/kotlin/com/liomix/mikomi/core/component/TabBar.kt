@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,7 +73,8 @@ object TabBarDefaults {
  */
 private val SelectionSpring: SpringSpec<Float> = spring(
     dampingRatio = 0.7f,
-    stiffness = Spring.StiffnessMediumLow,
+    // Low 比 MediumLow 更慢：标签切换时胶囊拖得更长一点，仍保持同样的 5% 回弹比例
+    stiffness = Spring.StiffnessLow,
 )
 
 /**
@@ -116,6 +117,9 @@ private val SelectionSpring: SpringSpec<Float> = spring(
  * @param onSelect 只在点击或拖动结束时回调。拖动过程中不回调，否则会被拖着一页页翻
  * @param height 整条栏的高度。胶囊高、条目内容的居中都由它推出来 —— 栏高只有这一个来源，
  *   不另外给一个胶囊高（给了就会出现「栏 60、内容按 48 居中」这种半截错位）
+ * @param cornerRadius 外层容器（TabBar 背后的胶囊/圆角卡片）的圆角半径。指示器圆角按
+ *   `容器圆角 - IndicatorInset` 同心收一档，四边和四角的间距才都是同一个 inset；
+ *   不传按整条栏的胶囊处理（`height / 2`），此时等价于两端半圆
  * @param content 自定义条目内容。颜色由外部经 `LocalContentColor` 注入，图标与文字都会跟着胶囊变色
  */
 @Composable
@@ -125,6 +129,7 @@ fun TabBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = TabBarDefaults.Height,
+    cornerRadius: Dp = Dp.Unspecified,
     content: (@Composable (index: Int) -> Unit)? = null,
 ) {
     if (tabs.isEmpty()) return
@@ -169,6 +174,11 @@ fun TabBar(
     // 曾经这里写死成默认值，于是出现「栏 60、内容按 48 居中、胶囊从 48 处被裁掉一刀」三种症状
     val inset = TabBarDefaults.IndicatorInset
     val pillHeight = height - inset * 2
+    // 同心圆角：外层圆角向内收一个 inset 才和容器四边等距。
+    // 外层是整圆胶囊（半径 = height/2）时，内缩后正好等于 pillHeight/2，即原来的两端半圆。
+    val outerRadius = if (cornerRadius == Dp.Unspecified) height / 2 else cornerRadius
+    val indicatorRadius = (outerRadius - inset).coerceIn(0.dp, pillHeight / 2)
+    val indicatorShape = RoundedCornerShape(indicatorRadius)
 
     BoxWithConstraints(
         modifier = modifier
@@ -202,7 +212,7 @@ fun TabBar(
             modifier = Modifier
                 .offset(x = left, y = inset)
                 .size(width = width, height = pillHeight)
-                .background(pillColor, CircleShape),
+                .background(pillColor, indicatorShape),
         )
 
         Row(

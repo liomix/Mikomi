@@ -22,6 +22,9 @@ import com.liomix.mikomi.core.designsystem.GlassRole
 /** 个人页的两条标签 */
 internal val ProfileTabBarItems = listOf("历史", "收藏")
 
+/** 个人页标签栏容器的圆角：外层玻璃与内部指示器共用，指示器才能同心内缩、四边等距 */
+private val ProfileTabBarCornerRadius = 18.dp
+
 /**
  * 个人页标签栏：一条居中玻璃胶囊里放 [TabBar]。
  *
@@ -56,7 +59,7 @@ internal fun ProfileTabBar(
     ) {
         Glass(
             role = GlassRole.Overlay,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(ProfileTabBarCornerRadius),
             border = false,
             modifier = Modifier.height(50.dp),
         ) {
@@ -65,6 +68,7 @@ internal fun ProfileTabBar(
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
                 height = 50.dp,
+                cornerRadius = ProfileTabBarCornerRadius,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .width(barWidth),

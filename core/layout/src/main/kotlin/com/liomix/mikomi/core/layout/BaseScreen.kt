@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -105,6 +104,9 @@ fun BaseScreen(
         } else {
             BlurredTopBar(
                 modifier = Modifier.fillMaxSize(),
+                // 正文滚进顶栏下面才渐入模糊：上边距让出顶栏，正文真正越过的内容算在 contentGap 里
+                scrollState = if (scrollable) scrollState else null,
+                contentGap = contentPadding.calculateTopPadding(),
                 // 顶栏毛玻璃必须把状态栏一起盖住：返回键/标题按顶部 + 左右安全区避让，
                 // 量出来的 barHeight 就含状态栏高度，糊的那块从屏幕顶边一直铺到栏底
                 bar = {
@@ -168,12 +170,12 @@ private fun ScreenContent(
                         Modifier
                     },
                 )
-                .padding(contentPadding),
+                .padding(contentPadding)
+                // 顶栏是浮在内容上方的毛玻璃：用上边距让出它的高度（放在滚动内容里跟着滚），
+                // 不用 Spacer 子项，避免和 verticalArrangement 的间距再叠一层、让栏下多出一条缝
+                .padding(top = barHeight),
             verticalArrangement = verticalArrangement,
         ) {
-            // 顶栏是浮在内容上方的毛玻璃：内容从它底下经过才会被糊，占位让出这块高度，
-            // 滚走之后内容贴着顶栏底下经过，而不是被顶栏永久顶在下面
-            if (barHeight > 0.dp) Spacer(Modifier.height(barHeight))
             if (header != null) {
                 Box(
                     modifier = Modifier

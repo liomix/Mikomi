@@ -1,11 +1,13 @@
 package com.liomix.mikomi.core.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.liomix.mikomi.core.model.ThemeMode
 
@@ -36,6 +38,10 @@ fun Theme(
     }
 
     CompositionLocalProvider(
+        // 根内容色：页面骨架只铺 background 不套 Surface，没它默认是 Color.Black，
+        // 夜间模式下顶栏标题、返回箭头这些不写颜色的字和图标就全黑贴在暗底上
+        LocalContentColor provides colorScheme.onBackground,
+        LocalDarkTheme provides darkTheme,
         LocalSpacing provides Spacing.Default,
         // 普通图标默认 24（Large）：20 只留给「次要行尾」那种降一档的场合
         LocalIconSize provides IconSize.Large,
@@ -54,10 +60,20 @@ fun Theme(
 }
 
 /**
+ * 当前解析后的明暗（`ThemeMode.System` 已按系统落成实际主题）。
+ * 主题之外的东西（系统状态栏/导航栏图标外观）也从这一个事实源取，别各自再判一次系统。
+ */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
+/**
  * MaterialTheme 之外的令牌都从这里取：`Theme.spacing.lg`、`Theme.hue`、`Theme.motion`。
  * 颜色和字体照旧走 `MaterialTheme.colorScheme` / `MaterialTheme.typography`，不另起一套。
  */
 object Theme {
+    /** 当前是否深色主题：系统栏图标、非 Compose 的配色判断都走这里 */
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalDarkTheme.current
+
     val spacing: Spacing
         @Composable @ReadOnlyComposable get() = LocalSpacing.current
 

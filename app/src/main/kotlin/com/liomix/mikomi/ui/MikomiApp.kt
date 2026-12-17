@@ -29,6 +29,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -159,6 +161,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                     barTransparency = settings.barTransparency,
                 ),
             ) {
+                SystemBarAppearance()
                 Box(
                     modifier = Modifier.drawWithContent {
                         // 每帧记一层：点下去时手上有「此刻」的画面，不会抓到过期帧
@@ -179,6 +182,24 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                 )
             }
         }
+    }
+}
+
+/**
+ * 系统栏图标跟着 App 当前明暗走，而不是只看系统：
+ * `enableEdgeToEdge()` 只在启动时按系统深色模式定一次外观，之后在应用里手动切主题它不会跟 ——
+ * 浅底配浅色图标等于没有状态栏。取 `Theme.isDark`（已把「跟随系统」解析完），
+ * 地图页那种临时改状态栏的页面自己保存/恢复，离开时回到这里设的值。
+ */
+@Composable
+private fun SystemBarAppearance() {
+    val activity = LocalActivity.current ?: return
+    val view = LocalView.current
+    val dark = Theme.isDark
+    LaunchedEffect(activity, view, dark) {
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
     }
 }
 

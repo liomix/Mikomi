@@ -28,7 +28,7 @@ fun <T> GridScreen(
     items: List<T>,
     itemContent: @Composable (item: T) -> Unit,
     modifier: Modifier = Modifier,
-    topBar: @Composable () -> Unit = {},
+    topBar: (@Composable () -> Unit)? = null,
     gridCells: GridCells = GridCells.Fixed(2),
     contentPadding: PaddingValues = PaddingValues(
         start = Theme.spacing.lg,
@@ -47,6 +47,8 @@ fun <T> GridScreen(
         // 栅格自己带 contentPadding，外层不再加一遍，否则首尾会多出一倍留白
         contentPadding = PaddingValues(),
         verticalArrangement = Arrangement.Top,
+        // 滚动与过度滚动（含拉伸）由 LazyVerticalGrid 自己承担，外层不再套同向滚动
+        scrollable = false,
     ) {
         LazyVerticalGrid(
             columns = gridCells,

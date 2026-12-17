@@ -1,16 +1,15 @@
 package com.liomix.mikomi.feature.detail
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.layout.BaseScreen
 
 /**
  * 详情：最终页面本体，版面直接写在这里（不再有 `DetailContent` 中间层）。
@@ -24,10 +23,9 @@ fun DetailScreen(
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(Theme.spacing.xl),
+    BaseScreen(
+        modifier = modifier,
+        contentPadding = PaddingValues(Theme.spacing.xl),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(

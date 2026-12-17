@@ -2,19 +2,39 @@ package com.liomix.mikomi.core.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.layout.shell.BlurredTopBar
+
+/**
+ * 让内容永远「比视口长一点点」，滚动范围因此恒大于 0。
+ *
+ * `verticalScroll` 只在「自己能滚」时才把剩余位移交给过度滚动效果
+ * （`canScrollForward/Backward` 有一个为真）。内容不满一屏的页面 `maxValue = 0`，
+ * 拉伸回弹会整个消失 —— 表现就是短页面「拉不动」、长页面才有拉扯感。
+ * 垫 1dp 把 `maxValue` 从 0 变成 1dp 就够放行，多出来的滚动距离肉眼不可见。
+ */
+private val OverscrollSlop = 1.dp
 
 /**
  * 页面骨架：底色 + 顶栏槽位 + 内容区，三件事只在这里做一次。
@@ -27,6 +47,14 @@ import com.liomix.mikomi.core.designsystem.Theme
  * 拿到的永远是已经缩过一圈的区域。所以规矩是：**底色画到 0，内容各页自己避**。
  * 要整屏的页面（地图、播放）不用这个骨架，自己决定。
  *
+ * **顶栏是浮在内容上方的毛玻璃层**：传了 [topBar] 就套 [BlurredTopBar]，内容用一段
+ * 等高的占位让出位置，滚起来从顶栏底下经过时被糊掉。没传顶栏的页面不建那层 layer，
+ * 直接把内容铺满。顶栏高度由它自己量，页面不再估算。
+ *
+ * **内容区默认纵向滚动并带平台过度滚动效果**（Android 12+ 是拉伸，低版本是光晕）：
+ * 由 [OverscrollSlop] 保证短内容也能拉出拉扯感。内容自带滚动容器
+ * （`LazyVerticalGrid` / `LazyColumn`）的页面传 [scrollable] = false，避免两层同向滚动抢手势。
+ *
  * [contentPadding] 与 `Container` 同一个契约：**它给了，内容就别再加**。
  * 页面级横向留白改这里；内容块自己要贴边（通栏列表、出血图）时把它清成 `PaddingValues()`，
  * 由各块自己决定缩进 —— 两层各加一次 16 就会得到 32，且看不出是哪边多给的。
@@ -34,26 +62,92 @@ import com.liomix.mikomi.core.designsystem.Theme
 @Composable
 fun BaseScreen(
     modifier: Modifier = Modifier,
-    topBar: @Composable () -> Unit = {},
+    topBar: (@Composable () -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = Theme.spacing.lg),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Theme.spacing.md),
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .background(Theme.layer.base),
     ) {
-        topBar()
+        if (topBar == null) {
+            ScreenContent(
+                barHeight = 0.dp,
+                contentPadding = contentPadding,
+                verticalArrangement = verticalArrangement,
+                scrollable = scrollable,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                content = content,
+            )
+        } else {
+            BlurredTopBar(
+                modifier = Modifier.fillMaxSize(),
+                // 顶栏毛玻璃必须把状态栏一起盖住：返回键/标题按顶部 + 左右安全区避让，
+                // 量出来的 barHeight 就含状态栏高度，糊的那块从屏幕顶边一直铺到栏底
+                bar = {
+                    Box(
+                        modifier = Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                        ),
+                    ) {
+                        topBar()
+                    }
+                },
+            ) { barHeight ->
+                ScreenContent(
+                    barHeight = barHeight,
+                    contentPadding = contentPadding,
+                    verticalArrangement = verticalArrangement,
+                    scrollable = scrollable,
+                    // 顶部已由顶栏占位让出（含状态栏）：内容区只避让左右与底部，
+                    // 否则状态栏会被让两次，顶栏和内容之间空出一条
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                    ),
+                    content = content,
+                )
+            }
+        }
+    }
+}
 
+@Composable
+private fun ScreenContent(
+    barHeight: Dp,
+    contentPadding: PaddingValues,
+    verticalArrangement: Arrangement.Vertical,
+    scrollable: Boolean,
+    contentWindowInsets: WindowInsets,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // 视口高度只能在 verticalScroll 外侧量到：滚动之后量到的是内容总高
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(contentWindowInsets),
+    ) {
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
+                .then(
+                    if (scrollable) {
+                        Modifier.heightIn(min = maxHeight + OverscrollSlop)
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(contentPadding),
             verticalArrangement = verticalArrangement,
-            content = content,
-        )
+        ) {
+            // 顶栏是浮在内容上方的毛玻璃：内容从它底下经过才会被糊，占位让出这块高度，
+            // 滚走之后内容贴着顶栏底下经过，而不是被顶栏永久顶在下面
+            if (barHeight > 0.dp) Spacer(Modifier.height(barHeight))
+            content()
+        }
     }
 }

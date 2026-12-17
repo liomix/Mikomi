@@ -36,6 +36,8 @@ fun Theme(
     val colorScheme = remember(accentHue, darkTheme) {
         if (darkTheme) darkScheme(accentHue) else lightScheme(accentHue)
     }
+    // 层底色跟配色方案走，不额外开口子：换主题/色相时四层一起变
+    val layer = remember(colorScheme) { Layer.from(colorScheme) }
 
     CompositionLocalProvider(
         // 根内容色：页面骨架只铺 background 不套 Surface，没它默认是 Color.Black，
@@ -49,6 +51,7 @@ fun Theme(
         LocalGlass provides glass,
         LocalMotion provides motion,
         LocalElevation provides elevation,
+        LocalLayer provides layer,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -101,5 +104,9 @@ object Theme {
     /** 动效令牌：`Theme.motion.revealMs` / `.revealEasing` */
     val motion: Motion
         @Composable @ReadOnlyComposable get() = LocalMotion.current
+
+    /** 层令牌：`Theme.layer.barBlurRadius` / `.barBlurAlpha` */
+    val layer: Layer
+        @Composable @ReadOnlyComposable get() = LocalLayer.current
 }
 

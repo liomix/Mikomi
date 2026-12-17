@@ -48,7 +48,7 @@ import com.liomix.mikomi.core.designsystem.glassColor
  *
  * @param blur 要不要拿背后的内容做模糊。卡片默认**不用**：它背后就是页面底色，
  *   糊一块纯色和原样画它是同一张图，却要多一次离屏绘制。将来某张卡压在图上时再打开。
- * @param color 材质底色，默认取主题的 `surfaceContainer`。**压在固定浅色内容上的浮层**要换掉它：
+ * @param color 材质底色，默认取 `layer.card`。**压在固定浅色内容上的浮层**要换掉它：
  *   地图永远是浅色，深色主题下按主题取色就会得到一块深色薄片，那时白底才是对的
  *   （旧版的底部指示器就是这个理由写死了白）。
  *   半透时底色按「越透越亮」往亮处抬（浅色 → 白，深色 → `surfaceBright`），
@@ -61,7 +61,7 @@ fun Glass(
     shape: Shape = MaterialTheme.shapes.large,
     border: Boolean = true,
     blur: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color = Theme.layer.card,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -129,16 +129,22 @@ fun Glass(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     border: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
+    val layer = Theme.layer
     Glass(
         alpha = Theme.glass.alphaOf(role),
         modifier = modifier,
         shape = shape,
         border = border,
         blur = role != GlassRole.Card,
-        color = color,
+        // 不指定底色就按归属取层：卡片 layer.card、导航栏 layer.bar、浮层 layer.overlay
+        color = color ?: when (role) {
+            GlassRole.Card -> layer.card
+            GlassRole.Bar -> layer.bar
+            GlassRole.Overlay -> layer.overlay
+        },
         content = content,
     )
 }

@@ -22,9 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -142,13 +142,6 @@ fun ThemeScreen(
             // 无论怎么补间，点一下总归会变一次色
             val accent = Theme.accent
             val cardAlpha = previewGlass.cardAlpha
-            // 锚点要抹掉旧图标，用的必须是卡片此刻的混合色：高透明下卡片已经淡向页面底色，
-            // 还按 surfaceContainer 去盖就会露出一个灰方块
-            val backdrop = lerp(
-                start = MaterialTheme.colorScheme.background,
-                stop = MaterialTheme.colorScheme.surfaceContainer,
-                fraction = cardAlpha,
-            )
 
             // 卡片自己不加内边距：内边距交给每一段。否则「卡片 16 + 行 16」会叠成 32，
             // 标题与滑杆就比另一张卡窄一截
@@ -209,7 +202,7 @@ fun ThemeScreen(
                             if (switcher != null) {
                                 switcher.toggle(
                                     target = target,
-                                    anchor = RevealAnchor(bounds = iconBounds, backdrop = backdrop),
+                                    anchor = RevealAnchor(bounds = iconBounds),
                                     // 遮罩上面那个图标：读同一份帧状态，动画从第一帧就可见，
                                     // 颜色与内容里那个同源，所以第 0 帧与点击前逐像素一致
                                     icon = {
@@ -232,9 +225,14 @@ fun ThemeScreen(
                     horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
                 ) {
                     Box(
-                        modifier = Modifier.onGloballyPositioned {
-                            iconBounds = it.boundsInRoot()
-                        },
+                        modifier = Modifier
+                            .onGloballyPositioned {
+                                iconBounds = it.boundsInRoot()
+                            }
+                            // 抓旧帧时宿主让图标隐身：只跳过绘制，不重组、不改变占位与锚点
+                            .drawWithContent {
+                                if (switcher?.iconHidden != true) drawContent()
+                            },
                     ) {
                         LottieIconFrame(
                             resId = R.raw.sun_moon,

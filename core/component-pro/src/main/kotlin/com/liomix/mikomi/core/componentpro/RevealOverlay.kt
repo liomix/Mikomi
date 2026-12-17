@@ -8,7 +8,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -30,6 +29,9 @@ import kotlin.math.roundToInt
  * - 挖洞/收缩两种方向共用一条 progress；
  * - **图标每帧重画在遮罩之上**（`canvas.translate(x, y); darkThemeView.draw(canvas)`）——
  *   否则收缩方向时图标正好在圆心，是最后一块被揭开的区域，动画看起来「等暗色收完才播」。
+ *
+ * 旧图标靠抓帧时隐身（页面读 [DayNightSwitch.iconHidden]），**不再事后拿底色方块去盖**：
+ * 那样会按图标框留下一块方形补丁，深色或高透明下色差最明显，看起来就是一块黑方块。
  *
  * - [expanding] = true：旧画面留在圆**外**，洞从图标处长大 = 暗区发散
  * - [expanding] = false：旧画面留在圆**内**，向图标收缩 = 暗区收敛
@@ -74,12 +76,6 @@ fun RevealOverlay(
                     dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                     filterQuality = FilterQuality.Low,
                 )
-                // 旧画面里的图标已经被藏掉了，这里补一块底色，别让下面的新图标透出旧图标的残影
-                drawRect(
-                    color = anchor.backdrop,
-                    topLeft = anchor.bounds.topLeft,
-                    size = anchor.bounds.size,
-                )
             }
         }
 
@@ -97,21 +93,23 @@ fun RevealOverlay(
 }
 
 /**
- * 擦除的锚点：图标在窗口里的位置，加上它背后那层底色。
- *
- * [backdrop] 用来在旧画面里抹掉原来的图标 —— 抓帧那一刻图标还画着，
- * 页面给一个它自己垫在图标下的颜色，比去猜「图标背后到底是什么」可靠。
+ * 擦除的锚点：图标在窗口里的位置（图标本体靠抓帧时隐身，旧画面里没有需要遮的东西）。
  */
 data class RevealAnchor(
     val bounds: Rect,
-    val backdrop: Color,
 )
 
 /**
  * 日夜切换的注入点：页面只上交「切到哪、锚点在哪、过渡时用哪个图标」，
  * 介质怎么演（圆形阴影擦除、淡入、无动画）由宿主决定，页面一行都不用动。
+ *
+ * 抓旧帧时宿主把 [iconHidden] 置为 true，页面据此把将被擦掉的图标按隐身 ——
+ * 和 Telegram 的 `setAlpha(0)` 同一个做法；帧抓完立刻恢复，页面不必知道动画细节。
  */
 interface DayNightSwitch {
+    /** 抓帧时是否让页面把旧图标画成透明（不触发重组，只影响绘制） */
+    val iconHidden: Boolean
+
     fun toggle(
         target: ThemeMode,
         anchor: RevealAnchor,

@@ -1,7 +1,11 @@
 package com.liomix.mikomi.core.designsystem
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 /**
  * 卡片是假玻璃（不糊背后内容），所以敢让它透到底：
@@ -15,6 +19,24 @@ fun cardAlpha(transparency: Float): Float = 1f - transparency.coerceIn(0f, 1f)
  */
 fun barAlpha(transparency: Float): Float =
     1f - transparency.coerceIn(0f, 1f) * 0.8f
+
+/**
+ * 越透越亮：染色的底色跟着透明度往亮处抬，而不是原样淡出。
+ *
+ * 只降 alpha 时，半透中途看到的是「卡片色 + 页面底色」的灰混合 —— 变淡的同时也发闷发脏；
+ * 底色同步往亮处走（浅色 → 白，深色 → `surfaceBright`），全程都是清爽的。
+ * 已经比亮档还亮的底色（比如地图上写死的白）不往回拉。
+ *
+ * @param color 材质本色，一般传 `surfaceContainer`
+ * @param tint 染色层的实际不透明度：1 = 原样用本色，0 = 抬到最亮
+ */
+fun ColorScheme.glassColor(color: Color, tint: Float): Color {
+    val amount = 1f - tint.coerceIn(0f, 1f)
+    if (amount == 0f) return color
+    val bright = if (background.luminance() < 0.5f) surfaceBright else Color.White
+    if (color.luminance() >= bright.luminance()) return color
+    return lerp(color, bright, amount)
+}
 
 /**
  * 玻璃的归属：这块表层的底色有多透，由谁说了算。

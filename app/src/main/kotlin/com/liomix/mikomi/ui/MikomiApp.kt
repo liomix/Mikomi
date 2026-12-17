@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -98,16 +99,29 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 
     val switcher = remember {
         object : DayNightSwitch {
+            // 抓旧帧的那两帧里让页面把旧图标隐身，抓完立刻恢复：
+            // 旧画面里没有图标，遮罩上就不用补底色方块
+            private var hidden by mutableStateOf(false)
+            override val iconHidden: Boolean get() = hidden
+
             override fun toggle(
                 target: ThemeMode,
                 anchor: RevealAnchor,
                 icon: @Composable () -> Unit,
             ) {
                 // 动画期间忽略重复触发：连点两下会叠两层遮罩
-                if (reveal != null) return
+                if (reveal != null || hidden) return
                 scope.launch {
+                    hidden = true
+                    val snapshot = try {
+                        // 状态写入 → 重绘 → 落进 capture 层至少隔一帧；等两帧再抓，避免抓到带图标的旧帧
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        runCatching { capture.toImageBitmap() }.getOrNull()
+                    } finally {
+                        hidden = false
+                    }
                     // 抓的必须是切换前这一帧，所以顺序不能换：先抓帧，再写设置
-                    val snapshot = runCatching { capture.toImageBitmap() }.getOrNull()
                     appViewModel.setThemeMode(target)
                     if (snapshot == null) return@launch
 

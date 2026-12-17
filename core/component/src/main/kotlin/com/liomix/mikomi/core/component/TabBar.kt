@@ -1,8 +1,8 @@
 package com.liomix.mikomi.core.component
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -27,8 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** 尺寸与手感系数。和 [ProgressBarDefaults] 一样只放「差一档就表达不了」的区别。 */
@@ -64,6 +67,9 @@ object TabBarDefaults {
 
     /** 途中胶囊最多多胖出 0.35 个格宽 —— 就是「液体」那一下 */
     const val Stretch = 0.35f
+
+    /** 开启左右滑动切标签时的滑动距离阈值（与参考项目1 的 SwipeThreshold 一致） */
+    val SwipeThreshold = 72.dp
 }
 
 /**
@@ -76,6 +82,58 @@ private val SelectionSpring: SpringSpec<Float> = spring(
     // Low 比 MediumLow 更慢：标签切换时胶囊拖得更长一点，仍保持同样的 5% 回弹比例
     stiffness = Spring.StiffnessLow,
 )
+
+/**
+ * 标签栏里胶囊的连续位置：**只在内容区左右滑动跟手时需要在外面握住它**。
+ *
+ * 拖动中由 [dragTo] 直接写位置（指尖到哪胶囊到哪，没有待定值也没有逐帧快照）；
+ * 松手、点击、外部改选中项都只调 [springTo]，起点永远是当前位置 [position]，
+ * 所以拖动松手不会先弹回原标签再跳过去。选中项本身仍由调用方控制，
+ * 底栏这类不滑内容的场景不用碰这个类。
+ */
+@Stable
+class TabBarState internal constructor(
+    initialIndex: Int,
+    private val scope: CoroutineScope,
+) {
+    /** 胶囊的连续下标：拖动时等于指尖，松手后由弹簧动画接管 */
+    var position by mutableFloatStateOf(initialIndex.toFloat())
+        private set
+
+    private var animation: Job? = null
+    private var animationTarget: Float? = null
+
+    /** 拖动中：把胶囊直接对齐到连续下标 [value]（跟手，不经过弹簧） */
+    internal fun dragTo(value: Float) {
+        animation?.cancel()
+        animationTarget = null
+        position = value
+    }
+
+    /** 弹到 [target]：从当前 [position] 起跳，拖动松手与点击都不跳 */
+    internal fun springTo(target: Float) {
+        if (animation?.isActive == true && animationTarget == target) return
+        animation?.cancel()
+        animationTarget = target
+        animation = scope.launch {
+            animate(
+                initialValue = position,
+                targetValue = target,
+                animationSpec = SelectionSpring,
+            ) { value, _ -> position = value }
+        }
+    }
+}
+
+/**
+ * 创建 [TabBarState]；一般不用手动调 —— [TabBar] 默认在内部建一份，
+ * 只有内容区还要用 `Modifier.tabSwipe` 驱动同一个胶囊时才需要提到页面里共用。
+ */
+@Composable
+fun rememberTabBarState(initialIndex: Int = 0): TabBarState {
+    val scope = rememberCoroutineScope()
+    return remember { TabBarState(initialIndex, scope) }
+}
 
 /**
  * 标签栏：一条胶囊在标签之间滑，按住拖动时胶囊跟着手指走，松手吸附到最近的一个。
@@ -103,10 +161,9 @@ private val SelectionSpring: SpringSpec<Float> = spring(
  * 用 `awaitHorizontalTouchSlopOrCancellation` 而不是 `detectHorizontalDragGestures`：
  * 前者只在横向越过阈值时接管，纵向滑动照旧留给外面的滚动容器；后者拿不到起手坐标。
  *
- * 手势里的 `awaitPointerEventScope` 是**受限挂起作用域**，不能调 `Animatable.snapTo`
- * 这类任意挂起函数。所以拖动期间不去碰动画值：只写 [fingerPosition]（指尖的连续下标），
- * 画面优先读它；松手时再一次性把动画器对齐到指尖、清掉覆盖值、弹到落点。
- * 覆盖值一清，画面读到的正好是刚对齐的位置，不会闪。
+ * 手势里的 `awaitPointerEventScope` 是**受限挂起作用域**，不能调任意挂起函数。
+ * 所以拖动期间只写 [TabBarState.dragTo]（直接改进度状态），松手后再调一次
+ * [TabBarState.springTo]：起点就是当前位置，不会先弹回原标签再走。
  *
  * 胶囊中心直接取手指横坐标 —— 跟手就是跟手，中间不再插值，否则拖起来有橡皮筋延迟。
  *
@@ -120,6 +177,10 @@ private val SelectionSpring: SpringSpec<Float> = spring(
  * @param cornerRadius 外层容器（TabBar 背后的胶囊/圆角卡片）的圆角半径。指示器圆角按
  *   `容器圆角 - IndicatorInset` 同心收一档，四边和四角的间距才都是同一个 inset；
  *   不传按整条栏的胶囊处理（`height / 2`），此时等价于两端半圆
+ * @param swipeEnabled 是否开启「左右滑动切到相邻标签」：横向滑动超过 [TabBarDefaults.SwipeThreshold]
+ *   就切到前/后一个标签；不开启时按原行为拖到哪格松手选哪格。默认关闭，避免底栏等场景被误触
+ * @param state 胶囊位置的共享状态；默认在内部新建。只有内容区也要用 `Modifier.tabSwipe`
+ *   把胶囊一起拖着走时，才由页面传入同一份
  * @param content 自定义条目内容。颜色由外部经 `LocalContentColor` 注入，图标与文字都会跟着胶囊变色
  */
 @Composable
@@ -130,23 +191,20 @@ fun TabBar(
     modifier: Modifier = Modifier,
     height: Dp = TabBarDefaults.Height,
     cornerRadius: Dp = Dp.Unspecified,
+    swipeEnabled: Boolean = false,
+    state: TabBarState = rememberTabBarState(selectedIndex),
     content: (@Composable (index: Int) -> Unit)? = null,
 ) {
     if (tabs.isEmpty()) return
 
     val lastIndex = tabs.lastIndex
     val selected = selectedIndex.coerceIn(0, lastIndex)
-    // 连续下标：1.5 表示「正从第 1 个走向第 2 个，走了一半」。位移、宽度、文字配色全由它推出来
-    val position = remember { Animatable(selected.toFloat()) }
-    // 拖动期间的覆盖值，null = 没在拖。它只活在手指按下的这段时间里
-    var fingerPosition by remember { mutableStateOf<Float?>(null) }
-    val scope = rememberCoroutineScope()
     // 手势块活在 pointerInput 里、key 不含这两个值，读到的一直是首帧那份，得单独取最新
     val currentSelected by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
 
     LaunchedEffect(selected) {
-        position.animateTo(selected.toFloat(), SelectionSpring)
+        state.springTo(selected.toFloat())
     }
 
     val style = MaterialTheme.typography.titleSmall
@@ -191,7 +249,7 @@ fun TabBar(
             if (content == null) labelWidths[index] else (cell - inset * 2).coerceAtLeast(0.dp)
         }
 
-        val p = (fingerPosition ?: position.value).coerceIn(0f, lastIndex.toFloat())
+        val p = state.position.coerceIn(0f, lastIndex.toFloat())
         val from = floor(p).toInt().coerceIn(0, lastIndex)
         val to = (from + 1).coerceAtMost(lastIndex)
         val t = (p - from).coerceIn(0f, 1f)
@@ -219,7 +277,7 @@ fun TabBar(
             modifier = Modifier
                 .fillMaxSize()
                 .selectableGroup()
-                .pointerInput(tabs.size) {
+                .pointerInput(state, tabs.size, swipeEnabled) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         // size 取的是这个 Row 的布局尺寸；格子等宽，一格就是 1/count
@@ -227,28 +285,32 @@ fun TabBar(
                         // 手指落在第 i 格 → 胶囊中心也到第 i 格中心，两次坐标系正好差半格
                         fun indexAt(x: Float) = (x / cellWidth - 0.5f).coerceIn(0f, lastIndex.toFloat())
 
-                        var x = down.position.x
                         val dragged = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
                             change.consume()
-                            x = change.position.x
+                            state.dragTo(indexAt(change.position.x))
                         } ?: return@awaitEachGesture // 没过 slop：是点击，交回标签
-                        fingerPosition = indexAt(x)
 
                         horizontalDrag(dragged.id) { change ->
                             change.consume()
-                            x = change.position.x
-                            fingerPosition = indexAt(x)
+                            state.dragTo(indexAt(change.position.x))
                         }
 
-                        val releasedAt = fingerPosition ?: position.value
-                        val nearest = releasedAt.roundToInt().coerceIn(0, lastIndex)
-                        if (nearest != currentSelected) select(nearest)
-                        scope.launch {
-                            // 指哪儿松手就从哪儿起跳 —— 先把动画器对齐到指尖，不这么做会从上一个标签弹
-                            position.snapTo(releasedAt)
-                            fingerPosition = null
-                            position.animateTo(nearest.toFloat(), SelectionSpring)
+                        // 落点看胶囊此刻的位置：越过半格就换过去，跟手指走多少无关；
+                        // 只按位移阈值判的话胶囊已经 60% 压在下一个标签上仍会被弹回
+                        val target = if (swipeEnabled) {
+                            when {
+                                state.position >= currentSelected + 0.5f ->
+                                    (currentSelected + 1).coerceAtMost(lastIndex)
+                                state.position <= currentSelected - 0.5f ->
+                                    (currentSelected - 1).coerceAtLeast(0)
+                                else -> currentSelected
+                            }
+                        } else {
+                            state.position.roundToInt().coerceIn(0, lastIndex)
                         }
+                        // 先从指尖弹向落点，再通知选中项：选中项变化触发的 springTo 看到目标一致会直接跳过
+                        state.springTo(target.toFloat())
+                        if (target != currentSelected) select(target)
                     }
                 },
         ) {
@@ -291,6 +353,68 @@ fun TabBar(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 给标签内容区用的「左右滑动切标签」修饰符：横向拖过 [TabBarDefaults.SwipeThreshold]
+ * 切到相邻标签（左滑下一个、右滑上一个），默认关闭。
+ *
+ * 跟手靠与 [TabBar] 共用同一份 [state]：拖动时按位移直接写胶囊位置
+ * （拖满一个阈值 = 胶囊走完一格），松手后 [state] 从指尖位置弹到落点，
+ * 所以内容区和标签栏是同一个胶囊在动，不会切完才跳。
+ *
+ * 手势挂在内容区而不是 TabBar 内：TabBar 只占那一条栏，用户在卡片/内容区左右滑也要能切。
+ */
+fun Modifier.tabSwipe(
+    state: TabBarState,
+    selectedIndex: Int,
+    tabCount: Int,
+    onSelect: (Int) -> Unit,
+    enabled: Boolean = false,
+): Modifier = if (!enabled || tabCount <= 1) {
+    this
+} else {
+    pointerInput(state, selectedIndex, tabCount) {
+        val thresholdPx = TabBarDefaults.SwipeThreshold.toPx()
+        awaitEachGesture {
+            val lastIndex = (tabCount - 1).coerceAtLeast(0)
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val fromIndex = selectedIndex.coerceIn(0, lastIndex)
+            val startPosition = state.position
+            // 只允许拖向相邻标签：多拖的部分停在邻居上，不会越过一格
+            val minPosition = (fromIndex - 1).coerceAtLeast(0).toFloat()
+            val maxPosition = (fromIndex + 1).coerceAtMost(lastIndex).toFloat()
+            var x = down.position.x
+            var dragDelta = 0f
+            fun follow() {
+                state.dragTo(
+                    (startPosition - dragDelta / thresholdPx).coerceIn(minPosition, maxPosition),
+                )
+            }
+            // 和 TabBar 同一条手势链：横向越过 slop 才接管，纵向留给外层滚动
+            val dragged = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                change.consume()
+                dragDelta += change.position.x - x
+                x = change.position.x
+                follow()
+            } ?: return@awaitEachGesture
+            follow()
+            horizontalDrag(dragged.id) { change ->
+                change.consume()
+                dragDelta += change.position.x - x
+                x = change.position.x
+                follow()
+            }
+            // 落点看胶囊已经走过多少：越过半格就换过去，过 60% 还在弹回是因为之前按 72dp 原始位移判
+            val target = when {
+                state.position >= fromIndex + 0.5f -> (fromIndex + 1).coerceAtMost(lastIndex)
+                state.position <= fromIndex - 0.5f -> (fromIndex - 1).coerceAtLeast(0)
+                else -> fromIndex
+            }
+            state.springTo(target.toFloat())
+            if (target != fromIndex) onSelect(target)
         }
     }
 }

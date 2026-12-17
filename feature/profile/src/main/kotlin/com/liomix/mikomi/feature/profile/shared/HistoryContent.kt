@@ -1,23 +1,35 @@
 package com.liomix.mikomi.feature.profile.shared
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 
 /**
  * 个人页「历史」标签的内容区：观看记录。
  *
- * 当前没有数据源，先以空态占位；后续接上列表后，条目点击通过页面回传给 app 层跳详情。
+ * 当前没有数据源，先在一张圆角卡片里放空态占位；后续接上动漫卡片列表后，
+ * 条目点击通过页面回传给 app 层跳详情。
  */
 @Composable
 internal fun HistoryContent(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Container(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp),
+        shape = RoundedCornerShape(20.dp),
+        contentPadding = PaddingValues(),
+    ) {
         EmptyState(
-            title = "还没有动态",
-            description = "发布照片和视频，展示在你的个人主页上",
+            title = "暂无历史",
+            description = "看过的作品会显示在这里",
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

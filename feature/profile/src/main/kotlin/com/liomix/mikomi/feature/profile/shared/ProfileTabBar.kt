@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
+import com.liomix.mikomi.core.component.TabBarState
+import com.liomix.mikomi.core.component.tabSwipe
 import com.liomix.mikomi.core.designsystem.GlassRole
 
 /** 个人页的两条标签 */
@@ -26,6 +28,22 @@ internal val ProfileTabBarItems = listOf("历史", "收藏")
 private val ProfileTabBarCornerRadius = 18.dp
 
 /**
+ * 个人页开启「左右滑动切标签」：内容区与标签栏共用 [state]，拖动时胶囊跟手、
+ * 松手从指尖弹到落点。TabBar 侧默认关闭，这里显式开启。
+ */
+internal fun Modifier.profileTabSwipe(
+    state: TabBarState,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+): Modifier = tabSwipe(
+    state = state,
+    selectedIndex = selectedIndex,
+    tabCount = ProfileTabBarItems.size,
+    onSelect = onSelect,
+    enabled = true,
+)
+
+/**
  * 个人页标签栏：一条居中玻璃胶囊里放 [TabBar]。
  *
  * 尺寸照 Telegram 13.4.6 `SharedMediaLayout`：玻璃高 50dp、圆角 18dp，
@@ -33,6 +51,7 @@ private val ProfileTabBarCornerRadius = 18.dp
  */
 @Composable
 internal fun ProfileTabBar(
+    state: TabBarState,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -69,6 +88,8 @@ internal fun ProfileTabBar(
                 onSelect = onSelect,
                 height = 50.dp,
                 cornerRadius = ProfileTabBarCornerRadius,
+                swipeEnabled = true,
+                state = state,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .width(barWidth),

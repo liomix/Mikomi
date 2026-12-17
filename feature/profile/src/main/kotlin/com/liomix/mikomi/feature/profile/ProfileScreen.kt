@@ -33,14 +33,18 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.rememberTabBarState
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
+import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
+import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
 import com.liomix.mikomi.feature.profile.shared.CollectContent
 import com.liomix.mikomi.feature.profile.shared.HistoryContent
 import com.liomix.mikomi.feature.profile.shared.ProfileHeader
 import com.liomix.mikomi.feature.profile.shared.ProfileHeaderDefaults
 import com.liomix.mikomi.feature.profile.shared.ProfileTabBar
 import com.liomix.mikomi.feature.profile.shared.ProfileTopActions
+import com.liomix.mikomi.feature.profile.shared.profileTabSwipe
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
@@ -83,6 +87,8 @@ fun ProfileScreen(
     val snapGate = remember { SnapGate() }
     val settleSpec = remember { tween<Float>(SettleMs, easing = SettleEasing) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    // 标签栏与内容区共用同一份胶囊位置：内容区左右滑时胶囊也跟手
+    val tabState = rememberTabBarState(selectedTab)
 
     // 停在两个锚点之间：甩动够快按方向走，慢速松手按当前拉过一半没有决定落点。
     // 只认速度会让头像已经进了挖孔、松手稍慢就被弹回展开，所以过一半就直接收起。
@@ -144,8 +150,18 @@ fun ProfileScreen(
         val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val contentTop = statusBarTop + ProfileHeaderDefaults.ContentTop
         val tabsBlockHeight = 50.dp + Theme.spacing.md
-        val contentHeight = (viewportHeight - contentTop - tabsBlockHeight - bottomInset)
-            .coerceAtLeast(240.dp)
+        // 内容卡片要更高一截：头像收进挖孔（滚动收起高度）时，卡片下沿正好停在底部导航栏上方一点。
+        // 底栏视觉顶边 = 视口底 - 手势条 - (底栏总占位 - 顶边距)；卡片下沿与它留一个 spacing.sm。
+        val barInset = LocalBottomBarInset.current
+        val bottomBarTop = if (barInset > 0.dp) {
+            viewportHeight - bottomInset - (barInset - BottomNavigationBarDefaults.TopMargin)
+        } else {
+            viewportHeight - bottomInset
+        }
+        val contentHeight = (
+            bottomBarTop - Theme.spacing.sm - contentTop - tabsBlockHeight +
+                ProfileHeaderDefaults.CollapseHeight
+            ).coerceAtLeast(240.dp)
 
         // 顶栏毛玻璃：正文铺满整屏从它下面滚过；下面没内容时整条透明，有内容经过立刻糊出来
         BlurredTopBar(
@@ -174,6 +190,7 @@ fun ProfileScreen(
                         .padding(bottom = bottomInset),
                 ) {
                     ProfileTabBar(
+                        state = tabState,
                         selectedIndex = selectedTab,
                         onSelect = { selectedTab = it },
                     )
@@ -181,7 +198,11 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(contentHeight),
+                            .height(contentHeight)
+                            .profileTabSwipe(
+                                state = tabState,
+                                selectedIndex = selectedTab,
+                            ) { selectedTab = it },
                     ) {
                         when (selectedTab) {
                             0 -> HistoryContent(Modifier.fillMaxSize())

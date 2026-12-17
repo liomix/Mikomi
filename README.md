@@ -87,7 +87,7 @@ Mikomi/
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar.kt`：`TopBar`（常规顶栏内容：返回 + 居中标题 + 两个预留槽）与 `BlurredTopBar`（毛玻璃宿主：录内容图层，正文滚进栏下才出现渐进模糊，`bar` 槽位放任意顶栏内容）；`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
 | ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 头部槽位 + 内容区，顶栏走 `BlurredTopBar` 并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
-| ⑥ 模块私有 | `feature/map/shared/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表）；`feature/profile/shared/`：`ProfileHeader`（头像融挖孔 + 昵称简介 + 顶部裸图标）、`ProfileTabBar`（历史 / 收藏标签栏）、`ProfileGoo`（融合渲染管线）、`HistoryContent` / `CollectContent`（两个标签的内容区） | 被别的 feature import | 只有这一个页面用得上吗 |
+| ⑥ 模块私有 | `feature/map/shared/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表）；`feature/profile/shared/`：`ProfileHeader`（头像融挖孔 + 昵称简介 + 顶部裸图标）、`ProfileTabBar`（历史 / 收藏标签栏）、`ProfileGoo`（融合渲染管线）、`HistoryContent` / `CollectContent`（两个标签的内容区，各自带圆角卡片） | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxScreen`：页面本体，版面直接写在这里，可以拿 ViewModel / Context | 被别的 feature import、自己决定跳到哪里 | 是不是这一屏本身 |
 
 ### 三条禁令

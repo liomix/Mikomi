@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.media.di
 import android.content.Context
 import coil3.ImageLoader
 import com.liomix.mikomi.core.media.image.createImageLoader
+import com.liomix.mikomi.core.network.mirror.MirrorInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,5 +21,8 @@ object ImageModule {
 
     @Provides
     @Singleton
-    fun provideImageLoader(@ApplicationContext context: Context): ImageLoader = createImageLoader(context)
+    fun provideImageLoader(
+        @ApplicationContext context: Context,
+        mirrorInterceptor: MirrorInterceptor,
+    ): ImageLoader = createImageLoader(context, mirrorInterceptor)
 }

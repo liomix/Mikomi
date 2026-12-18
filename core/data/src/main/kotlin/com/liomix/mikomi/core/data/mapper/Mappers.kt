@@ -7,8 +7,6 @@ import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeStatus
 import com.liomix.mikomi.core.model.Episode
 import com.liomix.mikomi.core.model.WatchProgress
-import com.liomix.mikomi.core.network.model.AnimeDto
-import com.liomix.mikomi.core.network.model.EpisodeDto
 
 /**
  * 映射集中在一个文件里：跨层转换只在一处发生，
@@ -35,38 +33,7 @@ fun AnimeEntity.toModel(): Anime = Anime(
     isFavorite = isFavorite,
 )
 
-fun AnimeDto.toEntity(isTrending: Boolean = false): AnimeEntity = AnimeEntity(
-    id = id,
-    title = title,
-    originalTitle = originalTitle,
-    coverUrl = coverUrl,
-    bannerUrl = bannerUrl,
-    synopsis = synopsis,
-    genres = genres,
-    status = when (status?.lowercase()) {
-        "airing" -> "airing"
-        "finished", "completed" -> "finished"
-        "upcoming" -> "upcoming"
-        else -> "unknown"
-    },
-    rating = rating,
-    totalEpisodes = totalEpisodes,
-    releaseYear = releaseYear,
-    studio = studio,
-    isTrending = isTrending,
-)
-
 fun EpisodeEntity.toModel(): Episode = Episode(
-    id = id,
-    animeId = animeId,
-    number = number,
-    title = title,
-    streamUrl = streamUrl,
-    thumbnailUrl = thumbnailUrl,
-    durationMs = durationMs,
-)
-
-fun EpisodeDto.toEntity(): EpisodeEntity = EpisodeEntity(
     id = id,
     animeId = animeId,
     number = number,

@@ -1,7 +1,6 @@
 package com.liomix.mikomi.core.network.di
 
 import com.liomix.mikomi.core.network.BuildConfig
-import com.liomix.mikomi.core.network.MikomiApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -9,17 +8,18 @@ import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
+/**
+ * 网络层的共享底座：Json 与 OkHttpClient。
+ *
+ * 这里不绑定任何具体 API 的 Retrofit —— 每个数据源在自己的 Module 里用这份 client/json
+ * 搭自己的 Retrofit（baseUrl、User-Agent、鉴权各自管），避免多数据源时出现两个 Retrofit 争一个绑定。
+ */
 @Module
 @InstallIn(SingletonComponent::class)
-object NetworkModule {
-
-    private const val BASE_URL = "https://api.mikomi.app/"
+object NetworkBaseModule {
 
     @Provides
     @Singleton
@@ -44,16 +44,4 @@ object NetworkModule {
             },
         )
         .build()
-
-    @Provides
-    @Singleton
-    fun provideRetrofit(client: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(client)
-        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-        .build()
-
-    @Provides
-    @Singleton
-    fun provideMikomiApi(retrofit: Retrofit): MikomiApi = retrofit.create(MikomiApi::class.java)
 }

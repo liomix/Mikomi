@@ -1,21 +1,22 @@
 package com.liomix.mikomi.core.data.repository
 
+import com.liomix.mikomi.core.common.AppError
 import com.liomix.mikomi.core.common.DataResult
-import com.liomix.mikomi.core.common.map
-import com.liomix.mikomi.core.data.mapper.toEntity
+import com.liomix.mikomi.core.common.ErrorKind
 import com.liomix.mikomi.core.data.mapper.toModel
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.Episode
-import com.liomix.mikomi.core.network.MikomiApi
-import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/**
+ * OfflineFirst 仓库实现。Bangumi 数据源（BangumiSource）接入前，刷新类方法先返回未接入错误，
+ * 读路径保持订阅本地 Room（离线优先链路不变）。
+ */
 class OfflineFirstAnimeRepository @Inject constructor(
-    private val api: MikomiApi,
     private val animeDao: AnimeDao,
     private val episodeDao: EpisodeDao,
 ) : AnimeRepository {
@@ -32,27 +33,16 @@ class OfflineFirstAnimeRepository @Inject constructor(
     override fun observeEpisodes(animeId: String): Flow<List<Episode>> =
         episodeDao.observeByAnime(animeId).map { entities -> entities.map { it.toModel() } }
 
-    override suspend fun refreshTrending(): DataResult<Unit> =
-        safeApiCall { api.trending() }.map { dtos ->
-            animeDao.replaceTrending(dtos.map { it.toEntity(isTrending = true) })
-        }
+    override suspend fun refreshTrending(): DataResult<Unit> = dataSourceNotReady()
 
-    override suspend fun refreshAnime(id: String): DataResult<Unit> =
-        safeApiCall {
-            val anime = api.anime(id)
-            val episodes = api.episodes(id)
-            animeDao.upsertAll(listOf(anime.toEntity()))
-            episodeDao.upsertAll(episodes.map { it.toEntity() })
-        }
+    override suspend fun refreshAnime(id: String): DataResult<Unit> = dataSourceNotReady()
 
-    override suspend fun search(query: String): DataResult<List<Anime>> =
-        safeApiCall { api.search(query) }.map { dtos ->
-            val entities = dtos.map { it.toEntity() }
-            animeDao.upsertAll(entities)
-            entities.map { it.toModel() }
-        }
+    override suspend fun search(query: String): DataResult<List<Anime>> = dataSourceNotReady()
 
     override suspend fun setFavorite(id: String, favorite: Boolean) {
         animeDao.setFavorite(id, favorite)
     }
+
+    private fun dataSourceNotReady(): DataResult.Failure =
+        DataResult.Failure(AppError(ErrorKind.Unknown, "Bangumi 数据源尚未接入"))
 }

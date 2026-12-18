@@ -7,6 +7,7 @@ import com.liomix.mikomi.core.common.onSuccess
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.Carousel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.coroutineScope
@@ -24,7 +25,7 @@ class HomeViewModel @Inject constructor(
     private val homeAniSectionRepository: HomeAniSectionRepository,
 ) : ViewModel() {
 
-    private val carousel = MutableStateFlow<List<Anime>>(emptyList())
+    private val carousel = MutableStateFlow<List<Carousel>>(emptyList())
     private val trending = MutableStateFlow<List<Anime>>(emptyList())
     private val isRefreshing = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)

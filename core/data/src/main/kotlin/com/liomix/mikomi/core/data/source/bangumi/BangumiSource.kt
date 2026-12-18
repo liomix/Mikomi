@@ -31,38 +31,11 @@ class BangumiSource @Inject constructor(
             )
         }.map { page -> page.data.map { it.toAnime() } }
 
-    /**
-     * 首页轮播：取最近放送的动画，并挑出带大图的条目。
-     *
-     * 与 [getHomeAnime]（按排名取海报墙）各自发请求、各用排序口径，互不共用结果；
-     * 多取一倍的候选，过滤掉没有大图的条目后仍能凑满一轮。
-     */
-    suspend fun getHomeCarousel(limit: Int = HOME_CAROUSEL_LIMIT): DataResult<List<Anime>> =
-        safeApiCall {
-            api.getSubjects(
-                type = SUBJECT_TYPE_ANIME,
-                sort = SUBJECT_SORT_DATE,
-                limit = limit * CAROUSEL_CANDIDATE_FACTOR,
-            )
-        }.map { page ->
-            page.data
-                .map { it.toAnime() }
-                .filter { it.bannerUrl != null }
-                .take(limit)
-        }
-
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2
         const val SUBJECT_SORT_RANK = "rank"
-        const val SUBJECT_SORT_DATE = "date"
 
         /** 首页海报墙一屏约 8 行、3 列，取 24 条刚好铺满首屏 */
         const val HOME_ANIME_LIMIT = 24
-
-        /** 轮播最多 5 张头图 */
-        const val HOME_CAROUSEL_LIMIT = 5
-
-        /** 轮播候选倍率：过滤无图条目后仍够取满 [HOME_CAROUSEL_LIMIT] 张 */
-        const val CAROUSEL_CANDIDATE_FACTOR = 2
     }
 }

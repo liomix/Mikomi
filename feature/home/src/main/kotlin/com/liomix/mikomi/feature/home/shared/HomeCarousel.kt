@@ -33,8 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.liomix.mikomi.core.componentpro.Image
 import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.model.Anime
-import com.liomix.mikomi.feature.home.R
+import com.liomix.mikomi.core.model.Carousel
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -70,13 +69,13 @@ private const val AdjacentAlpha = 0.7f
  * 高度由 [height] 决定（默认 [HomeCarouselDefaults.Height]），需要铺到状态栏后面时由调用方加高；
  * 宽度铺满父容器，出血到屏幕两侧由调用方用布局偏移处理 —— 轮播只按拿到的约束画。
  *
- * @param items 轮播项，图取 `bannerUrl`，没有则退回 `coverUrl`
- * @param onAnimeClick 点了某张图，回调它的 id
+ * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
+ * @param onAnimeClick 点了某张图，回调它指向的番剧 id（[Carousel.animeId]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
  */
 @Composable
 fun HomeCarousel(
-    items: List<Anime>,
+    items: List<Carousel>,
     onAnimeClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = HomeCarouselDefaults.Height,
@@ -114,10 +113,10 @@ fun HomeCarousel(
                 snapAnimationSpec = snap(),
             ),
         ) { page ->
-            val anime = items[page.mod(items.size)]
+            val carousel = items[page.mod(items.size)]
             CarouselItem(
-                anime = anime,
-                onClick = { onAnimeClick(anime.id) },
+                carousel = carousel,
+                onClick = { onAnimeClick(carousel.animeId) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
@@ -162,17 +161,15 @@ private suspend fun PagerState.awaitIdle() {
 
 @Composable
 private fun CarouselItem(
-    anime: Anime,
+    carousel: Carousel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 没有封面 URL 时退回本地模拟封面，接真实数据后可去掉这层兜底
-    val imageModel: Any = anime.bannerUrl ?: anime.coverUrl ?: R.drawable.profile_avatar
     Box(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
         Image(
-            model = imageModel,
+            model = carousel.imageUrl,
             // 标题就在图上，读屏读一次标题即可
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -182,7 +179,7 @@ private fun CarouselItem(
                 .fadeOutBottom(BottomFadeHeight),
         )
         Text(
-            text = anime.title,
+            text = carousel.title,
             style = MaterialTheme.typography.titleMedium,
             // 颜色跟页面底色走而不是写死白：底部已经渐隐成背景色，白字在日间会消失
             color = MaterialTheme.colorScheme.onBackground,

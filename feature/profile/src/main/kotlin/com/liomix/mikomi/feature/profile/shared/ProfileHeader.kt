@@ -39,8 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liomix.mikomi.core.component.Avatar
+import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.feature.profile.R
 import kotlin.math.abs
@@ -369,11 +371,13 @@ internal fun ProfileTopActions(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onThemeClick) {
-            MikomiIcon(
-                source = IconSource.Palette,
+            // 进页面自动演一遍，播完停在末帧；点击只负责跳转，不重新触发播放。
+            // 素材本身是彩色色板，不能用当前内容色单色化。
+            LottiePlayback(
+                resId = ComponentR.raw.setting_theme,
                 contentDescription = "主题",
-                size = IconSize.Large,
-                tint = MaterialTheme.colorScheme.onBackground,
+                size = IconSize.Large.dp,
+                iterations = 1,
             )
         }
         IconButton(onClick = onSettingsClick) {

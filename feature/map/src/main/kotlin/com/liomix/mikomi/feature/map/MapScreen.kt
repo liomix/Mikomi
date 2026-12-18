@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,13 +45,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import java.util.Locale
 import kotlinx.coroutines.delay
-import com.liomix.mikomi.core.component.BackdropDefaults
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.suppressBackdrop
-import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.designsystem.glassColor
 import com.liomix.mikomi.feature.map.data.MapCache
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 import com.liomix.mikomi.feature.map.data.MapSearchPayload
@@ -62,6 +58,15 @@ import com.liomix.mikomi.feature.map.web.MapWebView
 
 /** 巡礼地图（anitabi）页面地址 */
 private const val MAP_URL = "https://www.anitabi.cn/map?c=138.5098%2C37.2073&z=5.2"
+
+/**
+ * 地图上「返回地图」按钮的薄纱玻璃：
+ * 底色直接用主题装饰色，换色相时按钮跟着变；半透明叠在浅色详情面板上，
+ * 白字配 14% 白发丝边。
+ */
+private const val MapGlassAlpha = 0.78f
+private const val MapGlassEdgeAlpha = 0.14f
+private val MapGlassText = Color.White
 
 /** 进页后多久进入沉浸（把底栏藏起来）：留两秒让人先看清这是地图 */
 private const val IMMERSE_DELAY_MILLIS = 2_000L
@@ -114,17 +119,13 @@ fun MapScreen(
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
-    val scheme = MaterialTheme.colorScheme
-    // 站点里「返回地图」那枚链接按 Button 的玻璃配色渲染：染色取「浮层玻璃真正模糊时」的档
-    // （Overlay alpha × TintFactor），底往亮处抬、描边同比例淡；主题变了随更新重注
-    val overlayColor = Theme.layer.overlay
-    val glassSpec = Theme.glass
-    val backStyle = remember(scheme, overlayColor, glassSpec) {
-        val tint = glassSpec.alphaOf(GlassRole.Overlay) * BackdropDefaults.TintFactor
+    // 返回地图按钮的薄纱玻璃：底色由主题装饰色控制，站点详情面板始终浅色，文字固定纯白
+    val accent = Theme.accent
+    val backStyle = remember(accent) {
         BackButtonStyle(
-            text = scheme.primary.toCssHex(),
-            background = scheme.glassColor(overlayColor, tint).copy(alpha = tint).toCssRgba(),
-            border = scheme.outlineVariant.copy(alpha = 0.6f * tint).toCssRgba(),
+            text = MapGlassText.toCssHex(),
+            background = accent.copy(alpha = MapGlassAlpha).toCssRgba(),
+            border = Color.White.copy(alpha = MapGlassEdgeAlpha).toCssRgba(),
         )
     }
     val field = rememberTextFieldState()

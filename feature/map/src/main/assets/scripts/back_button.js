@@ -13,10 +13,9 @@
   var glassBorder = __BORDER__;
   var style = document.createElement('style');
   style.id = OLD_ID;
-  // 照 core/component/Button.kt 的玻璃按钮：
-  // - 真毛玻璃：backdrop-filter 糊背后 + 饱和 1.3，与 Glass 的 12dp / 1.3 一致
-  // - 半透明染色（GlassRole.Overlay 的 0.92 × TintFactor 0.6）＋顶部微光＋1dp 发丝边
-  // - 主色文字、48 高、8 圆角、左右 24 内边距、图标与文字隔 8
+  // 返回地图按钮的薄纱玻璃（参考项目白玻璃的反面）：
+  // - 深色半透明底 + 14% 白发丝边 + 白字，压在浅色/白色详情面板上才读得出来
+  // - 48 高、8 圆角、左右 24 内边距、图标与文字隔 8
   // - 按压反馈只有水波纹：关掉 WebView 自带矩形点击高亮，波纹被圆角裁住
   // 只改外观，不动站点给 .back 的定位（桌面固定在侧栏右侧、手机在底部卡片右下角）。
   style.textContent = [
@@ -29,14 +28,12 @@
       'line-height:1!important;',
       'padding:0 24px!important;',
       'background-color:' + glassBackground + '!important;',
-      'background-image:linear-gradient(180deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 45%)!important;',
+      'background-image:none!important;',
       'color:' + textColor + '!important;',
       'border:1px solid ' + glassBorder + '!important;',
       'border-radius:8px!important;',
       'box-shadow:none!important;',
       'overflow:hidden!important;',
-      '-webkit-backdrop-filter:blur(12px) saturate(1.3)!important;',
-      'backdrop-filter:blur(12px) saturate(1.3)!important;',
       '-webkit-tap-highlight-color:transparent!important;',
       '-webkit-user-select:none!important;',
       'user-select:none!important;',

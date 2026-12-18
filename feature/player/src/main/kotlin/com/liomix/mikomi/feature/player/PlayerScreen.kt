@@ -21,7 +21,7 @@ import com.liomix.mikomi.core.designsystem.Theme
  * 播放：最终页面本体，版面直接写在这里（不再有 `PlayerContent` 中间层）。
  *
  * 现在仍是占位。二级页没有底栏，所以留一个返回按钮避免进去出不来；
- * 接播放器时 `PlayerViewModel.player` 挂到画面上也在这个函数里。
+ * 接播放器时视频画面与播放控制也在这个函数里挂上来。
  */
 @Composable
 fun PlayerScreen(

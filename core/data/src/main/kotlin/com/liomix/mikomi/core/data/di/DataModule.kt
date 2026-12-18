@@ -1,9 +1,7 @@
 package com.liomix.mikomi.core.data.di
 
-import com.liomix.mikomi.core.data.repository.AnimeRepository
-import com.liomix.mikomi.core.data.repository.DefaultPlaybackRepository
-import com.liomix.mikomi.core.data.repository.OfflineFirstAnimeRepository
-import com.liomix.mikomi.core.data.repository.PlaybackRepository
+import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
+import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -16,9 +14,7 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindsAnimeRepository(impl: OfflineFirstAnimeRepository): AnimeRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindsPlaybackRepository(impl: DefaultPlaybackRepository): PlaybackRepository
+    abstract fun bindsHomeAniSectionRepository(
+        impl: HomeAniSectionRepositoryImpl,
+    ): HomeAniSectionRepository
 }

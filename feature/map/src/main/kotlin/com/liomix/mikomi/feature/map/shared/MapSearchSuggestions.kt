@@ -29,7 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.liomix.mikomi.core.componentpro.Image
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
@@ -204,7 +204,7 @@ private fun Thumbnail(hit: MapSearchHit) {
             )
         }
     } else {
-        AsyncImage(
+        Image(
             model = hit.cover,
             contentDescription = null,
             modifier = Modifier

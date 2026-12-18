@@ -6,4 +6,6 @@ android { namespace = "com.liomix.mikomi.core.componentpro" }
 dependencies {
     add("api", project(":core:component"))
     add("api", project(":core:model"))
+    // Image 统一走 Coil，页面不再直接依赖 Coil
+    add("implementation", libs.coil.compose)
 }

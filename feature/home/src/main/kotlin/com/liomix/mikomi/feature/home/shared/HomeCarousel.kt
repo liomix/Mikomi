@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import coil3.compose.AsyncImage
+import com.liomix.mikomi.core.componentpro.Image
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.feature.home.R
@@ -171,7 +171,7 @@ private fun CarouselItem(
     Box(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
-        AsyncImage(
+        Image(
             model = imageModel,
             // 标题就在图上，读屏读一次标题即可
             contentDescription = null,

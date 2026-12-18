@@ -17,7 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import coil3.compose.AsyncImage
+import com.liomix.mikomi.core.componentpro.Image
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.feature.home.R
@@ -62,7 +62,7 @@ private fun PosterCard(
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        AsyncImage(
+        Image(
             // 没有封面 URL 时退回本地模拟封面，接真实数据后可去掉这层兜底
             model = anime.coverUrl ?: anime.bannerUrl ?: R.drawable.profile_avatar,
             // 下面的标题就是它的名字，读屏读一次

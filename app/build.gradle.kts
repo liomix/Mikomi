@@ -46,6 +46,7 @@ dependencies {
     add("implementation", project(":core:component-pro"))
     add("implementation", project(":core:data"))
     add("implementation", project(":core:datastore"))
+    add("implementation", project(":core:media"))
 
     add("implementation", libs.androidx.core.ktx)
     add("implementation", libs.androidx.activity.compose)

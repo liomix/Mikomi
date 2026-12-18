@@ -14,11 +14,13 @@ data object HomeRoute
 fun NavGraphBuilder.homeSection(
     onAnimeClick: (animeId: String) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
+    onProfileClick: () -> Unit,
 ) {
     composable<HomeRoute> {
         HomeScreen(
             onAnimeClick = onAnimeClick,
             onPlayEpisode = onPlayEpisode,
+            onProfileClick = onProfileClick,
         )
     }
 }

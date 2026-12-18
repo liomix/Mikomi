@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -21,13 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.designsystem.Theme
@@ -44,11 +37,10 @@ import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 private val OverscrollSlop = 1.dp
 
 /**
- * 页面骨架：底色 + 顶栏（可选）+ 头部（可选）+ 内容区，三件事只在这里做一次。
+ * 页面骨架：底色 + 顶栏（可选）+ 内容区，三件事只在这里做一次。
  *
- * 从上到下的顺序固定：`topBar` 浮在最上面（传了就套毛玻璃，固定在视口顶不跟内容滚），
- * `header` 紧随其后、跟着内容一起滚（比如个人资料的大头像区，滚上去会被顶栏糊掉），
- * 最后是 `content` 内容区，自适应剩余空间。没有哪一层被强制要求存在。
+ * `topBar` 浮在最上面（传了就套毛玻璃，固定在视口顶不跟内容滚），`content` 内容区自适应剩余空间。
+ * 头部（大标题、头像区之类）直接作为 `content` 的第一个子项写，跟着内容一起滚、滚上去被顶栏糊掉。
  *
  * 顶栏走槽位而不是塞一个 TopBar 参数，是为了让这个骨架不依赖 shell 层：
  * 没有顶栏、换成搜索栏、换成吸顶大标题，都只是少传或多传一个 composable。
@@ -67,8 +59,7 @@ private val OverscrollSlop = 1.dp
  * （`LazyVerticalGrid` / `LazyColumn`）的页面传 [scrollable] = false，避免两层同向滚动抢手势。
  * 需要按滚动进度驱动头部动效的页面（如头像进挖孔）可以从外部传同一个 [scrollState]。
  *
- * 槽位顺序：`topBar`（浮层毛玻璃，固定）→ `Spacer(顶栏高度)` → `header` → `content`。
- * [header] 在滚动内容流里，所以滚上去时自然穿过顶栏下方被毛玻璃糊掉。
+ * 槽位顺序：`topBar`（浮层毛玻璃，固定）→ `Spacer(顶栏高度)` → `content`。
  *
  * [contentPadding] 与 `Container` 同一个契约：**它给了，内容就别再加**。
  * 页面级横向留白改这里；内容块自己要贴边（通栏列表、出血图）时把它清成 `PaddingValues()`，
@@ -78,7 +69,6 @@ private val OverscrollSlop = 1.dp
 fun BaseScreen(
     modifier: Modifier = Modifier,
     topBar: (@Composable () -> Unit)? = null,
-    header: (@Composable () -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = Theme.spacing.lg),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Theme.spacing.md),
     scrollable: Boolean = true,
@@ -97,7 +87,6 @@ fun BaseScreen(
                 verticalArrangement = verticalArrangement,
                 scrollable = scrollable,
                 scrollState = scrollState,
-                header = header,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 content = content,
             )
@@ -125,7 +114,6 @@ fun BaseScreen(
                     verticalArrangement = verticalArrangement,
                     scrollable = scrollable,
                     scrollState = scrollState,
-                    header = header,
                     // 顶部已由顶栏占位让出（含状态栏）：内容区只避让左右与底部，
                     // 否则状态栏会被让两次，顶栏和内容之间空出一条
                     contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -145,7 +133,6 @@ private fun ScreenContent(
     verticalArrangement: Arrangement.Vertical,
     scrollable: Boolean,
     scrollState: ScrollState,
-    header: (@Composable () -> Unit)?,
     contentWindowInsets: WindowInsets,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -155,20 +142,13 @@ private fun ScreenContent(
             .fillMaxSize()
             .windowInsetsPadding(contentWindowInsets),
     ) {
-        val density = LocalDensity.current
-        // 头部高度：内容不满一屏时也要让头部能完整滚出去，否则有头部的短页面
-        // maxValue 只剩 1dp，滚不动、头部动效也触发不了
-        var headerHeight by remember { mutableStateOf(0.dp) }
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
                 .then(
-                    if (scrollable) {
-                        Modifier.heightIn(min = maxHeight + OverscrollSlop + headerHeight)
-                    } else {
-                        Modifier
-                    },
+                    if (scrollable) Modifier.heightIn(min = viewportHeight + OverscrollSlop) else Modifier,
                 )
                 .padding(contentPadding)
                 // 顶栏是浮在内容上方的毛玻璃：用上边距让出它的高度（放在滚动内容里跟着滚），
@@ -176,15 +156,6 @@ private fun ScreenContent(
                 .padding(top = barHeight),
             verticalArrangement = verticalArrangement,
         ) {
-            if (header != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
-                ) {
-                    header()
-                }
-            }
             content()
         }
     }

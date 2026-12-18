@@ -1,0 +1,144 @@
+package com.liomix.mikomi.feature.home.shared
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.icon.IconSource
+import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.designsystem.IconSize
+import com.liomix.mikomi.core.designsystem.Theme
+import kotlin.math.roundToInt
+
+/** 首页操作栏的三个入口。目的地由上层路由决定，组件只把点了哪个交出去 */
+enum class HomeAction(val label: String, val icon: ImageVector) {
+    Schedule("时间表", IconSource.Schedule),
+    Rank("排行榜", IconSource.Rank),
+    Category("分类", IconSource.Category),
+}
+
+/** 三栏并排这个布局的物理尺寸，不属于图标档位（IconSize 里没有 28 这一档） */
+private val ActionIconSize = 28.dp
+
+/**
+ * 首页操作栏：时间表 / 排行榜 / 分类，三栏均分，放在轮播下方。
+ *
+ * ## 收放：整栏与内容分开变
+ * 与 Telegram `ProfileActionsView` 同一套口径：滚动压缩不是把内容压扁，而是
+ * - **整栏**：只上报缩小后的高度，圆角随高度一起变圆，收到底时正好是胶囊；
+ * - **内容**：以「顶部居中」为锚点等比缩小，底色先留到 0.2 再消失，图标文字 0.4 就开始淡。
+ * 所以收到底时不会出现一行字被挤成一根线的瞬间，整个过程发生在顶栏背景之上。
+ *
+ * 位置与滚动进度由页面给（`collapse`：0 展开、1 收起），组件不知道自己在哪一屏。
+ *
+ * @param onActionClick 点了哪个入口
+ * @param collapse 折叠进度，0 展开、1 收起
+ */
+@Composable
+fun HomeActionBar(
+    onActionClick: (HomeAction) -> Unit,
+    modifier: Modifier = Modifier,
+    collapse: Float = 0f,
+) {
+    val remaining = (1f - collapse).coerceIn(0f, 1f)
+    // 底色与内容两段淡出：内容先于底色消失，收到一半时先没有字、再没有块
+    val containerAlpha = ((remaining - 0.2f) / 0.8f).coerceIn(0f, 1f)
+    val contentAlpha = ((remaining - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    val containerColor = Theme.layer.card.copy(alpha = containerAlpha)
+    val minCorner = Theme.spacing.md
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            // 背景自己画：底色尺寸跟着布局后的高度走，内容仍按自然高度排布（不能用 Surface，会被一起压扁）
+            .drawBehind {
+                val half = size.height / 2f
+                val minCornerPx = minCorner.toPx()
+                val cornerPx = (minCornerPx + (half - minCornerPx) * (1f - remaining)).coerceIn(0f, half)
+                drawRoundRect(
+                    color = containerColor,
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                )
+            }
+            // 只把高度报成缩小后的值；内容按原高测量，不被父给的高度挤扁
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(
+                    constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+                )
+                val height = (placeable.height * remaining).roundToInt().coerceAtLeast(0)
+                layout(placeable.width, height) { placeable.place(0, 0) }
+            },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Theme.spacing.xs)
+                .graphicsLayer {
+                    // 框是「变矮变圆」，内容是「整体变小」：顶边不动、底部往上收
+                    scaleX = remaining
+                    scaleY = remaining
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    alpha = contentAlpha
+                },
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            HomeAction.entries.forEach { action ->
+                ActionItem(
+                    action = action,
+                    onClick = { onActionClick(action) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionItem(
+    action: HomeAction,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        MikomiIcon(
+            source = action.icon,
+            // 文字就在下面，读屏只念一次
+            contentDescription = null,
+            tint = tint,
+            size = IconSize(ActionIconSize),
+        )
+        Spacer(Modifier.height(Theme.spacing.xs))
+        Text(
+            text = action.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            maxLines = 1,
+        )
+    }
+}

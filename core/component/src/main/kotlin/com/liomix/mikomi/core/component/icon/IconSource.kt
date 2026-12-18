@@ -2,6 +2,8 @@ package com.liomix.mikomi.core.component.icon
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.lyxnx.compose.ui.tablericons.TablerIcons
+import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
+import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronLeft
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
 import io.github.lyxnx.compose.ui.tablericons.outline.CirclePlay
@@ -17,6 +19,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Search
 import io.github.lyxnx.compose.ui.tablericons.outline.Settings
 import io.github.lyxnx.compose.ui.tablericons.outline.Sparkles
 import io.github.lyxnx.compose.ui.tablericons.outline.Star
+import io.github.lyxnx.compose.ui.tablericons.outline.Trophy
 import io.github.lyxnx.compose.ui.tablericons.outline.User
 import io.github.lyxnx.compose.ui.tablericons.outline.Wifi
 import io.github.lyxnx.compose.ui.tablericons.outline.X
@@ -41,6 +44,9 @@ object IconSource {
     val Play: ImageVector by lazy { TablerIcons.Outline.PlayerPlay }
     val Episode: ImageVector by lazy { TablerIcons.Outline.CirclePlay }
     val Trending: ImageVector by lazy { TablerIcons.Outline.Sparkles }
+    val Schedule: ImageVector by lazy { TablerIcons.Outline.Calendar }
+    val Rank: ImageVector by lazy { TablerIcons.Outline.Trophy }
+    val Category: ImageVector by lazy { TablerIcons.Outline.Category }
     val Rating: ImageVector by lazy { TablerIcons.Outline.Star }
     val Palette: ImageVector by lazy { TablerIcons.Outline.Palette }
     val Network: ImageVector by lazy { TablerIcons.Outline.Wifi }

@@ -30,7 +30,8 @@ class HomeViewModel @Inject constructor(
         errorMessage,
     ) { trending, continueWatching, refreshing, error ->
         HomeUiState(
-            trending = trending,
+            // 模拟数据：真实数据为空时先用它撑页面，接口接上后删掉这层兜底
+            trending = trending.ifEmpty { sampleAnime },
             continueWatching = continueWatching,
             isRefreshing = refreshing,
             errorMessage = error,
@@ -38,7 +39,7 @@ class HomeViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HomeUiState(isRefreshing = true),
+        initialValue = HomeUiState(trending = sampleAnime, isRefreshing = true),
     )
 
     init {

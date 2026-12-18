@@ -138,6 +138,10 @@ private object TopBarFade {
     val RowsFade = 12.dp
     const val OverlayAlpha = 160f / 255f
     const val FallbackAlpha = 210f / 255f
+
+    /** 整块玻璃（[BlurredTopBar] 的 `fadeBottom = false`）沿用参考项目那组实测值 */
+    const val FlatScrimAlpha = 0.95f
+    const val FlatBlurAlpha = 0.65f
 }
 
 /**
@@ -171,6 +175,11 @@ private object TopBarFade {
  * @param blurRadius 模糊半径，默认 20dp（比薄顶栏的 12dp 更糊，压住经过的正文）
  * @param scrollState 正文滚动状态；传了才能算出正文是否进入顶栏
  * @param contentGap 正文第一项初始离栏底的距离（上边距 / 头部占位）
+ * @param barAlpha 外部直接给这条栏的不透明度（0..1），给了就替代 `scrollState` 的二值判断；
+ *   在绘制阶段读取，逐帧变化（如首页顶栏随滚动从透明渐变到满强度）不会触发重组
+ * @param fadeBottom 底边是否渐隐，默认 `true` 走渐进玻璃（模糊底边 32dp、底色底边 56dp 渐隐）。
+ *   传 `false` 退回参考项目的整块玻璃：整条栏是一块边界清晰的矩形，先铺 0.95 底色挡原件、
+ *   再叠 0.65 的模糊结果，边缘不会出现一圈发雾的渐变
  * @param reserveSpace 是否让内容等顶栏量出高度后再组合，默认 `true`
  * @param bar 顶栏内容（标题、返回键等），高度由它决定
  * @param content 页面内容，参数是量出来的顶栏高度，直接拿去占位或做 `contentPadding`
@@ -182,6 +191,8 @@ fun BlurredTopBar(
     blurRadius: Dp = 20.dp,
     scrollState: ScrollState? = null,
     contentGap: Dp = 0.dp,
+    barAlpha: (() -> Float)? = null,
+    fadeBottom: Boolean = true,
     reserveSpace: Boolean = true,
     bar: @Composable () -> Unit,
     content: @Composable BoxScope.(barHeight: Dp) -> Unit,
@@ -235,14 +246,20 @@ fun BlurredTopBar(
                 }
                 .clipToBounds()
                 .drawWithContent {
-                    // 正文还没进到栏下面 → 0，整条透明；一进到栏下面 → 立刻满强度
-                    val strength = if (scrollState == null) {
+                    // 正文还没进到栏下面 → 0，整条透明；一进到栏下面 → 立刻满强度。
+                    // 外部给了 barAlpha 就按它来（首页这类「头图 + 渐变顶栏」要连续进度）
+                    val strength = barAlpha?.invoke() ?: if (scrollState == null) {
                         1f
                     } else {
                         if (scrollState.value > gapPx) 1f else 0f
                     }
                     if (strength > 0f) {
-                        drawProgressiveGlass(blurLayer, strength, blurEnabled, barColor)
+                        val clamped = strength.coerceIn(0f, 1f)
+                        if (fadeBottom) {
+                            drawProgressiveGlass(blurLayer, clamped, blurEnabled, barColor)
+                        } else {
+                            drawFlatGlass(blurLayer, clamped, blurEnabled, barColor)
+                        }
                     }
                     // drawWithContent 不会自动画子内容，漏了这行顶栏控件就全不见了
                     drawContent()
@@ -293,6 +310,33 @@ private fun DrawScope.drawProgressiveGlass(
                 fadePx = TopBarFade.FallbackFade.toPx(),
             ),
         )
+    }
+    drawContext.canvas.restore()
+}
+
+/**
+ * 参考项目的整块玻璃：没有底边渐隐，整条栏就是一块边界清晰的矩形。
+ *
+ * 顺序照参考项目不能反：**先铺 0.95 的不透明底色挡住原内容**，再把模糊结果按 0.65 浮上去。
+ * 反过来写（模糊层 + 半透明底）时，清晰的原件会从缝里透出来，和模糊副本叠在一起，
+ * 看起来像「根本没糊」。低版本没有模糊时，这层近实底色就是全部。
+ */
+private fun DrawScope.drawFlatGlass(
+    blurLayer: GraphicsLayer,
+    strength: Float,
+    blurEnabled: Boolean,
+    barColor: Color,
+) {
+    val width = size.width
+    val height = size.height
+    if (width <= 0f || height <= 0f) return
+    val bounds = Rect(0f, 0f, width, height)
+    drawContext.canvas.saveLayer(bounds, Paint().apply { alpha = strength })
+    drawRect(barColor.copy(alpha = TopBarFade.FlatScrimAlpha))
+    if (blurEnabled) {
+        drawContext.canvas.saveLayer(bounds, Paint().apply { alpha = TopBarFade.FlatBlurAlpha })
+        drawLayer(blurLayer)
+        drawContext.canvas.restore()
     }
     drawContext.canvas.restore()
 }

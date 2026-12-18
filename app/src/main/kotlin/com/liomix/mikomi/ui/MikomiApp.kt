@@ -64,6 +64,7 @@ import com.liomix.mikomi.feature.home.homeSection
 import com.liomix.mikomi.feature.map.mapSection
 import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
+import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.profile.profileSection
 import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
@@ -279,6 +280,13 @@ private fun AppNavigation(blurStrength: Int) {
                         onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
                         onPlayEpisode = { animeId, episodeId ->
                             navController.navigate(PlayerRoute(animeId, episodeId))
+                        },
+                        onProfileClick = {
+                            navController.navigate(ProfileRoute) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         },
                     )
                     mapSection(

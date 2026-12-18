@@ -35,7 +35,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
-import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -45,17 +44,13 @@ import com.liomix.mikomi.feature.home.shared.HomeActionBar
 import com.liomix.mikomi.feature.home.shared.HomeCarousel
 import com.liomix.mikomi.feature.home.shared.HomeCarouselDefaults
 import com.liomix.mikomi.feature.home.shared.HomeAniSection
+import com.liomix.mikomi.feature.home.shared.HomeAniSectionDefaults
+import com.liomix.mikomi.feature.home.shared.HomeAniSectionSkeleton
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
 
 /** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
-
-/** 海报网格最小列宽：手机竖屏约 3 列，宽屏自动增加列数 */
-private val PosterMinWidth = 100.dp
-
-/** 轮播最多放几部：头图是「几张背景画」，不是能一路滑到底的长列表 */
-private const val CarouselSize = 5
 
 /** 顶栏底色在操作栏靠上来之前多远开始补，留一段提前量，滚到底时已经补满 */
 private val TopBarScrimLead = 40.dp
@@ -94,7 +89,8 @@ private data class HomeChrome(
  * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」；
  * 顶栏底色与操作栏折叠是两条独立的 `State`，只让各自的小节点跟着重组。
  *
- * 搜索页与三个快捷入口的目标页还没做，回调暂时留空；数据来自 `HomeViewModel`（OfflineFirst，Room 是单一事实源）。
+ * 搜索页与三个快捷入口的目标页还没做，回调暂时留空；轮播与动漫区在 `HomeViewModel` 里各走各的仓库，
+ * 都在这里统一编排进网格。
  */
 @Composable
 fun HomeScreen(
@@ -126,7 +122,9 @@ fun HomeScreen(
         )
     }
 
-    val heroHeight = HomeCarouselDefaults.Height + chrome.top
+    val hasCarousel = state.carousel.isNotEmpty()
+    val hasContent = hasCarousel || state.trending.isNotEmpty()
+    val heroHeight = if (hasCarousel) HomeCarouselDefaults.Height + chrome.top else 0.dp
     val topBarBottom = chrome.top + HomeTopBarDefaults.Height
 
     // 顶栏底色进度：0 = 浮在轮播上全透明，1 = 压在页面底色上补满。
@@ -154,8 +152,6 @@ fun HomeScreen(
         derivedStateOf { gridState.firstVisibleItemIndex == 0 }
     }
 
-    val hasHero = state.trending.isNotEmpty()
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -167,18 +163,18 @@ fun HomeScreen(
             blurRadius = 12.dp,
             // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
             reserveSpace = false,
-            barAlpha = { if (hasHero) topBarSolid.value else 1f },
+            barAlpha = { if (hasCarousel) topBarSolid.value else 1f },
             bar = {
                 HomeTopBarHost(
                     solid = topBarSolid,
-                    hasHero = hasHero,
+                    hasHero = hasCarousel,
                     onProfileClick = onProfileClick,
                 )
             },
         ) {
             when {
-                hasHero -> GridLayout(
-                    columns = GridCells.Adaptive(PosterMinWidth),
+                hasContent -> GridLayout(
+                    columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
                     modifier = Modifier.fillMaxSize(),
                     state = gridState,
                     contentPadding = chrome.padding,
@@ -186,19 +182,21 @@ fun HomeScreen(
                     // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
                     item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .bleedToEdge(start = chrome.start, end = chrome.end)
-                                    .fillMaxWidth()
-                                    .height(HomeCarouselDefaults.Height + chrome.top),
-                            ) {
-                                HomeCarousel(
-                                    items = state.trending.take(CarouselSize),
-                                    onAnimeClick = onAnimeClick,
-                                    height = HomeCarouselDefaults.Height + chrome.top,
-                                    autoPlay = carouselVisible,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                            if (hasCarousel) {
+                                Box(
+                                    modifier = Modifier
+                                        .bleedToEdge(start = chrome.start, end = chrome.end)
+                                        .fillMaxWidth()
+                                        .height(heroHeight),
+                                ) {
+                                    HomeCarousel(
+                                        items = state.carousel,
+                                        onAnimeClick = onAnimeClick,
+                                        height = heroHeight,
+                                        autoPlay = carouselVisible,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                             FoldingActionBar(
                                 fold = actionBarFold,
@@ -212,7 +210,16 @@ fun HomeScreen(
                     )
                 }
 
-                state.isRefreshing -> Loading(modifier = Modifier.fillMaxSize())
+                state.isRefreshing -> HomeAniSectionSkeleton(
+                    modifier = Modifier.fillMaxSize(),
+                    // 顶栏此时是实心浮层：骨架从它下方起排，不被压住
+                    contentPadding = PaddingValues(
+                        start = chrome.start,
+                        end = chrome.end,
+                        top = topBarBottom + Theme.spacing.sm,
+                        bottom = bottom,
+                    ),
+                )
 
                 else -> EmptyState(
                     title = state.errorMessage ?: "暂时没有内容",

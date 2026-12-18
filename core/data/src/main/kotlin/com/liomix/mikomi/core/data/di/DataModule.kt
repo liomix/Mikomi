@@ -1,7 +1,9 @@
 package com.liomix.mikomi.core.data.di
 
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
+import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,7 +16,13 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindsHomeAniSectionRepository(
+    abstract fun bindHomeAniSectionRepository(
         impl: HomeAniSectionRepositoryImpl,
     ): HomeAniSectionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHomeCarouselRepository(
+        impl: HomeCarouselRepositoryImpl,
+    ): HomeCarouselRepository
 }

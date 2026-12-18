@@ -9,15 +9,19 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import com.airbnb.lottie.LottieComposition
+import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -39,7 +43,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
  */
 @Composable
 fun rememberLottieFrame(@RawRes resId: Int, target: Float): State<Float> {
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
+    val composition = rememberIconComposition(resId)
     return animateFloatAsState(
         targetValue = target.coerceIn(0f, 1f),
         animationSpec = tween(
@@ -48,6 +52,22 @@ fun rememberLottieFrame(@RawRes resId: Int, target: Float): State<Float> {
         ),
         label = "lottie-frame",
     )
+}
+
+/**
+ * 图标素材的 composition：同步读 Lottie 进程内缓存，缓存没有才当场解析。
+ *
+ * 图标素材都很小（`sun_moon` 二十几 KB），当场解析也就几毫秒；换成
+ * `rememberLottieComposition` 的异步加载要等后台线程解析完再回传，
+ * 进页面第一帧是空的、过一会儿图标才冒出来 —— 观感就是「渲染慢」。
+ * 大体积循环动画（Loading / EmptyState）仍走 [LottiePlayback] 的异步加载，别在这里同步解析。
+ */
+@Composable
+private fun rememberIconComposition(@RawRes resId: Int): LottieComposition? {
+    val context = LocalContext.current.applicationContext
+    return remember(resId) {
+        LottieCompositionFactory.fromRawResSync(context, resId).value
+    }
 }
 
 /**
@@ -72,7 +92,7 @@ fun LottieIcon(
     val frame = rememberLottieFrame(resId = resId, target = progress)
     LottieIconFrame(
         resId = resId,
-        frame = frame.value,
+        frame = { frame.value },
         contentDescription = contentDescription,
         modifier = modifier,
         size = size,
@@ -84,23 +104,26 @@ fun LottieIcon(
  * 只渲染给定帧，不做任何补间。
  *
  * 帧由 [rememberLottieFrame] 统一驱动，这里只负责画 —— 两处渲染点因此永远同帧。
+ * 传 lambda 而不是 Float：读取帧状态发生在 Lottie 的绘制回调里，逐帧只失效绘制，
+ * 不会让调用方每次重组都跟着重跑。
  *
  * 资源里画的是白线，所以默认按当前内容色单色化：否则浅色主题下就是白底白图。
  */
 @Composable
 fun LottieIconFrame(
     @RawRes resId: Int,
-    frame: Float,
+    frame: () -> Float,
     contentDescription: String?,
     size: Dp,
     modifier: Modifier = Modifier,
     tint: Color? = LocalContentColor.current,
 ) {
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
+    val composition = rememberIconComposition(resId)
 
     LottieAnimation(
         composition = composition,
-        progress = { frame },
+        // 帧在绘制阶段才读：动画每走一帧只重画这一个图层，不带着整页/卡片一起重组
+        progress = frame,
         modifier = modifier
             .size(size)
             .then(if (tint != null) Modifier.tinted(tint) else Modifier)

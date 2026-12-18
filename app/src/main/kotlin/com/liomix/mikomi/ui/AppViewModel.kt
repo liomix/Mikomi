@@ -25,7 +25,7 @@ class AppViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = UserSettings(),
+            initialValue = settingsRepository.settings.value,
         )
 
     /**

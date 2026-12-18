@@ -208,7 +208,7 @@ fun ThemeScreen(
                                     icon = {
                                         LottieIconFrame(
                                             resId = R.raw.sun_moon,
-                                            frame = frame.value,
+                                            frame = { frame.value },
                                             contentDescription = null,
                                             // 素材图形约占画布 82%：28dp 盒子 ≈ 23dp 可见（TG 用 dp(28)）
                                             size = 28.dp,
@@ -236,7 +236,7 @@ fun ThemeScreen(
                     ) {
                         LottieIconFrame(
                             resId = R.raw.sun_moon,
-                            frame = frame.value,
+                            frame = { frame.value },
                             // 文字已经把「点了会怎样」说完了，图标是装饰，不念第二遍
                             contentDescription = null,
                             size = 28.dp,

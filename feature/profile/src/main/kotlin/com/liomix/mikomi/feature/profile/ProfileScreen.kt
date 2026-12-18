@@ -180,7 +180,7 @@ fun ProfileScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(scrollState),
+                    .verticalScroll(scrollState, overscrollEffect = null),
             ) {
                 Column(
                     modifier = Modifier

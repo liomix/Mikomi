@@ -23,7 +23,8 @@ class SettingsViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = SettingsUiState(),
+            // 用仓库已经加载好的当前值作初值：避免进页先显示默认值再跳回真实设置
+            initialValue = SettingsUiState(settings = settingsRepository.settings.value),
         )
 
     fun setThemeMode(mode: ThemeMode) {

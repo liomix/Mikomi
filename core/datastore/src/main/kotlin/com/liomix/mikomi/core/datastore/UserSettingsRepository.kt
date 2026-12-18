@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.liomix.mikomi.core.datastore.di.ApplicationScope
 import com.liomix.mikomi.core.model.DefaultAccentHue
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.UserSettings
@@ -14,16 +15,24 @@ import com.liomix.mikomi.core.model.VideoQuality
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 @Singleton
 class UserSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
+    @ApplicationScope scope: CoroutineScope,
 ) {
 
-    val settings: Flow<UserSettings> = dataStore.data
+    /**
+     * 进程内唯一一份热设置流：每个页面新建的 ViewModel 拿 [StateFlow.value] 当初始值，
+     * 进页面第一帧就是真实设置，不会再先按默认色相/明暗画一帧再跳回（主题页看起来像变了色）。
+     */
+    val settings: StateFlow<UserSettings> = dataStore.data
         .catch { throwable ->
             if (throwable is IOException) emit(emptyPreferences()) else throw throwable
         }
@@ -39,6 +48,11 @@ class UserSettingsRepository @Inject constructor(
                 preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
             )
         }
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.Eagerly,
+            initialValue = UserSettings(),
+        )
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }

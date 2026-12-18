@@ -37,8 +37,15 @@ internal object MapScripts {
             context.assets.open("$DIR/$name").bufferedReader().use { it.readText() }
         }
 
-    /** 藏掉站点自己的浮层/控件，并接住它那块启动页 */
-    fun hideOverlay(context: Context): String = read(context, "hide_overlay.js")
+    /**
+     * 藏掉站点自己的浮层/控件，并接住它那块启动页。
+     *
+     * @param bangumisListTop 站点那排作品筛选圆头像的 CSS `top`（形如 `84.0px`）；
+     *   null 表示页面还没量到搜索框底边，那排先不显示
+     */
+    fun hideOverlay(context: Context, bangumisListTop: String? = null): String =
+        read(context, "hide_overlay.js")
+            .replace("__BANGUMIS_LIST_TOP__", literal(bangumisListTop ?: ""))
 
     /** 地图画出来没有：0 没画、1 瓦片齐了、2 可以看 */
     fun mapReady(context: Context): String = read(context, "map_ready.js")
@@ -50,6 +57,13 @@ internal object MapScripts {
 
     fun latest(context: Context, limit: Int = LATEST_HIT_LIMIT): String =
         read(context, "latest.js").replace("__LIMIT__", limit.toString())
+
+    /** 把站点里「返回地图」那枚链接改成 App 的玻璃按钮样式；配色由当前主题算好后传入 */
+    fun backButton(context: Context, text: String, background: String, border: String): String =
+        read(context, "back_button.js")
+            .replace("__TEXT__", literal(text))
+            .replace("__BACKGROUND__", literal(background))
+            .replace("__BORDER__", literal(border))
 
     fun openHit(context: Context, kind: String, id: String, name: String): String =
         read(context, "open_hit.js")

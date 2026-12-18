@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import com.liomix.mikomi.core.component.SearchBox
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.feature.map.data.MapSearchHit
@@ -37,6 +41,8 @@ private const val PLACEHOLDER = "搜索作品、城市"
  * @param onFocusChanged 聚焦变化，页面据此更新自己的 `active`
  * @param onSearch 按下输入法「搜索」
  * @param onHitClick 点了某条建议
+ * @param onSearchBoxBottom 搜索框底边在根坐标里的位置（dp）：地图里站点那排作品筛选圆头像
+ *   要摆在搜索框正下方，页面拿它告诉 WebView
  */
 @Composable
 fun MapSearchBox(
@@ -48,8 +54,10 @@ fun MapSearchBox(
     onFocusChanged: (Boolean) -> Unit,
     onSearch: () -> Unit,
     onHitClick: (MapSearchHit) -> Unit,
+    onSearchBoxBottom: (Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
     Column(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -60,6 +68,9 @@ fun MapSearchBox(
             placeholder = PLACEHOLDER,
             onFocusChanged = onFocusChanged,
             onSearch = onSearch,
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                onSearchBoxBottom(with(density) { coordinates.boundsInRoot().bottom.toDp() })
+            },
         )
         if (active) {
             MapSearchSuggestions(

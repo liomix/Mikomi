@@ -13,6 +13,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 import com.liomix.mikomi.feature.map.data.MapSearchPayload
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
@@ -92,6 +93,14 @@ class MapWebView(
     /** 「最近更新」全量结果的页内缓存：列表不随输入变化，每次展开都重跑脚本没有意义 */
     private var cachedLatest = MapSearchPayload()
 
+    /** 返回按钮的三项配色（文字 / 玻璃底 / 发丝边）；由页面按当前主题同步，变了才重注样式 */
+    private var backText: String? = null
+    private var backBackground: String? = null
+    private var backBorder: String? = null
+
+    /** 站点那排作品筛选圆头像的 CSS `top`（形如 `84.0px`）；由页面按搜索框底边实测同步 */
+    private var bangumisListTop: String? = null
+
     init {
         val web = cached ?: createWebView(context)
         // 缓存命中时 WebView 可能仍挂在旧容器上，挂载前先摘下，否则 addView 抛
@@ -108,7 +117,7 @@ class MapWebView(
             web.resumeTimers()
             web.onResume()
             // 缓存页的样式早就注入过；SPA 偶尔会重建 head，补一次不吃亏
-            injectOverlayStyle(web)
+            injectStyles(web)
         }
     }
 
@@ -230,12 +239,12 @@ class MapWebView(
                 // 站点那块「加载中」浮层在首屏数据到达后就被从 DOM 摘掉了，
                 // 等 onPageFinished 时早就不在，所以从导航一开始就分几轮抢注
                 for (delay in EARLY_INJECT_DELAYS_MILLIS) {
-                    view.postDelayed({ injectOverlayStyle(view) }, delay)
+                    view.postDelayed({ injectStyles(view) }, delay)
                 }
             }
 
             override fun onPageFinished(view: WebView, finishedUrl: String?) {
-                injectOverlayStyle(view)
+                injectStyles(view)
                 // 这里**不**直接把 loading 置 false：HTML 到齐时地图还是空白的。
                 // 站点原本用浅蓝启动页盖住这段空窗，启动页被我们藏了，就得自己接住
                 awaitMapReady(view)
@@ -244,8 +253,47 @@ class MapWebView(
         }
     }
 
+    /**
+     * 把「返回地图」链接改成当前主题的玻璃按钮样式。页面每次组合都会调，配色没变就跳过；
+     * 配色变了才重注一次，不反复写 <style>。
+     */
+    fun updateBackButtonStyle(text: String, background: String, border: String) {
+        if (backText == text && backBackground == background && backBorder == border) return
+        backText = text
+        backBackground = background
+        backBorder = border
+        webView?.let { injectBackButtonStyle(it) }
+    }
+
+    /**
+     * 同步站点那排作品筛选圆头像的顶边：站点把它钉在 `top:54px`（按它自己的顶栏算的），
+     * 会压在 App 自绘的搜索框上。位置由页面把搜索框底边量出来传进来，变了才重注样式。
+     *
+     * @param topDp 顶边距屏幕顶部的距离（dp，也就是 WebView 里的 CSS px）
+     */
+    fun updateBangumisListTop(topDp: Float) {
+        val top = String.format(Locale.ROOT, "%.1fpx", topDp)
+        if (bangumisListTop == top) return
+        bangumisListTop = top
+        webView?.let { injectOverlayStyle(it) }
+    }
+
+    private fun injectStyles(view: WebView) {
+        injectOverlayStyle(view)
+        injectBackButtonStyle(view)
+    }
+
     private fun injectOverlayStyle(view: WebView) {
-        runCatching { view.evaluateJavascript(MapScripts.hideOverlay(context), null) }
+        runCatching { view.evaluateJavascript(MapScripts.hideOverlay(context, bangumisListTop), null) }
+    }
+
+    private fun injectBackButtonStyle(view: WebView) {
+        val text = backText ?: return
+        val background = backBackground ?: return
+        val border = backBorder ?: return
+        runCatching {
+            view.evaluateJavascript(MapScripts.backButton(context, text, background, border), null)
+        }
     }
 
     /**

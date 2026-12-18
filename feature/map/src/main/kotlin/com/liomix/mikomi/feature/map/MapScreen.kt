@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
@@ -42,13 +44,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
+import java.util.Locale
 import kotlinx.coroutines.delay
+import com.liomix.mikomi.core.component.BackdropDefaults
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.suppressBackdrop
+import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.designsystem.glassColor
 import com.liomix.mikomi.feature.map.data.MapCache
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 import com.liomix.mikomi.feature.map.data.MapSearchPayload
@@ -111,6 +118,19 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+    // 站点里「返回地图」那枚链接按 Button 的玻璃配色渲染：染色取「浮层玻璃真正模糊时」的档
+    // （Overlay alpha × TintFactor），底往亮处抬、描边同比例淡；主题变了随更新重注
+    val overlayColor = Theme.layer.overlay
+    val glassSpec = Theme.glass
+    val backStyle = remember(scheme, overlayColor, glassSpec) {
+        val tint = glassSpec.alphaOf(GlassRole.Overlay) * BackdropDefaults.TintFactor
+        BackButtonStyle(
+            text = scheme.primary.toCssHex(),
+            background = scheme.glassColor(overlayColor, tint).copy(alpha = tint).toCssRgba(),
+            border = scheme.outlineVariant.copy(alpha = 0.6f * tint).toCssRgba(),
+        )
+    }
     val field = rememberTextFieldState()
     val query = field.text.toString()
 
@@ -193,6 +213,11 @@ fun MapScreen(
     // 面板底边（px，相对本 Box）：点空白的判定范围从这里往下，不能盖住输入框与建议条目
     var panelBottomPx by remember { mutableIntStateOf(0) }
 
+    // 搜索框底边（dp，根坐标）：站点那排作品筛选圆头像要摆在它正下方。
+    // 还没量到前为 null，WebView 里那排先藏起来，免得在站点原来的位置闪一下
+    var searchBoxBottom by remember { mutableStateOf<Dp?>(null) }
+    val spacing = Theme.spacing
+
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier
@@ -206,6 +231,17 @@ fun MapScreen(
                     acquired.onLoadingChanged = { loading = it }
                     // 缓存页已经完整画过一次，切回来应当瞬时出现；新页要从遮罩开始
                     loading = !acquired.hasCachedWebView
+                }
+            },
+            update = { view ->
+                view.updateBackButtonStyle(
+                    text = backStyle.text,
+                    background = backStyle.background,
+                    border = backStyle.border,
+                )
+                searchBoxBottom?.let { bottom ->
+                    // 与搜索框之间留一档间距，和面板里搜索框与建议列表的间距保持一致
+                    view.updateBangumisListTop(bottom.value + spacing.sm.value)
                 }
             },
             onRelease = {
@@ -310,6 +346,7 @@ fun MapScreen(
                     }
                     collapse()
                 },
+                onSearchBoxBottom = { searchBoxBottom = it },
                 // 面板底边（px，相对本 Box）由页面记：它就是「点空白收起」的下界。
                 // 挂在 modifier 上而不是让组件回调 —— 组件不知道自己在谁里面，也量不出父坐标系
                 modifier = Modifier
@@ -322,6 +359,25 @@ fun MapScreen(
 
 private fun Context.isDebuggable(): Boolean =
     applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+private data class BackButtonStyle(
+    val text: String,
+    val background: String,
+    val border: String,
+)
+
+/** 主题色转成 WebView 样式能直接用的 #RRGGBB */
+private fun Color.toCssHex(): String =
+    String.format(Locale.ROOT, "#%06X", 0xFFFFFF and toArgb())
+
+/** 带透明度的颜色转成 CSS rgba() */
+private fun Color.toCssRgba(): String {
+    val argb = toArgb()
+    val red = (argb shr 16) and 0xFF
+    val green = (argb shr 8) and 0xFF
+    val blue = argb and 0xFF
+    return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.3f)", red, green, blue, alpha)
+}
 
 /**
  * 让状态栏图标在栈期间保持深色（浅色地图配深色图标）。

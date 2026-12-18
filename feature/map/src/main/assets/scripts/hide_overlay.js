@@ -4,6 +4,10 @@
   var root = document.head || document.documentElement;
   if (!root) return;
 
+  // 地图里站点那排「筛选作品」圆头像（`.window-bangumis-box`）的顶边位置，由页面实测
+  // 搜索框底边后传入（形如 `"84.0px"`）；还没量到时为空串，样式里先把那排藏起来。
+  var bangumisListTop = __BANGUMIS_LIST_TOP__;
+
   // 每次都先摘掉旧版本注入的 style：规则会随版本演进（新版本要藏更多东西），
   // 靠「有 id 就跳过」会让缓存下来的 WebView 永远停在旧规则上。
   ['mikomi-hide-changelog', 'mikomi-hide-overlay'].forEach(function(id) {
@@ -55,6 +59,12 @@
     // 三张即 (vw - 56) / 3，360dp 下约 56 -> 101（+80%）。
     // 高度由 `--h:calc(var(--w) * .8)` 自动跟随，容器高度也按 `--h` 算，不用另调。
     '.window-points-box{--w:calc((100vw - 56px)/3)!important}' +
+    // 站点顶部那排「筛选作品」圆头像：手机端站点规则把它钉在 `top:54px`（按它自己的
+    // 顶栏高度算的），会压在 App 自绘的搜索框上。位置改由页面把搜索框底边量出来传入；
+    // 还没传入时先藏起来，免得在错的位置闪一下。
+    (bangumisListTop
+      ? '.window-bangumis-box{top:' + bangumisListTop + '!important}'
+      : '.window-bangumis-box{display:none!important}') +
     // 站点右上角那个「加载中...」是 **html 伪元素**（样式表里 html:after{content:"加载中..."}，
     // html[no-touch] 时 opacity:1 显示），DOM 里根本没有对应节点 —— 所以文本扫描永远抓不到，
     // 只能按伪元素规则点名。content:none 直接不生成盒子，比 display:none 更干净。

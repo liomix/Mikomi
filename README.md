@@ -83,7 +83,7 @@ Mikomi/
 | 层 | 现有 | 不许出现 | 一句话判定 |
 |---|---|---|---|
 | ① 设计系统 | `Color` / `Type` / `Shape` / `Spacing` / `IconSize` / `Motion` / `Glass` / `Elevation` / `Theme`（唯一入口） | 任何 `@Composable` 组件 | 换个 App 能原样拿走吗 |
-| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`Backdrop`（背景源 `rememberBackdrop` / `backdropSource` / `suppressBackdrop`）、`Avatar`（圆形头像）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏，`cornerRadius` 决定液体指示器与外层同心的内缩圆角）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
+| ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`Button`（真毛玻璃按钮：`Glass(Overlay)` 底、主色文字／圆角水波纹、可选前导图标）、`Backdrop`（背景源 `rememberBackdrop` / `backdropSource` / `suppressBackdrop`）、`Avatar`（圆形头像）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏，`cornerRadius` 决定液体指示器与外层同心的内缩圆角）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar.kt`：`TopBar`（常规顶栏内容：返回 + 居中标题 + 两个预留槽）与 `BlurredTopBar`（毛玻璃宿主：录内容图层，正文滚进栏下才出现渐进模糊，`bar` 槽位放任意顶栏内容）；`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
 | ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 头部槽位 + 内容区，顶栏走 `BlurredTopBar` 并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |

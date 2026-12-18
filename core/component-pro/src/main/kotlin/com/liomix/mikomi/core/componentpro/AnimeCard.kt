@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.model.Anime
 

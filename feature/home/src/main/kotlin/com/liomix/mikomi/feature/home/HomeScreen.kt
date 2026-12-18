@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.Button
-import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -82,6 +80,9 @@ private data class HomeChrome(
  * 首页：整屏页，不走 `BaseLayout`。**所有编排都在这里**：
  * 顶栏浮层、轮播、操作栏、动漫区（`HomeAniSection`）、加载与空态。
  *
+ * 轮播与操作栏是常驻头部：轮播无数据时在原位显示加载动画，高度始终不变；
+ * 骨架屏只作用于动漫区那一段，不设空状态，空列表就一直保持加载态。
+ *
  * 内容从 y = 0 铺到屏幕顶端，轮播是网格第 0 项；顶栏是固定 overlay，压在内容上方，
  * 随滚动由透明渐变到毛玻璃（`barAlpha` 逐帧喂给 `BlurredTopBar`）。
  * 状态栏与底部底栏的留白由本页与网格自己认。
@@ -122,9 +123,8 @@ fun HomeScreen(
         )
     }
 
-    val hasCarousel = state.carousel.isNotEmpty()
-    val hasContent = hasCarousel || state.trending.isNotEmpty()
-    val heroHeight = if (hasCarousel) HomeCarouselDefaults.Height + chrome.top else 0.dp
+    // 头部常驻：轮播与操作栏一直占位，高度不随加载/空态改变
+    val heroHeight = HomeCarouselDefaults.Height + chrome.top
     val topBarBottom = chrome.top + HomeTopBarDefaults.Height
 
     // 顶栏底色进度：0 = 浮在轮播上全透明，1 = 压在页面底色上补满。
@@ -163,74 +163,52 @@ fun HomeScreen(
             blurRadius = 12.dp,
             // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
             reserveSpace = false,
-            barAlpha = { if (hasCarousel) topBarSolid.value else 1f },
+            barAlpha = { topBarSolid.value },
             bar = {
                 HomeTopBarHost(
                     solid = topBarSolid,
-                    hasHero = hasCarousel,
                     onProfileClick = onProfileClick,
                 )
             },
         ) {
-            when {
-                hasContent -> GridLayout(
-                    columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
-                    modifier = Modifier.fillMaxSize(),
-                    state = gridState,
-                    contentPadding = chrome.padding,
-                ) {
-                    // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
-                    item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (hasCarousel) {
-                                Box(
-                                    modifier = Modifier
-                                        .bleedToEdge(start = chrome.start, end = chrome.end)
-                                        .fillMaxWidth()
-                                        .height(heroHeight),
-                                ) {
-                                    HomeCarousel(
-                                        items = state.carousel,
-                                        onAnimeClick = onAnimeClick,
-                                        height = heroHeight,
-                                        autoPlay = carouselVisible,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
-                            FoldingActionBar(
-                                fold = actionBarFold,
-                                onActionClick = {},
+            GridLayout(
+                columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
+                modifier = Modifier.fillMaxSize(),
+                state = gridState,
+                contentPadding = chrome.padding,
+            ) {
+                // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
+                item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .bleedToEdge(start = chrome.start, end = chrome.end)
+                                .fillMaxWidth()
+                                .height(heroHeight),
+                        ) {
+                            HomeCarousel(
+                                items = state.carousel,
+                                onAnimeClick = onAnimeClick,
+                                height = heroHeight,
+                                autoPlay = carouselVisible,
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
+                        FoldingActionBar(
+                            fold = actionBarFold,
+                            onActionClick = {},
+                        )
                     }
+                }
+                // 骨架只作用于动漫区；列表为空就一直保持加载态，不切空状态
+                if (state.trending.isEmpty()) {
+                    HomeAniSectionSkeleton()
+                } else {
                     HomeAniSection(
                         items = state.trending,
                         onAnimeClick = onAnimeClick,
                     )
                 }
-
-                state.isRefreshing -> HomeAniSectionSkeleton(
-                    modifier = Modifier.fillMaxSize(),
-                    // 顶栏此时是实心浮层：骨架从它下方起排，不被压住
-                    contentPadding = PaddingValues(
-                        start = chrome.start,
-                        end = chrome.end,
-                        top = topBarBottom + Theme.spacing.sm,
-                        bottom = bottom,
-                    ),
-                )
-
-                else -> EmptyState(
-                    title = state.errorMessage ?: "暂时没有内容",
-                    description = if (state.errorMessage != null) "刷新一下试试" else null,
-                    action = if (state.errorMessage != null) {
-                        { Button(text = "重试", onClick = viewModel::refresh) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
         }
     }
@@ -243,13 +221,12 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBarHost(
     solid: State<Float>,
-    hasHero: Boolean,
     onProfileClick: () -> Unit,
 ) {
     HomeTopBar(
         onSearchClick = {},
         onProfileClick = onProfileClick,
-        solid = if (hasHero) solid.value else 1f,
+        solid = solid.value,
     )
 }
 

@@ -1,12 +1,10 @@
 package com.liomix.mikomi.feature.home.shared
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +16,6 @@ import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.model.Anime
 
 object HomeAniSectionDefaults {
@@ -29,6 +26,8 @@ object HomeAniSectionDefaults {
     internal const val SkeletonCardCount = 12
 
     internal const val PosterContentType = "poster"
+
+    internal const val SkeletonContentType = "poster-skeleton"
 }
 
 /**
@@ -54,26 +53,20 @@ fun LazyGridScope.HomeAniSection(
 }
 
 /**
- * 首页动漫区加载态：铺一层和成功态同列宽、同卡片比例的骨架。
+ * 首页动漫区加载态：只往当前网格里铺和成功态同列宽、同卡片比例的骨架条目。
+ *
+ * 加载只影响动漫区这一段：轮播与操作栏在 `HomeScreen` 里常驻，不会被整屏替换；
+ * 骨架也直接复用页面的 `GridLayout`，列数、间距与成功态永远一致。
  *
  * 扫光固定左右：海报墙横向排布，亮带跟着列表的排布方向走才不别扭
  * （上下扫光留给纵向条目组件）。
- *
- * @param contentPadding 网格内边距，由页面决定（顶部要避开浮层顶栏）
  */
-@Composable
-fun HomeAniSectionSkeleton(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(),
-) {
-    GridLayout(
-        columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
-        modifier = modifier,
-        contentPadding = contentPadding,
+fun LazyGridScope.HomeAniSectionSkeleton() {
+    items(
+        count = HomeAniSectionDefaults.SkeletonCardCount,
+        contentType = { HomeAniSectionDefaults.SkeletonContentType },
     ) {
-        items(HomeAniSectionDefaults.SkeletonCardCount) {
-            SkeletonCard()
-        }
+        SkeletonCard()
     }
 }
 

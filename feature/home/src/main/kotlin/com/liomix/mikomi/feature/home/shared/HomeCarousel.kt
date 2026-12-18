@@ -31,7 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.liomix.mikomi.core.componentpro.Image
+import com.liomix.mikomi.core.component.Image
+import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.model.Carousel
 import kotlin.math.abs
@@ -72,6 +73,9 @@ private const val AdjacentAlpha = 0.7f
  * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
  * @param onAnimeClick 点了某张图，回调它指向的番剧 id（[Carousel.animeId]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
+ *
+ * 没有内容时在原位显示 [Loading]（默认素材 `loading_1.json`）；无论加载还是成功，
+ * 容器高度都固定为 [height]，下方内容不会跳动。
  */
 @Composable
 fun HomeCarousel(
@@ -81,7 +85,19 @@ fun HomeCarousel(
     height: Dp = HomeCarouselDefaults.Height,
     autoPlay: Boolean = true,
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty()) {
+        // 空列表保持加载态，且占满同一个 height：轮播位置和下方网格不因加载改变高度
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(height),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Loading 默认播放 core:component 的 loading_1.json
+            Loading()
+        }
+        return
+    }
 
     // 页码与内容绑定：id 序列变了就重建 pager，而不是沿用旧页码
     val ids = items.map { it.id }

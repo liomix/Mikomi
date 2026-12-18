@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

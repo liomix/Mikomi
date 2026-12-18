@@ -17,6 +17,8 @@ data class UserSettings(
     val barTransparency: Int = 0,
     /** 磨砂强度，0..100。0 = 不糊（只剩薄纱），越大背后的内容越糊 */
     val blurStrength: Int = 50,
+    /** 轮播图隐藏标题，默认开启 */
+    val hideCarouselTitle: Boolean = true,
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,

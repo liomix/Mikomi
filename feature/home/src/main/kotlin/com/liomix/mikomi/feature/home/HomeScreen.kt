@@ -191,6 +191,7 @@ fun HomeScreen(
                                 onAnimeClick = onAnimeClick,
                                 height = heroHeight,
                                 autoPlay = carouselVisible,
+                                showTitle = !state.hideCarouselTitle,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

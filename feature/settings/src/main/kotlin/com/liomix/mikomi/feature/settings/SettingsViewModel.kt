@@ -48,6 +48,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setBlurStrength(percent) }
     }
 
+    fun setHideCarouselTitle(hide: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideCarouselTitle(hide) }
+    }
+
     fun setQuality(quality: VideoQuality) {
         viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
     }

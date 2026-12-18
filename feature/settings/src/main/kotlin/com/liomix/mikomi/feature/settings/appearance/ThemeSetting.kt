@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.settings.theme
+package com.liomix.mikomi.feature.settings.appearance
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -64,7 +64,7 @@ import kotlin.math.roundToInt
  * 同一个仓库、同一个 Setter，多建一个只会有两个写设置的入口。
  */
 @Composable
-fun ThemeScreen(
+fun ThemeSetting(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),

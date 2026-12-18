@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.component.icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.lyxnx.compose.ui.tablericons.TablerIcons
 import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
+import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronLeft
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
@@ -49,6 +50,7 @@ object IconSource {
     val Category: ImageVector by lazy { TablerIcons.Outline.Category }
     val Rating: ImageVector by lazy { TablerIcons.Outline.Star }
     val Palette: ImageVector by lazy { TablerIcons.Outline.Palette }
+    val Carousel: ImageVector by lazy { TablerIcons.Outline.CarouselHorizontal }
     val Network: ImageVector by lazy { TablerIcons.Outline.Wifi }
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     val Back: ImageVector by lazy { TablerIcons.Outline.ChevronLeft }

@@ -8,37 +8,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.Container
+import androidx.compose.ui.res.painterResource
+import com.liomix.mikomi.core.component.Avatar
+import com.liomix.mikomi.core.component.AvatarDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
-import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
-import com.liomix.mikomi.core.model.ThemeMode
+import com.liomix.mikomi.feature.settings.R
+import com.liomix.mikomi.feature.settings.shared.SettingPageCard
+import com.liomix.mikomi.feature.settings.shared.SettingSubCard
 
 /**
- * 设置页：最终页面本体，目前只有「主题」一张卡。
+ * 设置页：最上面是「账号」卡片，其下是「外观与交互」大卡片，
+ * 大卡片内部纵列「主题」「轮播图」两个子入口（不再套子卡片）。
  *
- * 版面直接写在这里（不再有 `SettingsContent` 中间层）：`state` 是这个函数里的局部值，
- * 不必再当参数传一层。之后每加一张卡都是同一个动作 —— 再来一个 `Container`，不做别的。
- *
- * 副标题写当前值而不是「点这里」：不进二级页也能确认现在是什么状态。
+ * 版面直接写在这里（不再有 Content 中间层）：标题与「账号」卡片的标题左对齐，
+ * 每个入口是一行「彩色图标块 + 标题说明」，点整行进各自的二级设置页。
  */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenHomeCarouselSetting: () -> Unit,
+    onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-
     BaseLayout(
         modifier = modifier,
         topBar = { TopBar(title = "设置", onBack = onBack) },
@@ -47,38 +44,57 @@ fun SettingsScreen(
             vertical = Theme.spacing.md,
         ),
     ) {
-        Container(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            onClick = onOpenTheme,
+            verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+            SettingPageCard(
+                title = "账号",
+                showArrow = true,
+                onClick = onOpenAccount,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "主题",
-                        style = MaterialTheme.typography.titleMedium,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                ) {
+                    Avatar(
+                        painter = painterResource(R.drawable.profile_avatar),
+                        size = AvatarDefaults.Size,
+                        contentDescription = null,
                     )
                     Text(
-                        // 跟随系统是默认状态，不写出来；手动设过才标出是浅色还是深色
-                        text = buildString {
-                            if (state.settings.themeMode != ThemeMode.System) {
-                                append(state.settings.themeMode.label).append(" · ")
-                            }
-                            append("色相 ").append(state.settings.accentHue).append("°")
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Liomix",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                MikomiIcon(
-                    source = IconSource.Forward,
-                    contentDescription = null,
-                    size = IconSize.Medium,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            }
+            SettingPageCard(
+                title = "外观与交互",
+                // 未点击整卡：内容区不留内边距，上下左右留白由子卡片可点击区域自己给，
+                // 水波纹才能一直铺到卡片左右与底部边框
+                contentPadding = PaddingValues(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+                ) {
+                    SettingSubCard(
+                        title = "主题",
+                        icon = IconSource.Palette,
+                        onClick = onOpenTheme,
+                        subtitle = "配色、明暗与玻璃材质",
+                    )
+                    SettingSubCard(
+                        title = "轮播图",
+                        icon = IconSource.Carousel,
+                        onClick = onOpenHomeCarouselSetting,
+                        subtitle = "隐藏标题等显示选项",
+                        iconContainerColor = MaterialTheme.colorScheme.tertiary,
+                        iconContentColor = MaterialTheme.colorScheme.onTertiary,
+                    )
+                }
             }
         }
     }

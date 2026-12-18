@@ -43,6 +43,7 @@ class UserSettingsRepository @Inject constructor(
                 cardTransparency = preferences[Keys.CARD_TRANSPARENCY] ?: 0,
                 barTransparency = preferences[Keys.BAR_TRANSPARENCY] ?: 0,
                 blurStrength = preferences[Keys.BLUR_STRENGTH] ?: 50,
+                hideCarouselTitle = preferences[Keys.HIDE_CAROUSEL_TITLE] ?: true,
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),
                 subtitleLanguage = preferences[Keys.SUBTITLE_LANGUAGE] ?: "zh-Hans",
                 preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
@@ -80,6 +81,10 @@ class UserSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.BLUR_STRENGTH] = percent.coerceIn(0, 100) }
     }
 
+    suspend fun setHideCarouselTitle(hide: Boolean) {
+        dataStore.edit { it[Keys.HIDE_CAROUSEL_TITLE] = hide }
+    }
+
     suspend fun setPreferredQuality(quality: VideoQuality) {
         dataStore.edit { it[Keys.QUALITY] = quality.name }
     }
@@ -98,6 +103,7 @@ class UserSettingsRepository @Inject constructor(
         val CARD_TRANSPARENCY = intPreferencesKey("card_transparency")
         val BAR_TRANSPARENCY = intPreferencesKey("bar_transparency")
         val BLUR_STRENGTH = intPreferencesKey("blur_strength")
+        val HIDE_CAROUSEL_TITLE = booleanPreferencesKey("hide_carousel_title")
         val QUALITY = stringPreferencesKey("preferred_quality")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")

@@ -73,6 +73,7 @@ private const val AdjacentAlpha = 0.7f
  * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
  * @param onAnimeClick 点了某张图，回调它指向的番剧 id（[Carousel.animeId]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
+ * @param showTitle 是否在图上显示标题（对应设置里的「隐藏标题」取反）；隐藏时仍由图片承担读屏描述
  *
  * 没有内容时在原位显示 [Loading]（默认素材 `loading_1.json`）；无论加载还是成功，
  * 容器高度都固定为 [height]，下方内容不会跳动。
@@ -84,6 +85,7 @@ fun HomeCarousel(
     modifier: Modifier = Modifier,
     height: Dp = HomeCarouselDefaults.Height,
     autoPlay: Boolean = true,
+    showTitle: Boolean = true,
 ) {
     if (items.isEmpty()) {
         // 空列表保持加载态，且占满同一个 height：轮播位置和下方网格不因加载改变高度
@@ -132,6 +134,7 @@ fun HomeCarousel(
             val carousel = items[page.mod(items.size)]
             CarouselItem(
                 carousel = carousel,
+                showTitle = showTitle,
                 onClick = { onAnimeClick(carousel.animeId) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,6 +181,7 @@ private suspend fun PagerState.awaitIdle() {
 @Composable
 private fun CarouselItem(
     carousel: Carousel,
+    showTitle: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -186,25 +190,27 @@ private fun CarouselItem(
     ) {
         Image(
             model = carousel.imageUrl,
-            // 标题就在图上，读屏读一次标题即可
-            contentDescription = null,
+            // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
+            contentDescription = if (showTitle) null else carousel.title,
             contentScale = ContentScale.Crop,
             // 底边按 alpha 擦掉，露出页面底色，而不是盖一层发雾的渐变
             modifier = Modifier
                 .fillMaxSize()
                 .fadeOutBottom(BottomFadeHeight),
         )
-        Text(
-            text = carousel.title,
-            style = MaterialTheme.typography.titleMedium,
-            // 颜色跟页面底色走而不是写死白：底部已经渐隐成背景色，白字在日间会消失
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(Theme.spacing.lg),
-        )
+        if (showTitle) {
+            Text(
+                text = carousel.title,
+                style = MaterialTheme.typography.titleMedium,
+                // 颜色跟页面底色走而不是写死白：底部已经渐隐成背景色，白字在日间会消失
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Theme.spacing.lg),
+            )
+        }
     }
 }
 

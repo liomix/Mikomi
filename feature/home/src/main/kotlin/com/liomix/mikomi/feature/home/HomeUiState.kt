@@ -7,4 +7,6 @@ import com.liomix.mikomi.core.model.Carousel
 data class HomeUiState(
     val carousel: List<Carousel> = emptyList(),
     val trending: List<Anime> = emptyList(),
+    /** 轮播图隐藏标题（用户设置，默认开启） */
+    val hideCarouselTitle: Boolean = true,
 )

@@ -68,8 +68,10 @@ import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
 import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.profile.profileSection
+import com.liomix.mikomi.feature.settings.HomeCarouselSettingRoute
 import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
+import com.liomix.mikomi.feature.settings.homeCarouselSettingSection
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
 import kotlinx.coroutines.delay
@@ -320,8 +322,12 @@ private fun AppNavigation(blurStrength: Int) {
                         onOpenTheme = {
                             navController.navigate(ThemeRoute) { launchSingleTop = true }
                         },
+                        onOpenHomeCarouselSetting = {
+                            navController.navigate(HomeCarouselSettingRoute) { launchSingleTop = true }
+                        },
                     )
                     themeSection(onBack = backFrom(ThemeRoute))
+                    homeCarouselSettingSection(onBack = backFrom(HomeCarouselSettingRoute))
                 }
             }
 

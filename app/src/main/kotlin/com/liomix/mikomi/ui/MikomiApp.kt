@@ -262,7 +262,7 @@ private fun AppNavigation(blurStrength: Int) {
         // 这里刻意不用 `Scaffold` + `innerPadding`：宿主一统一让位，就再没有「整屏页」了 ——
         // 地图页顶部那条灰底就是这么来的（`Scaffold` 的底色露在状态栏那条，
         // 因为 NavHost 被整体下移，地图永远从状态栏下方开始）。
-        // 普通页面交给 `BaseScreen` 统一避让，地图、播放这类整屏页自己决定避不避。
+        // 普通页面交给 `BaseLayout` 统一避让，地图、播放这类整屏页自己决定避不避。
         Box(
             modifier = Modifier
                 .fillMaxSize()

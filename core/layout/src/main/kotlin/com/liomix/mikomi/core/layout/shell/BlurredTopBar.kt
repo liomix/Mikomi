@@ -60,7 +60,7 @@ private const val BlurAlpha = 0.65f
  *
  * 显隐由 [scrollState] + [contentGap] 自动算出，顶栏不需要各页手写进度：
  * - `contentGap`：滚动内容第一项在初始状态离栏底的额外距离（默认 0；
- *   BaseScreen 传 `contentPadding` 的上边距，个人页传头部收起高度）；
+ *   BaseLayout 传 `contentPadding` 的上边距，个人页传头部收起高度）；
  * - 正文还没滚过这段距离时整条栏（底色 + 模糊）都不画，只剩栏内控件；
  * - 正文一越过栏底进入顶栏下面，立刻满强度显示；
  * - 给 [barAlpha] 时直接按它来（首页这类随滚动连续渐变透明度的页面）。

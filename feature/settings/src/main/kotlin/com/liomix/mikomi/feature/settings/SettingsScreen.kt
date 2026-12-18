@@ -18,7 +18,7 @@ import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.layout.BaseScreen
+import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.ThemeMode
 
@@ -39,7 +39,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    BaseScreen(
+    BaseLayout(
         modifier = modifier,
         topBar = { TopBar(title = "设置", onBack = onBack) },
         contentPadding = PaddingValues(

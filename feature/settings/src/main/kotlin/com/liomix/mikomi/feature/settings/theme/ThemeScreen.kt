@@ -42,7 +42,7 @@ import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.designsystem.GlassSpec
 import com.liomix.mikomi.core.designsystem.Hue
 import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.layout.BaseScreen
+import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.settings.SettingsViewModel
@@ -122,7 +122,7 @@ fun ThemeScreen(
         hue = previewHue,
         glass = previewGlass,
     ) {
-        BaseScreen(
+        BaseLayout(
             modifier = modifier,
             topBar = { TopBar(title = "主题", onBack = onBack) },
             contentPadding = PaddingValues(

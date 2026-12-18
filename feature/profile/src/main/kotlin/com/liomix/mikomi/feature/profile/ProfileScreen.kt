@@ -48,11 +48,11 @@ import com.liomix.mikomi.feature.profile.shared.profileTabSwipe
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-/** 短内容也要能滚完整个头部（与 BaseScreen 的过度滚动留白同一思路） */
+/** 短内容也要能滚完整个头部（与 BaseLayout 的过度滚动留白同一思路） */
 private val OverscrollSlop = 1.dp
 
 /**
- * 「我的」：按 Telegram 13.4.6 本人资料页的特殊页结构实现，不走 `BaseScreen`：
+ * 「我的」：按 Telegram 13.4.6 本人资料页的特殊页结构实现，不走 `BaseLayout`：
  * 滚动区铺满整屏，正文从毛玻璃顶栏下面滚过，头部（头像/昵称/简介）是固定浮层，滚动区顶部用
  * [OverlayDefaults.ContentTop]（动作栏 + 可折叠头 = 224dp）让出展开态头部。
  *

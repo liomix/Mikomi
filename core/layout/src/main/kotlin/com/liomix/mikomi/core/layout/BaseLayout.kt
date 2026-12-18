@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,7 +65,7 @@ private val OverscrollSlop = 1.dp
  * 由各块自己决定缩进 —— 两层各加一次 16 就会得到 32，且看不出是哪边多给的。
  */
 @Composable
-fun BaseScreen(
+fun BaseLayout(
     modifier: Modifier = Modifier,
     topBar: (@Composable () -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = Theme.spacing.lg),
@@ -81,7 +80,7 @@ fun BaseScreen(
             .background(Theme.layer.base),
     ) {
         if (topBar == null) {
-            ScreenContent(
+            BaseContent(
                 barHeight = 0.dp,
                 contentPadding = contentPadding,
                 verticalArrangement = verticalArrangement,
@@ -99,7 +98,7 @@ fun BaseScreen(
                 // 顶栏毛玻璃必须把状态栏一起盖住、控件避开状态栏，都由 BlurredTopBar 统一负责
                 bar = { topBar() },
             ) { barHeight ->
-                ScreenContent(
+                BaseContent(
                     barHeight = barHeight,
                     contentPadding = contentPadding,
                     verticalArrangement = verticalArrangement,
@@ -118,7 +117,7 @@ fun BaseScreen(
 }
 
 @Composable
-private fun ScreenContent(
+private fun BaseContent(
     barHeight: Dp,
     contentPadding: PaddingValues,
     verticalArrangement: Arrangement.Vertical,

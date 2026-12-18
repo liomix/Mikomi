@@ -71,7 +71,7 @@ Mikomi/
         ↓
 ④ core:layout  shell/      页面外框：顶栏、悬浮底栏、沉浸式指示器
         ↓
-⑤ core:layout  根包         页面骨架：BaseScreen / GridScreen
+⑤ core:layout  根包         页面骨架：BaseLayout / GridScreen
         ↓
 ⑥ feature/*/  shared/      模块私有组件（只有本模块的页面用得上）
         ↓
@@ -86,7 +86,7 @@ Mikomi/
 | ② 基础通用 | `Container`（唯一的卡片底）、`Glass`（玻璃面）、`Button`（真毛玻璃按钮：`Glass(Overlay)` 底、主色文字／圆角水波纹、可选前导图标）、`Backdrop`（背景源 `rememberBackdrop` / `backdropSource` / `suppressBackdrop`）、`Avatar`（圆形头像）、`ProgressBar`（进度条 / 滑杆）、`TabBar`（胶囊标签栏，`cornerRadius` 决定液体指示器与外层同心的内缩圆角）、`SearchBox`（搜索框）、`Loading`（加载态）、`EmptyState`（空状态）、`Toast`（提示条）、`LottieIcon` / `LottiePlayback`、`icon/IconSource` + `icon/Icon`（`MikomiIcon`） | `Anime`、`Episode` 这类业务类型 | 完全不懂业务也能用吗 |
 | ③ 业务通用 | `RevealOverlay`（日夜擦除，含 `DayNightSwitch` / `RevealAnchor`） | 具体页面的布局决策、导航 | 多个页面都要用、且都得懂业务吗 |
 | ④ 页面外框 | `shell/TopBar.kt`：`TopBar`（常规顶栏内容：返回 + 居中标题 + 两个预留槽）与 `BlurredTopBar`（毛玻璃宿主：录内容图层，正文滚进栏下才出现渐进模糊，`bar` 槽位放任意顶栏内容）；`shell/BottomNavigationBar`（悬浮胶囊容器，选中与滑动由 ② 的 `TabBar` 承担） | 具体内容的排版、路由策略 | 只管「外框」不管「内容」吗 |
-| ⑤ 页面骨架 | `BaseScreen`（底色 + 顶栏槽位 + 头部槽位 + 内容区，顶栏走 `BlurredTopBar` 并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
+| ⑤ 页面骨架 | `BaseLayout`（底色 + 顶栏槽位 + 头部槽位 + 内容区，顶栏走 `BlurredTopBar` 并统一按 `safeDrawing` 让位）、`GridScreen`（网格页） | 数据来源、跳转 | 只决定「怎么摆」吗 |
 | ⑥ 模块私有 | `feature/map/shared/`：`Indicator`（沉浸态底部指示器）、`MapSearchBox`（顶部搜索面板）、`MapSearchSuggestions`（建议列表）；`feature/profile/shared/`：`ProfileHeader`（头像融挖孔 + 昵称简介 + 顶部裸图标）、`ProfileTabBar`（历史 / 收藏标签栏）、`ProfileGoo`（融合渲染管线）、`HistoryContent` / `CollectContent`（两个标签的内容区，各自带圆角卡片） | 被别的 feature import | 只有这一个页面用得上吗 |
 | ⑦ 页面 | `XxxScreen`：页面本体，版面直接写在这里，可以拿 ViewModel / Context | 被别的 feature import、自己决定跳到哪里 | 是不是这一屏本身 |
 
@@ -177,7 +177,7 @@ feature 在 **UI 链路上**只写一行 `implementation(":core:layout")`（由 
 
 规矩一句话：**底色画到 0，内容各页自己避。**
 
-- 普通页面走 `BaseScreen`，它按 `WindowInsets.safeDrawing` 统一避让（状态栏 / 刘海 / 手势条）；
+- 普通页面走 `BaseLayout`，它按 `WindowInsets.safeDrawing` 统一避让（状态栏 / 刘海 / 手势条）；
 - 整屏页（`MapScreen`、`PlayerScreen`）不套骨架，自己决定避哪条边 —— 地图只让搜索框避开状态栏，
   播放页只让返回键避开；
 - 底栏是 `Box` 里的兄弟节点，自带 `navigationBars` 内缩，内容从它下面穿过。
@@ -266,12 +266,9 @@ feature/home/
 └── shared/             # ⑥ 本模块私有组件，真实存在时才有（如 map/shared/）
 ```
 
-**页面就是 `XxxScreen`，不再拆 `XxxContent` 中间层。** 一屏只有一份版面，多拆一层只是让「改一个标题」跨两个文件；
-只有同一套版面要在 `@Preview` 或多种状态之间复用时，才把版面抽成一个无状态函数。
-
 文件平铺在 feature 包根，不再套 `ui/`、`navigation/` 子包——模块名已经说明了身份，多一层只是把路径拉长。唯一例外是 `feature/settings/theme/`：主题是设置里的二级页，单独一个包。
 
-**现阶段**：`profile / settings / settings.theme / map` 四页是真的，`home / detail / player` 还是标题 + 一段介绍（`Screen` 保留导航契约的参数签名但暂未接 ViewModel）。**全部页面都是单文件，仓库里已经没有 `XxxContent`。**
+**现阶段**：`profile / settings / settings.theme / map` 四页是真的，`home / detail / player` 还是标题 + 一段介绍（`Screen` 保留导航契约的参数签名但暂未接 ViewModel）。
 
 `map` 与其它页不同的两处：
 
@@ -295,7 +292,7 @@ feature/home/
 - 搜索框与底部指示器都**等地图就绪才出现**：加载期间站点自己的头部还没被样式藏掉，
   两个顶部控件会叠在一起；遮罩上也没有「叫回底栏」可言。顶部因此只变这一次。
 
-`profile` 也不走 `BaseScreen`：整屏铺满、`BlurredTopBar` 托住毛玻璃顶栏与顶部裸图标（`ProfileTopActions`），`ProfileHeader` 负责头像融挖孔与昵称/简介浮层，正文是两个标签页 `HistoryContent` / `CollectContent`：
+`profile` 也不走 `BaseLayout`：整屏铺满、`BlurredTopBar` 托住毛玻璃顶栏与顶部裸图标（`ProfileTopActions`），`ProfileHeader` 负责头像融挖孔与昵称/简介浮层，正文是两个标签页 `HistoryContent` / `CollectContent`：
 
 ```
 profile/

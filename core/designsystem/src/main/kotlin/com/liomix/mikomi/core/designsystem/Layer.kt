@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
  *
  * | Token | 用途 | 典型组件 |
  * |---|---|---|
- * | `layer.base` | 页面底色 / 内容层 | BaseScreen、Surface、列表 |
+ * | `layer.base` | 页面底色 / 内容层 | BaseLayout、Surface、列表 |
  * | `layer.card` | 卡片 / 容器层 | Container、Glass(Card) |
  * | `layer.bar` | 导航栏层 | TopBar 毛玻璃、BottomNavigationBar |
  * | `layer.overlay` | 浮层层 | Toast、SearchBox、搜索建议 |
@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
  */
 @Immutable
 data class Layer(
-    /** `layer.base`：页面底色 / 内容层（BaseScreen、Surface、列表） */
+    /** `layer.base`：页面底色 / 内容层（BaseLayout、Surface、列表） */
     val base: Color,
     /** `layer.card`：卡片 / 容器层（Container、Glass(Card)） */
     val card: Color,

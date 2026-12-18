@@ -1,14 +1,10 @@
 package com.liomix.mikomi.feature.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -21,11 +17,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
@@ -33,47 +25,39 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
-import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.feature.home.shared.HomeAction
 import com.liomix.mikomi.feature.home.shared.HomeActionBar
 import com.liomix.mikomi.feature.home.shared.HomeCarousel
 import com.liomix.mikomi.feature.home.shared.HomeCarouselDefaults
+import com.liomix.mikomi.feature.home.shared.HomeAniSection
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
 
-/** 网格里头部那一段的稳定 key，也用来判断轮播是否还在视口里 */
+/** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
-private const val PosterContentType = "poster"
 
 /** 海报网格最小列宽：手机竖屏约 3 列，宽屏自动增加列数 */
 private val PosterMinWidth = 100.dp
 
-/** 海报封面宽高比，固定比例不先测再定尺寸 */
-private const val PosterAspectRatio = 2f / 3f
-
 /** 轮播最多放几部：头图是「几张背景画」，不是能一路滑到底的长列表 */
 private const val CarouselSize = 5
 
-/** 顶栏底色在快捷栏靠上来之前多远开始补，留一段提前量，滚到底时已经补满 */
+/** 顶栏底色在操作栏靠上来之前多远开始补，留一段提前量，滚到底时已经补满 */
 private val TopBarScrimLead = 40.dp
 
 /** 操作栏折叠行程，约一个栏高：折完刚好滚进顶栏背景里 */
@@ -100,13 +84,14 @@ private data class HomeChrome(
 )
 
 /**
- * 首页：一个网格承载「轮播 + 操作栏 + 海报墙」。
+ * 首页：整屏页，不走 `BaseLayout`。**所有编排都在这里**：
+ * 顶栏浮层、轮播、操作栏、动漫区（`HomeAniSection`）、加载与空态。
  *
- * 整屏页，不走 `BaseScreen`：内容从 y = 0 铺到屏幕顶端，轮播是网格的第 0 项（整行），
- * 顶栏是固定 overlay，压在网格上方，随滚动由透明渐变到毛玻璃（`barAlpha` 逐帧喂给 `BlurredTopBar`）。
- * 状态栏与底部底栏的留白不在宿主，由本页与网格自己认。
+ * 内容从 y = 0 铺到屏幕顶端，轮播是网格第 0 项；顶栏是固定 overlay，压在内容上方，
+ * 随滚动由透明渐变到毛玻璃（`barAlpha` 逐帧喂给 `BlurredTopBar`）。
+ * 状态栏与底部底栏的留白由本页与网格自己认。
  *
- * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」的循环；
+ * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」；
  * 顶栏底色与操作栏折叠是两条独立的 `State`，只让各自的小节点跟着重组。
  *
  * 搜索页与三个快捷入口的目标页还没做，回调暂时留空；数据来自 `HomeViewModel`（OfflineFirst，Room 是单一事实源）。
@@ -164,11 +149,9 @@ fun HomeScreen(
             ((foldStart - actionsTop) / distancePx).coerceIn(0f, 1f)
         }
     }
-    // 轮播滚出视口后停止自动翻页：不切图、不请求、不解码
+    // 网格第 0 项就是轮播 + 操作栏：首项不可见时轮播已滚出视口，停止自动翻页
     val carouselVisible by remember(gridState) {
-        derivedStateOf {
-            gridState.layoutInfo.visibleItemsInfo.any { it.key == HeaderKey }
-        }
+        derivedStateOf { gridState.firstVisibleItemIndex == 0 }
     }
 
     val hasHero = state.trending.isNotEmpty()
@@ -194,16 +177,40 @@ fun HomeScreen(
             },
         ) {
             when {
-                hasHero -> HomeGrid(
-                    state = state,
-                    chrome = chrome,
-                    gridState = gridState,
-                    carouselVisible = carouselVisible,
-                    actionBarFold = actionBarFold,
-                    onAnimeClick = onAnimeClick,
-                    onActionClick = {},
+                hasHero -> GridLayout(
+                    columns = GridCells.Adaptive(PosterMinWidth),
                     modifier = Modifier.fillMaxSize(),
-                )
+                    state = gridState,
+                    contentPadding = chrome.padding,
+                ) {
+                    // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
+                    item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .bleedToEdge(start = chrome.start, end = chrome.end)
+                                    .fillMaxWidth()
+                                    .height(HomeCarouselDefaults.Height + chrome.top),
+                            ) {
+                                HomeCarousel(
+                                    items = state.trending.take(CarouselSize),
+                                    onAnimeClick = onAnimeClick,
+                                    height = HomeCarouselDefaults.Height + chrome.top,
+                                    autoPlay = carouselVisible,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            FoldingActionBar(
+                                fold = actionBarFold,
+                                onActionClick = {},
+                            )
+                        }
+                    }
+                    HomeAniSection(
+                        items = state.trending,
+                        onAnimeClick = onAnimeClick,
+                    )
+                }
 
                 state.isRefreshing -> Loading(modifier = Modifier.fillMaxSize())
 
@@ -239,62 +246,6 @@ private fun HomeTopBarHost(
     )
 }
 
-@Composable
-private fun HomeGrid(
-    state: HomeUiState,
-    chrome: HomeChrome,
-    gridState: LazyGridState,
-    carouselVisible: Boolean,
-    actionBarFold: State<Float>,
-    onAnimeClick: (String) -> Unit,
-    onActionClick: (HomeAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Adaptive(PosterMinWidth),
-        modifier = modifier,
-        contentPadding = chrome.padding,
-        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-    ) {
-        // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
-        item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .bleedToEdge(start = chrome.start, end = chrome.end)
-                        .fillMaxWidth()
-                        .height(HomeCarouselDefaults.Height + chrome.top),
-                ) {
-                    HomeCarousel(
-                        items = state.trending.take(CarouselSize),
-                        onAnimeClick = onAnimeClick,
-                        height = HomeCarouselDefaults.Height + chrome.top,
-                        autoPlay = carouselVisible,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                FoldingActionBar(
-                    fold = actionBarFold,
-                    onActionClick = onActionClick,
-                )
-            }
-        }
-
-        items(
-            items = state.trending,
-            key = { it.id },
-            contentType = { PosterContentType },
-        ) { anime ->
-            PosterCard(
-                anime = anime,
-                onClick = { onAnimeClick(anime.id) },
-            )
-        }
-    }
-}
-
 /** 单独的作用域读折叠进度：滚动时只重组操作栏，不带动轮播与网格 */
 @Composable
 private fun FoldingActionBar(
@@ -307,42 +258,6 @@ private fun FoldingActionBar(
         collapse = fold.value,
         modifier = modifier,
     )
-}
-
-/** 海报卡：竖版封面 + 单行标题。只在本页用，暂不下沉到业务通用层 */
-@Composable
-private fun PosterCard(
-    anime: Anime,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = MaterialTheme.shapes.medium
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        AsyncImage(
-            // 没有封面 URL 时退回本地模拟封面，接真实数据后可去掉这层兜底
-            model = anime.coverUrl ?: anime.bannerUrl ?: R.drawable.profile_avatar,
-            // 下面的标题就是它的名字，读屏读一次
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(PosterAspectRatio)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clip(shape),
-        )
-        Spacer(Modifier.height(Theme.spacing.xs))
-        Text(
-            text = anime.title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /**

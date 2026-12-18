@@ -1,12 +1,10 @@
 (function() {
   var app = window.mapApp;
-  if (!app) return 'no-app';
+  if (!app) return;
   var map = app.map || null;
   var kind = __KIND__;
   var id = __ID__;
   var name = __NAME__;
-  var log = [];
-  window.__mikomiFit = '';
 
   function text(v) {
     if (v == null) return '';
@@ -140,10 +138,6 @@
     }
   }
 
-  function fmt(s) {
-    return s ? s.zoom.toFixed(2) + '@' + s.lat.toFixed(2) + ',' + s.lng.toFixed(2) : 'null';
-  }
-
   function nearlySame(a, b) {
     if (!a || !b) return true;
     return Math.abs(a.zoom - b.zoom) < 0.05 &&
@@ -164,24 +158,18 @@
   //
   // 对策：resize 之后把这次飞行重发一遍（等布局稳定），再配两道验收。
   function flyToBounds(b, minZoom) {
-    if (!map) { log.push('no-map'); window.__mikomiFit = log.join(' '); return; }
+    if (!map) return;
     var before = snap();
     var cam = cameraOf(b, minZoom);
-    var tries = 0;
-    log.push('from=' + fmt(before), 'to=' + fmt({ zoom: cam.zoom, lat: cam.center[1], lng: cam.center[0] }));
 
     // 只用 flyTo + 自己算的相机，不调 fitBounds：
     // 相机口径完全在我们手里，缩放能夹、落点可复现，也不踩 mapbox 各版本
     // 之间 fitBounds / cameraForBounds 的差异。
     function apply() {
-      tries++;
       try { map.resize(); } catch (e) { }
       try {
         map.flyTo({ center: cam.center, zoom: cam.zoom, duration: 1200, essential: true });
-        log.push('fly#' + tries);
-      } catch (e2) {
-        log.push('fly-err=' + (e2 && e2.message ? e2.message : 'err'));
-      }
+      } catch (e2) { }
     }
 
     function moved() {
@@ -205,14 +193,9 @@
       try { window.removeEventListener('resize', onResize); } catch (e) { }
       clearTimeout(guard);
       var aim = { zoom: cam.zoom, lat: cam.center[1], lng: cam.center[0] };
-      var jumped = false;
       if (!moved() && !nearlySame(snap(), aim)) {
-        try {
-          map.jumpTo({ center: cam.center, zoom: cam.zoom });
-          jumped = true;
-        } catch (e3) { }
+        try { map.jumpTo({ center: cam.center, zoom: cam.zoom }); } catch (e3) { }
       }
-      window.__mikomiFit = log.join(' ') + ' | end=' + fmt(snap()) + (jumped ? ' (jumped)' : ' (eased)');
     }, 1800);
   }
 
@@ -257,7 +240,7 @@
 
   if (kind === 'bangumi') {
     var bgm = findBangumi();
-    if (!bgm) return 'miss-bangumi';
+    if (!bgm) return;
     target = boundsOf(bgm.points);
     if (!target) {
       // 极少数条目一个取景点都没有（数据还没细化到坐标），站点自己此时也是
@@ -269,7 +252,7 @@
     }
   } else if (kind === 'point') {
     var p = findPoint();
-    if (!p) return 'miss-point';
+    if (!p) return;
     var owner = app.BangumiIds ? app.BangumiIds[p.aid] : null;
     target = boundsOf([p]);
     // 站点原始点上没有 aid（那是它搜索时临时补的），`setBangumiAndPoint` 靠它反查作品。
@@ -280,12 +263,11 @@
   } else if (kind === 'city') {
     target = boundsOf(pointsOfCity(name));
   } else {
-    return 'miss-kind';
+    return;
   }
 
-  if (!target) return 'no-geo';
+  if (!target) return;
 
   // 无条件自己飞一次：站点那条链可能断在中途（见上面的说明），必须确保相机移动。
   setTimeout(function () { flyToBounds(target, kind === 'city' ? 11 : 0); }, 60);
-  return 'ok|map=' + (map ? 1 : 0) + '|pts=' + target.count;
 })()

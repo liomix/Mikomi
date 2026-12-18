@@ -3,8 +3,6 @@ package com.liomix.mikomi.feature.map
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.ApplicationInfo
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -40,7 +38,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -116,7 +113,6 @@ fun MapScreen(
     onBackTakenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     // 站点里「返回地图」那枚链接按 Button 的玻璃配色渲染：染色取「浮层玻璃真正模糊时」的档
@@ -196,10 +192,10 @@ fun MapScreen(
 
     val searchingActive = focused || query.isNotBlank()
 
+    // 收起时不清 hits：建议面板还要拿它演退场，下次展开由检索结果替换
     val collapse: () -> Unit = {
         field.clearText()
         focusManager.clearFocus()
-        hits = emptyList()
     }
 
     // 搜索态优先吃掉返回键：先收起搜索，而不是直接离开巡礼页。
@@ -337,13 +333,7 @@ fun MapScreen(
                 onSearch = { focusManager.clearFocus() },
                 onHitClick = { hit ->
                     focusManager.clearFocus()
-                    map?.openHit(hit) { result ->
-                        // 只有调试包回报：这个页面全靠注入脚本驱动，出问题时要能分清
-                        // 「脚本没跑 / 对象没找到 / 飞了但落点不对」
-                        if (context.isDebuggable()) {
-                            Toast.makeText(context, "地图定位：$result", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    map?.openHit(hit)
                     collapse()
                 },
                 onSearchBoxBottom = { searchBoxBottom = it },
@@ -356,9 +346,6 @@ fun MapScreen(
         }
     }
 }
-
-private fun Context.isDebuggable(): Boolean =
-    applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
 private data class BackButtonStyle(
     val text: String,

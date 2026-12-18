@@ -1,4 +1,4 @@
-plugins { id("mikomi.android.library") }
+plugins { id("mikomi.android.library.compose") }
 
 android { namespace = "com.liomix.mikomi.core.common" }
 

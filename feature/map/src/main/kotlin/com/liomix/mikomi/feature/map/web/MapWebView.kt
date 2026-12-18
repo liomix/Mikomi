@@ -2,7 +2,6 @@ package com.liomix.mikomi.feature.map.web
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.ViewGroup
@@ -40,9 +39,6 @@ private const val MAP_READY_TILES_GRACE_MILLIS = 2_500L
  * 弱网下瓦片可能几分钟才齐，可那不是「加载中」，是「地图能用但不好看」。
  */
 private const val MAP_READY_TIMEOUT_MILLIS = 8_000L
-
-/** 点击命中后回读相机状态的时间点：起飞有 60ms 延迟，脚本里的验收在 1.8s 收尾，要压在它之后 */
-private const val DIAGNOSTIC_DELAY_MILLIS = 2_000L
 
 private val JSON = Json {
     ignoreUnknownKeys = true
@@ -163,26 +159,11 @@ class MapWebView(
      * 打开一条命中：作品缩放到取景地范围、地标落到坐标、城市圈住该城市全部取景点。
      *
      * 按 [MapSearchHit.id] 在页面里现取对象，不用搜索时的下标（那份快照会过期）。
-     *
-     * @param onResult 注入脚本的返回值 + 2s 后回读的相机状态，仅调试包展示
      */
-    fun openHit(hit: MapSearchHit, onResult: ((String?) -> Unit)? = null) {
+    fun openHit(hit: MapSearchHit) {
         val view = webView ?: return
         val script = MapScripts.openHit(context, hit.kind, hit.id, hit.title)
-        runCatching {
-            view.evaluateJavascript(script) { raw ->
-                if (onResult == null) return@evaluateJavascript
-                // 同步拿到的只是「脚本走到哪一步」；相机是 60ms 后才起跑的，
-                // 真有没有动起来要等脚本里的验收写完页内记录再取
-                view.postDelayed({
-                    runCatching {
-                        view.evaluateJavascript("window.__mikomiFit || ''") { diagnostic ->
-                            onResult("${raw.asText()} / ${diagnostic.asText()}")
-                        }
-                    }.onFailure { onResult("${raw.asText()} / diag-throw:${it.message}") }
-                }, DIAGNOSTIC_DELAY_MILLIS)
-            }
-        }.onFailure { onResult?.invoke("throw:${it.message}") }
+        runCatching { view.evaluateJavascript(script, null) }
     }
 
     /**
@@ -212,7 +193,6 @@ class MapWebView(
         // 整棵子树退出无障碍树：WebView 会把页面 DOM 铺成可访问节点（上千部作品、数万个取景点），
         // TalkBack 逐条遍历的代价白付。地图页的可访问入口交给自绘的搜索框与底部指示器
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        WebView.setWebContentsDebuggingEnabled(context.isDebuggable())
         settings.apply {
             javaScriptEnabled = true
             javaScriptCanOpenWindowsAutomatically = false
@@ -342,11 +322,4 @@ class MapWebView(
         return runCatching { JSON.decodeFromString<MapSearchPayload>(raw) }
             .getOrElse { MapSearchPayload() }
     }
-
-    /** `evaluateJavascript` 回的是 JSON 字符串字面量，去掉外层引号再给人看 */
-    private fun String?.asText(): String =
-        this?.trim().orEmpty().removeSurrounding("\"").replace("\\\"", "\"")
-
-    private fun Context.isDebuggable(): Boolean =
-        applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 }

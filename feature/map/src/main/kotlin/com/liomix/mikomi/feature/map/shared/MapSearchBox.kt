@@ -1,5 +1,11 @@
 package com.liomix.mikomi.feature.map.shared
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -8,6 +14,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +25,9 @@ import com.liomix.mikomi.feature.map.data.MapSearchHit
 
 /** 搜索框占位：说清能搜什么，比一句「搜索」有用 */
 private const val PLACEHOLDER = "搜索作品、城市"
+
+/** 建议面板展开/收起时的起始缩放：从搜索框底边长出来，不要从屏幕正中放大 */
+private const val SuggestionScale = 0.96f
 
 /**
  * 巡礼页顶部的搜索面板：[SearchBox] + 展开时的建议列表。
@@ -72,14 +82,28 @@ fun MapSearchBox(
                 onSearchBoxBottom(with(density) { coordinates.boundsInRoot().bottom.toDp() })
             },
         )
-        if (active) {
+        AnimatedVisibility(
+            visible = active,
+            enter = fadeIn(tween(Theme.motion.quickMs)) +
+                scaleIn(
+                    animationSpec = tween(Theme.motion.standardMs),
+                    initialScale = SuggestionScale,
+                    transformOrigin = TransformOrigin(0.5f, 0f),
+                ),
+            exit = fadeOut(tween(Theme.motion.quickMs)) +
+                scaleOut(
+                    animationSpec = tween(Theme.motion.quickMs),
+                    targetScale = SuggestionScale,
+                    transformOrigin = TransformOrigin(0.5f, 0f),
+                ),
+            modifier = Modifier.padding(top = Theme.spacing.sm),
+        ) {
             MapSearchSuggestions(
                 query = state.text.toString(),
                 hits = hits,
                 searching = searching,
                 ready = ready,
                 onHitClick = onHitClick,
-                modifier = Modifier.padding(top = Theme.spacing.sm),
             )
         }
     }

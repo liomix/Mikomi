@@ -3,6 +3,8 @@ package com.liomix.mikomi.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -51,7 +53,7 @@ import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
 import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.Motion
+import com.liomix.mikomi.core.designsystem.feedback.Motion
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
@@ -362,8 +364,9 @@ private fun AppNavigation(blurStrength: Int) {
             AnimatedVisibility(
                 visible = showBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = Theme.motion.enterFromBottom(),
-                exit = Theme.motion.exitToBottom(),
+                // 浮层只滑不淡：淡入要离屏图层，会把画在节点边界之外的投影逐帧裁掉
+                enter = slideInVertically(tween(Theme.motion.standardMs)) { it },
+                exit = slideOutVertically(tween(Theme.motion.standardMs)) { it },
             ) {
                 BottomNavigationBar(
                     items = TopLevelDestination.items,

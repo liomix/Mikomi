@@ -9,6 +9,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.liomix.mikomi.core.designsystem.feedback.LocalMotion
+import com.liomix.mikomi.core.designsystem.feedback.Motion
 import com.liomix.mikomi.core.model.ThemeMode
 
 /**

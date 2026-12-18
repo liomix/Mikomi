@@ -17,9 +17,8 @@ import androidx.compose.ui.unit.dp
  *
  * ## 拿了投影就等于接受了「不能淡」
  * 投影画在节点边界之外，而 alpha 要离屏图层、离屏图层的边界就是节点边界 —— 两者天生冲突：
- * 影子会被逐帧裁切，表现为直角边或闪烁。所以动效那边只给「位移」这一条路
- * （[Motion.enterFromBottom]）；确实要淡的浮层（如提示条），得把投影拎到动画层外面，
- * 再让它自己按同一条曲线掉到 [none]。
+ * 影子会被逐帧裁切，表现为直角边或闪烁。所以浮层进出只用位移（时长取 `Theme.motion.standardMs`）；
+ * 确实要淡的浮层（如提示条），得把投影拎到动画层外面，再让它自己按同一条曲线掉到 [none]。
  */
 @Immutable
 data class Elevation(

@@ -4,16 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,10 +57,10 @@ private const val ImageHintAlpha = 0.85f
  *
  * 中间过程由调用方按滚动进度逐帧给 `solid`，两端是同一条材质线的两个位置，不是到某一帧硬切。
  *
- * ## 状态栏与毛玻璃尾巴归它自己
- * 状态栏内缩加在这里，调用方直接把本组件当作 `BlurredTopBar` 的 `bar` 即可；
- * 底部留 [HomeTopBarDefaults.ScrimTail]，让毛玻璃的渐隐边完整落在控件下方（详见该常量）。
- * 底色本身（模糊 + 染色）由 `BlurredTopBar` 按 `barAlpha` 铺，这里只管控件与几何。
+ * ## 安全区与毛玻璃由宿主管
+ * 状态栏与横屏挖孔由 `BlurredTopBar` 统一避让，本组件只排控件这一行；
+ * 底部留 [HomeTopBarDefaults.ScrimTail]，让毛玻璃底边不贴着按钮底线。
+ * 底色本身（模糊 + 染色）也由 `BlurredTopBar` 按 `barAlpha` 铺，这里不画任何玻璃背景。
  */
 @Composable
 fun HomeTopBar(
@@ -85,8 +80,6 @@ fun HomeTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // 状态栏与横屏挖孔一起避：顶栏是浮层，没有外层骨架替它让位
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(
                 start = Theme.spacing.lg,
                 end = Theme.spacing.lg,

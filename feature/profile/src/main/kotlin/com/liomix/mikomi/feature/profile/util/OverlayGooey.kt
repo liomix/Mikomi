@@ -1,4 +1,4 @@
-package com.liomix.mikomi.feature.profile.shared
+package com.liomix.mikomi.feature.profile.util
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
@@ -31,7 +31,7 @@ import kotlin.math.sqrt
  * - [IntensityPx]：`setIntensity(15f)` 的模糊半径（px；节点内被 1/gooScale 缩小后再放大）
  * - 阈值矩阵：`A' = 51 * A - 51 * 125`，即 alpha 过 125/255（约 0.49）就完全保留，否则归零
  */
-internal object ProfileGooDefaults {
+internal object OverlayGooeyDefaults {
     const val FactorMult = 1f
     const val IntensityPx = 15f
 
@@ -84,7 +84,7 @@ internal object ProfileGooDefaults {
  *    盖上去——头像的磨砂、压暗、硬边和吞进挖孔全部在这一步产生。
  */
 @RequiresApi(Build.VERSION_CODES.S)
-internal class ProfileGooRenderer {
+internal class OverlayGooeyRenderer {
     private val node = RenderNode("profile-goo-avatar")
     private val blurNode = RenderNode("profile-goo-blur")
     private val effectNode = RenderNode("profile-goo-effect")
@@ -123,8 +123,8 @@ internal class ProfileGooRenderer {
 
     init {
         val blur = RenderEffect.createBlurEffect(
-            ProfileGooDefaults.IntensityPx,
-            ProfileGooDefaults.IntensityPx,
+            OverlayGooeyDefaults.IntensityPx,
+            OverlayGooeyDefaults.IntensityPx,
             Shader.TileMode.CLAMP,
         )
         effectNode.setRenderEffect(blur)
@@ -149,14 +149,14 @@ internal class ProfileGooRenderer {
         progress: Float,
         avatarBitmap: Bitmap,
     ) {
-        val gooScale = ProfileGooDefaults.ScaleFactor
-        val factorMult = ProfileGooDefaults.FactorMult
-        val intensity = ProfileGooDefaults.IntensityPx
-        val blurIntensity = ProfileGooDefaults.blurIntensity(progress)
-        val imageAlphaNoClamp = ((ProfileGooDefaults.rawAvatarPresence(progress)) * 255f).toInt()
+        val gooScale = OverlayGooeyDefaults.ScaleFactor
+        val factorMult = OverlayGooeyDefaults.FactorMult
+        val intensity = OverlayGooeyDefaults.IntensityPx
+        val blurIntensity = OverlayGooeyDefaults.blurIntensity(progress)
+        val imageAlphaNoClamp = ((OverlayGooeyDefaults.rawAvatarPresence(progress)) * 255f).toInt()
         val imageAlpha = imageAlphaNoClamp.coerceIn(0, 255)
         // h：尾巴三角高度，0.5 处峰值 7dp * gooScale（净高约 21dp）
-        val h = ProfileGooDefaults.lerp(0f, 7f * density * gooScale, 0f, 0.5f, progress)
+        val h = OverlayGooeyDefaults.lerp(0f, 7f * density * gooScale, 0f, 0.5f, progress)
         val blurScaleFactor =
             factorMult / 4f + 1f + blurIntensity * 0.5f * factorMult + (factorMult - 1f) * 2f
 
@@ -332,7 +332,7 @@ internal class ProfileGooRenderer {
  * 低版本（< Android 12）没有 RenderEffect 时的手画近似：黑圆 + 收腰贝塞尔桥。
  * 形状不如阈值模糊自然，但保证旧机上仍有「头像融进挖孔」的过渡。
  */
-internal fun DrawScope.drawGooFallback(
+internal fun DrawScope.drawGooeyFallback(
     notchCenter: Offset,
     notchRadius: Float,
     avatarCenter: Offset,
@@ -348,7 +348,7 @@ internal fun DrawScope.drawGooFallback(
     }
     val gap = (avatarCenter.y - avatarRadius) - (notchCenter.y + notchRadius)
     if (gap >= connectGap || avatarCenter.y <= notchCenter.y) {
-        val h = ProfileGooDefaults.lerp(0f, 7f * density, 0f, 0.5f, progress)
+        val h = OverlayGooeyDefaults.lerp(0f, 7f * density, 0f, 0.5f, progress)
         if (h > 0f) {
             val path = ComposePath().apply {
                 moveTo(notchCenter.x - h / 2f, notchCenter.y)

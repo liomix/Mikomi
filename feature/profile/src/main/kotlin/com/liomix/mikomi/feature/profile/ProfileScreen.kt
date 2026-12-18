@@ -40,10 +40,10 @@ import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
 import com.liomix.mikomi.feature.profile.shared.CollectContent
 import com.liomix.mikomi.feature.profile.shared.HistoryContent
-import com.liomix.mikomi.feature.profile.shared.ProfileHeader
-import com.liomix.mikomi.feature.profile.shared.ProfileHeaderDefaults
+import com.liomix.mikomi.feature.profile.shared.ProfileOverlay
+import com.liomix.mikomi.feature.profile.util.OverlayDefaults
 import com.liomix.mikomi.feature.profile.shared.ProfileTabBar
-import com.liomix.mikomi.feature.profile.shared.ProfileTopActions
+import com.liomix.mikomi.feature.profile.shared.ProfileTopBar
 import com.liomix.mikomi.feature.profile.shared.profileTabSwipe
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -54,20 +54,20 @@ private val OverscrollSlop = 1.dp
 /**
  * 「我的」：按 Telegram 13.4.6 本人资料页的特殊页结构实现，不走 `BaseScreen`：
  * 滚动区铺满整屏，正文从毛玻璃顶栏下面滚过，头部（头像/昵称/简介）是固定浮层，滚动区顶部用
- * [ProfileHeaderDefaults.ContentTop]（动作栏 + 可折叠头 = 224dp）让出展开态头部。
+ * [OverlayDefaults.ContentTop]（动作栏 + 可折叠头 = 224dp）让出展开态头部。
  *
  * 页面内容：
  * - 顶栏：左上主题色板裸图标、右上设置齿轮裸图标；
- * - 头部：[ProfileHeader] 按滚动进度把头像融进前摄挖孔，昵称「Liomix」与简介
+ * - 浮层：[ProfileOverlay] 按滚动进度把头像融进前摄挖孔，昵称「Liomix」与简介
  *   「Mikomi真好用」同步上移到动作栏居中区并保持显示；
  * - 内容：固定两条标签「历史 / 收藏」，下方是各自空态。
  *
  * ## 头部吸附锚点（对应 Telegram `settleHeader` 的无操作行分支）
- * 没有操作按钮行，头部只有两个稳定锚点：**0 全展开** 与 **[ProfileHeaderDefaults.CollapseHeight] 收起**。
+ * 没有操作按钮行，头部只有两个稳定锚点：**0 全展开** 与 **[OverlayDefaults.CollapseHeight] 收起**。
  * 松手/惯性停在两者之间时，用 `EASE_OUT_QUINT` 曲线吸附：
- * - 上甩够快（速度低于 [ProfileHeaderDefaults.CollapseFlingVelocity]）或已经拉过一半
+ * - 上甩够快（速度低于 [OverlayDefaults.CollapseFlingVelocity]）或已经拉过一半
  *   （头像已经进到挖孔一半以上）→ 吸到收起锚点，不会白白弹回；
- * - 下甩够快（速度高于 [ProfileHeaderDefaults.ExpandFlingVelocity]）或还没过一半 → 弹回展开锚点。
+ * - 下甩够快（速度高于 [OverlayDefaults.ExpandFlingVelocity]）或还没过一半 → 弹回展开锚点。
  * 越过收起锚点进入正文后不再干预滚动。
  *
  * `onAnimeClick` 还没接上（收藏列表未做），先留着签名维持导航契约。
@@ -81,7 +81,7 @@ fun ProfileScreen(
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
-    val collapsePx = with(density) { ProfileHeaderDefaults.CollapseHeight.roundToPx() }
+    val collapsePx = with(density) { OverlayDefaults.CollapseHeight.roundToPx() }
     val scope = rememberCoroutineScope()
     // 吸附动画进行中：防止 onPreFling 与空闲监听在同一帧里各弹一次（抢同一个滚动锁）
     val snapGate = remember { SnapGate() }
@@ -95,8 +95,8 @@ fun ProfileScreen(
     fun snapTarget(scroll: Int, velocityY: Float): Int? {
         if (scroll <= 0 || scroll >= collapsePx) return null
         val collapse = when {
-            velocityY < ProfileHeaderDefaults.CollapseFlingVelocity -> true
-            velocityY > ProfileHeaderDefaults.ExpandFlingVelocity -> false
+            velocityY < OverlayDefaults.CollapseFlingVelocity -> true
+            velocityY > OverlayDefaults.ExpandFlingVelocity -> false
             else -> scroll * 2 >= collapsePx
         }
         return if (collapse) collapsePx else 0
@@ -148,7 +148,7 @@ fun ProfileScreen(
         val viewportHeight = maxHeight
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val contentTop = statusBarTop + ProfileHeaderDefaults.ContentTop
+        val contentTop = statusBarTop + OverlayDefaults.ContentTop
         val tabsBlockHeight = 50.dp + Theme.spacing.md
         // 内容卡片要更高一截：头像收进挖孔（滚动收起高度）时，卡片下沿正好停在底部导航栏上方一点。
         // 底栏视觉顶边 = 视口底 - 手势条 - (底栏总占位 - 顶边距)；卡片下沿与它留一个 spacing.sm。
@@ -160,7 +160,7 @@ fun ProfileScreen(
         }
         val contentHeight = (
             bottomBarTop - Theme.spacing.sm - contentTop - tabsBlockHeight +
-                ProfileHeaderDefaults.CollapseHeight
+                OverlayDefaults.CollapseHeight
             ).coerceAtLeast(240.dp)
 
         // 顶栏毛玻璃：正文铺满整屏从它下面滚过；下面没内容时整条透明，有内容经过立刻糊出来
@@ -168,9 +168,9 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxSize(),
             // 标签栏初始在栏底下方 CollapseHeight；只有它真滚进顶栏下面才立刻显形
             scrollState = scrollState,
-            contentGap = ProfileHeaderDefaults.CollapseHeight,
+            contentGap = OverlayDefaults.CollapseHeight,
             bar = {
-                ProfileTopActions(
+                ProfileTopBar(
                     onThemeClick = onOpenTheme,
                     onSettingsClick = onOpenSettings,
                 )
@@ -185,7 +185,7 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = viewportHeight + OverscrollSlop + ProfileHeaderDefaults.CollapseHeight)
+                        .heightIn(min = viewportHeight + OverscrollSlop + OverlayDefaults.CollapseHeight)
                         .padding(top = contentTop)
                         .padding(bottom = bottomInset),
                 ) {
@@ -214,7 +214,7 @@ fun ProfileScreen(
         }
 
         // 固定浮层：头部（头像融挖孔 + 昵称 + 简介），压在毛玻璃顶栏与正文上
-        ProfileHeader(
+        ProfileOverlay(
             scrollState = scrollState,
             modifier = Modifier.fillMaxSize(),
         )

@@ -180,9 +180,8 @@ fun HomeScreen(
     ) {
         BlurredTopBar(
             modifier = Modifier.fillMaxSize(),
-            // 参考首页口径：12dp 模糊、整块硬边玻璃，不做底边渐隐（否则边缘是一片雾状渐变）
+            // 参考首页口径：12dp 模糊
             blurRadius = 12.dp,
-            fadeBottom = false,
             // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
             reserveSpace = false,
             barAlpha = { if (hasHero) topBarSolid.value else 1f },

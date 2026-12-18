@@ -96,17 +96,8 @@ fun BaseScreen(
                 // 正文滚进顶栏下面才渐入模糊：上边距让出顶栏，正文真正越过的内容算在 contentGap 里
                 scrollState = if (scrollable) scrollState else null,
                 contentGap = contentPadding.calculateTopPadding(),
-                // 顶栏毛玻璃必须把状态栏一起盖住：返回键/标题按顶部 + 左右安全区避让，
-                // 量出来的 barHeight 就含状态栏高度，糊的那块从屏幕顶边一直铺到栏底
-                bar = {
-                    Box(
-                        modifier = Modifier.windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                        ),
-                    ) {
-                        topBar()
-                    }
-                },
+                // 顶栏毛玻璃必须把状态栏一起盖住、控件避开状态栏，都由 BlurredTopBar 统一负责
+                bar = { topBar() },
             ) { barHeight ->
                 ScreenContent(
                     barHeight = barHeight,

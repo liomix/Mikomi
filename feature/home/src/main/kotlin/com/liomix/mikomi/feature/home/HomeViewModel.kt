@@ -7,7 +7,9 @@ import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -21,15 +23,23 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: UserSettingsRepository,
 ) : ViewModel() {
 
+    /** 下拉刷新指示器状态：只有用户触发的那一趟为 true，自动首载不点亮 */
+    private val isRefreshing = MutableStateFlow(false)
+
+    /** 当前刷新任务；重复触发时只等这一趟收尾，不叠加请求 */
+    private var refreshJob: Job? = null
+
     val uiState: StateFlow<HomeUiState> = combine(
         homeCarouselRepository.observeHomeCarousel(),
         homeAniSectionRepository.observeHomeAnime(),
         settingsRepository.settings,
-    ) { carouselList, trendingList, settings ->
+        isRefreshing,
+    ) { carouselList, trendingList, settings, refreshing ->
         HomeUiState(
             carousel = carouselList,
             trending = trendingList,
             hideCarouselTitle = settings.hideCarouselTitle,
+            isRefreshing = refreshing,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -38,21 +48,34 @@ class HomeViewModel @Inject constructor(
     )
 
     init {
-        refresh()
+        // 首次进入按 TTL 决定是否联网：缓存仍新就不发请求，也不点亮下拉指示器
+        launchRefresh(force = false)
     }
 
     /**
-     * 页面只负责触发一次刷新：内容来自本地缓存 Flow，缓存新鲜时仓库直接跳过网络。
+     * 用户下拉刷新：忽略缓存 TTL 强制联网，并点亮下拉指示器。
      *
-     * 两路仓库并行、互不影响；失败保持旧缓存，页面继续展示缓存内容。
-     *
-     * @param force true 时忽略缓存 TTL 强制联网（留给手动刷新）
+     * 如果已有一趟刷新在跑（例如自动首载），只把指示器挂上去等它收尾，
+     * 不并发重复请求。
      */
-    fun refresh(force: Boolean = false) {
-        viewModelScope.launch {
-            coroutineScope {
-                launch { homeCarouselRepository.refreshHomeCarousel(force) }
-                launch { homeAniSectionRepository.refreshHomeAnime(force) }
+    fun onPullRefresh() {
+        isRefreshing.value = true
+        if (refreshJob?.isActive == true) return
+        launchRefresh(force = true)
+    }
+
+    /**
+     * 两路仓库并行刷新，失败保留旧缓存；无论自动还是手动，收尾统一在 finally 清指示器。
+     */
+    private fun launchRefresh(force: Boolean) {
+        refreshJob = viewModelScope.launch {
+            try {
+                coroutineScope {
+                    launch { homeCarouselRepository.refreshHomeCarousel(force) }
+                    launch { homeAniSectionRepository.refreshHomeAnime(force) }
+                }
+            } finally {
+                isRefreshing.value = false
             }
         }
     }

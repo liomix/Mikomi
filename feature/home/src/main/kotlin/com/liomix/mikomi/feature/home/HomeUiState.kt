@@ -9,4 +9,6 @@ data class HomeUiState(
     val trending: List<Anime> = emptyList(),
     /** 轮播图隐藏标题（用户设置，默认开启） */
     val hideCarouselTitle: Boolean = true,
+    /** 用户下拉触发的刷新是否正在进行：只控制下拉指示器，自动首载不点亮 */
+    val isRefreshing: Boolean = false,
 )

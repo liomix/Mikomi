@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
@@ -33,6 +34,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.PullRefresh
+import com.liomix.mikomi.core.component.pullStretch
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -151,64 +154,78 @@ fun HomeScreen(
     val carouselVisible by remember(gridState) {
         derivedStateOf { gridState.firstVisibleItemIndex == 0 }
     }
+    // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
+    val pullState = rememberPullToRefreshState()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Theme.layer.base),
     ) {
-        BlurredTopBar(
+        PullRefresh(
+            isRefreshing = state.isRefreshing,
+            onRefresh = viewModel::onPullRefresh,
+            state = pullState,
+            // 指示器让开状态栏，落在安全区下方留一点呼吸；顶栏本身不随下拉变形
+            topInset = chrome.top,
             modifier = Modifier.fillMaxSize(),
-            // 参考首页口径：12dp 模糊
-            blurRadius = 12.dp,
-            // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
-            reserveSpace = false,
-            barAlpha = { topBarSolid.value },
-            bar = {
-                HomeTopBarHost(
-                    solid = topBarSolid,
-                    onProfileClick = onProfileClick,
-                )
-            },
         ) {
-            GridLayout(
-                columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
+            BlurredTopBar(
                 modifier = Modifier.fillMaxSize(),
-                state = gridState,
-                contentPadding = chrome.padding,
+                // 参考首页口径：12dp 模糊
+                blurRadius = 12.dp,
+                // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
+                reserveSpace = false,
+                barAlpha = { topBarSolid.value },
+                bar = {
+                    HomeTopBarHost(
+                        solid = topBarSolid,
+                        onProfileClick = onProfileClick,
+                    )
+                },
             ) {
-                // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
-                item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .bleedToEdge(start = chrome.start, end = chrome.end)
-                                .fillMaxWidth()
-                                .height(heroHeight),
-                        ) {
-                            HomeCarousel(
-                                items = state.carousel,
-                                onAnimeClick = onAnimeClick,
-                                height = heroHeight,
-                                autoPlay = carouselVisible,
-                                showTitle = !state.hideCarouselTitle,
-                                modifier = Modifier.fillMaxSize(),
+                GridLayout(
+                    columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
+                    // 下拉时整列（轮播 / 操作栏 / 海报）一起从顶部被拽长；顶栏是浮层不参与
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pullStretch { pullState.distanceFraction },
+                    state = gridState,
+                    contentPadding = chrome.padding,
+                ) {
+                    // 轮播与操作栏合成一项，中间不留网格间距：轮播底边已经淡出成页面底色，再隔一行是双重分隔
+                    item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .bleedToEdge(start = chrome.start, end = chrome.end)
+                                    .fillMaxWidth()
+                                    .height(heroHeight),
+                            ) {
+                                HomeCarousel(
+                                    items = state.carousel,
+                                    onAnimeClick = onAnimeClick,
+                                    height = heroHeight,
+                                    autoPlay = carouselVisible,
+                                    showTitle = !state.hideCarouselTitle,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            FoldingActionBar(
+                                fold = actionBarFold,
+                                onActionClick = {},
                             )
                         }
-                        FoldingActionBar(
-                            fold = actionBarFold,
-                            onActionClick = {},
+                    }
+                    // 骨架只作用于动漫区；列表为空就一直保持加载态，不切空状态
+                    if (state.trending.isEmpty()) {
+                        HomeAniSectionSkeleton()
+                    } else {
+                        HomeAniSection(
+                            items = state.trending,
+                            onAnimeClick = onAnimeClick,
                         )
                     }
-                }
-                // 骨架只作用于动漫区；列表为空就一直保持加载态，不切空状态
-                if (state.trending.isEmpty()) {
-                    HomeAniSectionSkeleton()
-                } else {
-                    HomeAniSection(
-                        items = state.trending,
-                        onAnimeClick = onAnimeClick,
-                    )
                 }
             }
         }

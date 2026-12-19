@@ -2,28 +2,51 @@ package com.liomix.mikomi.core.data.repository.impl
 
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
+import com.liomix.mikomi.core.data.cache.CachePolicy
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
+import com.liomix.mikomi.core.data.source.local.MikomiLocalSource
 import com.liomix.mikomi.core.data.source.mikomi.MikomiSource
 import com.liomix.mikomi.core.model.Carousel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * 首页轮播仓库实现：轮播的唯一来源是 [MikomiSource]（自家的 GitHub Pages 静态 JSON），
- * 不再从 Bangumi 取数、也没有任何回退；策略（过滤半截条目、按 sort 排序、按 id 去重）在这一层收口。
+ * 首页轮播仓库实现：本地缓存优先（OfflineFirst）。
  *
- * 以后接自己的后端时：新增对应 Source 换掉构造注入，或在这一层做缓存/兜底；
- * 接口 [HomeCarouselRepository] 与页面完全不感知来源变化。
+ * 数据的唯一远程来源是 [MikomiSource]（自家的 GitHub Pages 静态 JSON），不回退 Bangumi；
+ * - 订阅路径永远读 [MikomiLocalSource]（Room）；
+ * - 刷新路径按 [CachePolicy.HOME_CAROUSEL_TTL_MS] 判断是否需要联网，
+ *   成功前先过滤半截条目、按 sort 排序并去重，再整批回写本地；
+ * - 失败时保持已有缓存；并发刷新用锁串行化并二次检查 TTL。
  */
 class HomeCarouselRepositoryImpl @Inject constructor(
     private val mikomiSource: MikomiSource,
+    private val localSource: MikomiLocalSource,
 ) : HomeCarouselRepository {
 
-    override suspend fun getHomeCarousel(): DataResult<List<Carousel>> =
-        mikomiSource.getHomeCarousels().map { list ->
-            list
-                .filter { it.id.isNotBlank() && it.animeId.isNotBlank() && it.imageUrl.isNotBlank() }
-                // 排序权重小的在前，同权按 id 稳定兜底
-                .sortedWith(compareBy<Carousel>({ it.sort }, { it.id }))
-                .distinctBy { it.id }
+    private val refreshMutex = Mutex()
+
+    override fun observeHomeCarousel(): Flow<List<Carousel>> = localSource.observeCarousel()
+
+    override suspend fun refreshHomeCarousel(force: Boolean): DataResult<Unit> =
+        refreshMutex.withLock {
+            val now = System.currentTimeMillis()
+            val stale = CachePolicy.isStale(
+                lastUpdatedAtEpochMs = localSource.carouselLastUpdatedAt(),
+                nowEpochMs = now,
+                ttlMs = CachePolicy.HOME_CAROUSEL_TTL_MS,
+            )
+            if (!force && !stale) return@withLock DataResult.Success(Unit)
+
+            mikomiSource.getHomeCarousels().map { list ->
+                val cleaned = list
+                    .filter { it.id.isNotBlank() && it.animeId.isNotBlank() && it.imageUrl.isNotBlank() }
+                    // 排序权重小的在前，同权按 id 稳定兜底
+                    .sortedWith(compareBy<Carousel>({ it.sort }, { it.id }))
+                    .distinctBy { it.id }
+                localSource.replaceCarousel(cleaned, System.currentTimeMillis())
+            }
         }
 }

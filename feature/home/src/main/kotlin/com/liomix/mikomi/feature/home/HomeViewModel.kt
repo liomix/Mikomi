@@ -2,16 +2,12 @@ package com.liomix.mikomi.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.liomix.mikomi.core.common.onSuccess
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
-import com.liomix.mikomi.core.model.Anime
-import com.liomix.mikomi.core.model.Carousel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -25,12 +21,9 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: UserSettingsRepository,
 ) : ViewModel() {
 
-    private val carousel = MutableStateFlow<List<Carousel>>(emptyList())
-    private val trending = MutableStateFlow<List<Anime>>(emptyList())
-
     val uiState: StateFlow<HomeUiState> = combine(
-        carousel,
-        trending,
+        homeCarouselRepository.observeHomeCarousel(),
+        homeAniSectionRepository.observeHomeAnime(),
         settingsRepository.settings,
     ) { carouselList, trendingList, settings ->
         HomeUiState(
@@ -49,22 +42,17 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * 轮播与动漫区各走各的仓库并行取数。
+     * 页面只负责触发一次刷新：内容来自本地缓存 Flow，缓存新鲜时仓库直接跳过网络。
      *
-     * 失败时保持原列表不变（初始为空就一直显示加载态，不切空状态）；
-     * 两路互不影响，一边先回来就先把那一段展示出来。
+     * 两路仓库并行、互不影响；失败保持旧缓存，页面继续展示缓存内容。
+     *
+     * @param force true 时忽略缓存 TTL 强制联网（留给手动刷新）
      */
-    fun refresh() {
+    fun refresh(force: Boolean = false) {
         viewModelScope.launch {
             coroutineScope {
-                launch {
-                    homeCarouselRepository.getHomeCarousel()
-                        .onSuccess { list -> carousel.value = list }
-                }
-                launch {
-                    homeAniSectionRepository.getHomeAnime()
-                        .onSuccess { list -> trending.value = list }
-                }
+                launch { homeCarouselRepository.refreshHomeCarousel(force) }
+                launch { homeAniSectionRepository.refreshHomeAnime(force) }
             }
         }
     }

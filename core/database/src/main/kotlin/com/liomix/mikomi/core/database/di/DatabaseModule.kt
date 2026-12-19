@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import com.liomix.mikomi.core.database.MikomiDatabase
 import com.liomix.mikomi.core.database.dao.AnimeDao
+import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
+import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.dao.WatchProgressDao
 import dagger.Module
 import dagger.Provides
@@ -20,7 +22,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MikomiDatabase =
-        Room.databaseBuilder(context, MikomiDatabase::class.java, "mikomi.db").build()
+        Room.databaseBuilder(context, MikomiDatabase::class.java, "mikomi.db")
+            .addMigrations(MikomiDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideAnimeDao(database: MikomiDatabase): AnimeDao = database.animeDao()
@@ -30,4 +34,10 @@ object DatabaseModule {
 
     @Provides
     fun provideWatchProgressDao(database: MikomiDatabase): WatchProgressDao = database.watchProgressDao()
+
+    @Provides
+    fun provideHomeAniSectionDao(database: MikomiDatabase): HomeAniSectionDao = database.homeAniSectionDao()
+
+    @Provides
+    fun provideCarouselDao(database: MikomiDatabase): CarouselDao = database.carouselDao()
 }

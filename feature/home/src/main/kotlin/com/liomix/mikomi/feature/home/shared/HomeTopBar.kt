@@ -27,7 +27,6 @@ import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.IconSize
 import com.liomix.mikomi.core.designsystem.Theme
 
 /** 顶栏的固定尺寸。与搜索框同档，头像、搜索框、行高三者同值，不存在「视觉 40、占位 48」的差额 */
@@ -93,19 +92,14 @@ fun HomeTopBar(
             model = null,
             size = HomeTopBarDefaults.Height,
             contentDescription = "我的",
-            // 点击挂在头像外面一层：头像自己只负责圆形裁切与兜底
+            // 点击挂在头像外面一层：头像自己只负责圆形裁切、默认图与毛玻璃外圈
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onProfileClick),
-            // 兜底底色固定是 surfaceVariant，所以图标固定取 onSurfaceVariant，不跟着 solid 插值
-            fallback = {
-                MikomiIcon(
-                    source = IconSource.Profile,
-                    contentDescription = null,
-                    size = IconSize.Medium,
-                    tint = scheme.onSurfaceVariant,
-                )
-            },
+            glass = true,
+            // 与搜索入口同一块会随 solid 过渡的材质：浮在图上白玻璃，压住正文后退回配色容器
+            glassColor = glassColor,
+            glassAlpha = glassAlpha,
         )
 
         Spacer(Modifier.width(Theme.spacing.md))

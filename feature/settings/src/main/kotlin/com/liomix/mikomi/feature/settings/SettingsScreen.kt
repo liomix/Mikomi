@@ -10,14 +10,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import com.liomix.mikomi.core.component.Avatar
 import com.liomix.mikomi.core.component.AvatarDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
-import com.liomix.mikomi.feature.settings.R
 import com.liomix.mikomi.feature.settings.shared.SettingPageCard
 import com.liomix.mikomi.feature.settings.shared.SettingSubCard
 
@@ -59,7 +57,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
                 ) {
                     Avatar(
-                        painter = painterResource(R.drawable.profile_avatar),
+                        model = null,
                         size = AvatarDefaults.Size,
                         contentDescription = null,
                     )

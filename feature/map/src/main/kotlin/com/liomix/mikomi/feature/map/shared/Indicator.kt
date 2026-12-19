@@ -55,6 +55,8 @@ fun Indicator(
             shape = CircleShape,
             // 旧版写死的是白：地图永远是浅色，跟着主题取色会在深色模式下得到一块深色薄片
             color = Color.White,
+            // 20dp 高的薄片不取景：本身是假玻璃，别依赖「恰好位于背景源内部」才退回薄纱
+            blur = false,
             // 20dp 高的薄片上不画发丝边：边比填充更显眼，会读成一条框而不是一片雾
             border = false,
             modifier = Modifier.matchParentSize(),

@@ -206,7 +206,7 @@ private fun DrawScope.drawGlass(
  *
  * 浮层那档之所以不给用户调，不是因为它特殊，而是因为它背后不可控 ——
  * 卡片透到 0 还有页面底色托着，浮层透到 0 就什么也没有了。这一条写在 `GlassSpec` 里。
- * 卡片不参与模糊的理由见 [Glass] 的 `blur` 参数。
+ * 卡片默认不参与模糊（背后是页面底色），但压在图上时可以显式传 `blur = true`。
  */
 @Composable
 fun Glass(
@@ -214,6 +214,7 @@ fun Glass(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     border: Boolean = true,
+    blur: Boolean = role != GlassRole.Card,
     color: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -224,7 +225,7 @@ fun Glass(
         modifier = modifier,
         shape = shape,
         border = border,
-        blur = role != GlassRole.Card,
+        blur = blur,
         // 不指定底色就按归属取层：卡片 layer.card、导航栏 layer.bar、浮层 layer.overlay
         color = color ?: when (role) {
             GlassRole.Card -> layer.card

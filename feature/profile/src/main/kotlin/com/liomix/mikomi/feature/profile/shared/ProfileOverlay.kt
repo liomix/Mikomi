@@ -25,7 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.liomix.mikomi.core.component.Avatar
-import com.liomix.mikomi.feature.profile.R
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.feature.profile.util.OverlayGeometry
 import com.liomix.mikomi.feature.profile.util.OverlayGooeyDefaults
 import com.liomix.mikomi.feature.profile.util.OverlayGooeyRenderer
@@ -97,10 +97,10 @@ fun ProfileOverlay(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) OverlayGooeyRenderer() else null
     }
     val avatarBitmap = remember(view) {
-        BitmapFactory.decodeResource(view.resources, R.drawable.profile_avatar)
+        BitmapFactory.decodeResource(view.resources, ComponentR.drawable.avatar_default)
     }
 
-    val avatarPainter = painterResource(R.drawable.profile_avatar)
+    val avatarPainter = painterResource(ComponentR.drawable.avatar_default)
     val nameStyle = MaterialTheme.typography.titleMedium.copy(
         fontSize = 17.5.sp,
         fontWeight = FontWeight.Bold,

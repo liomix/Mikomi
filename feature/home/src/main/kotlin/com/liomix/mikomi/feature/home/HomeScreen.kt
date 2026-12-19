@@ -66,11 +66,11 @@ private const val LoadMorePrefetchItems = 6
 /** 页尾加载动画边长：比整屏加载小一档，只占一行尾巴 */
 private val LoadMoreIndicatorSize = 40.dp
 
-/** 顶栏底色在操作栏靠上来之前多远开始补，留一段提前量，滚到底时已经补满 */
-private val TopBarScrimLead = 40.dp
-
-/** 操作栏折叠行程，约一个栏高：折完刚好滚进顶栏背景里 */
-private val ActionBarFoldDistance = 60.dp
+/**
+ * 顶栏过渡距离：操作栏顶边离毛玻璃底边这么远时开始起雾、显控件与收缩。
+ * 80dp 让缩放分摊到更长的滚动行程里，不会一滑就收没。
+ */
+private val TopBarTransitionDistance = 80.dp
 
 /** 列表末尾与悬浮底栏之间的呼吸 */
 private val ContentBottomGap = 24.dp
@@ -104,7 +104,7 @@ private data class HomeChrome(
  * 状态栏与底部底栏的留白由本页与网格自己认。
  *
  * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」；
- * 顶栏底色与操作栏折叠是两条独立的 `State`，只让各自的小节点跟着重组。
+ * 顶栏底色、顶栏控件显隐与操作栏折叠共用同一条 `State`，滚动时只让各自的小节点跟着重组。
  *
  * 动漫区是增量分页：接近末尾时预取下一页并在页尾显示加载动画，已到末页（`endReached`）就不再触发。
  *
@@ -145,24 +145,15 @@ fun HomeScreen(
     val heroHeight = HomeCarouselDefaults.Height + chrome.top
     val topBarBottom = chrome.top + HomeTopBarDefaults.Height
 
-    // 顶栏底色进度：0 = 浮在轮播上全透明，1 = 压在页面底色上补满。
-    // 操作栏顶边从「顶栏底 + 提前量」滑到「顶栏底」时补满，早于它撞上顶栏。
-    val topBarSolid = remember(gridState, density, topBarBottom, heroHeight) {
+    // 顶栏玻璃进度：0 = 浮在轮播上全透明，1 = 压在页面底色上补满。
+    // 终点挂在实际毛玻璃底边（含顶部控件的 ScrimTail）：操作栏顶边从「玻璃底边 + 提前量」
+    // 滑到「玻璃底边」时补满，此时正好碰到毛玻璃下沿、还没被盖住。
+    val topBarSolid = remember(gridState, density, topBarBottom, scrimTail, heroHeight) {
         derivedStateOf {
             val actionsTop = actionBarTop(gridState, density, heroHeight)
-            val bottomPx = with(density) { topBarBottom.toPx() }
-            val leadPx = with(density) { TopBarScrimLead.toPx() }
-            ((bottomPx + leadPx - actionsTop) / leadPx).coerceIn(0f, 1f)
-        }
-    }
-    // 操作栏折叠进度：从「毛玻璃底边（含尾巴）下方一个栏高」压到紧贴底边，
-    // 整个压缩过程都发生在顶栏背景之上，栏顶不会滑进去被盖住
-    val actionBarFold = remember(gridState, density, topBarBottom, heroHeight, scrimTail) {
-        derivedStateOf {
-            val actionsTop = actionBarTop(gridState, density, heroHeight)
-            val distancePx = with(density) { ActionBarFoldDistance.toPx() }
-            val foldStart = with(density) { (topBarBottom + scrimTail).toPx() } + distancePx
-            ((foldStart - actionsTop) / distancePx).coerceIn(0f, 1f)
+            val glassBottomPx = with(density) { (topBarBottom + scrimTail).toPx() }
+            val leadPx = with(density) { TopBarTransitionDistance.toPx() }
+            ((glassBottomPx + leadPx - actionsTop) / leadPx).coerceIn(0f, 1f)
         }
     }
     // 网格第 0 项就是轮播 + 操作栏：首项不可见时轮播已滚出视口，停止自动翻页
@@ -252,8 +243,10 @@ fun HomeScreen(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
+                            // 操作栏与顶栏玻璃、顶栏控件共用同一条进度：顶栏起雾时开始收，
+                            // 贴到毛玻璃下沿时收完，三件事同步落点，不会先缩栏再出顶栏
                             FoldingActionBar(
-                                fold = actionBarFold,
+                                fold = topBarSolid,
                                 onActionClick = {},
                             )
                         }

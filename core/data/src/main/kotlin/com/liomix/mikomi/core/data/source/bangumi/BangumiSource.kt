@@ -60,7 +60,12 @@ class BangumiSource @Inject constructor(
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2
 
-        /** Next 趋势榜单页条数：一页 50 条，首屏即满且减少翻页请求 */
-        const val HOME_ANIME_PAGE_SIZE = 50
+        /**
+         * Next 趋势榜单页条数。
+         *
+         * 接口上限 50，这里取 48：同时被 2 / 3 / 4 / 6 整除 —— 手机竖屏 3 列、平板 4 列下，
+         * 每追加一页都正好补满整行，页尾的加载项不会紧接一排只剩一两张卡的空位。
+         */
+        const val HOME_ANIME_PAGE_SIZE = 48
     }
 }

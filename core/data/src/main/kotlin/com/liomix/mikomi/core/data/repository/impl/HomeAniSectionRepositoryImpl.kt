@@ -2,57 +2,55 @@ package com.liomix.mikomi.core.data.repository.impl
 
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
+import com.liomix.mikomi.core.data.cache.CacheArea
 import com.liomix.mikomi.core.data.cache.CachePolicy
+import com.liomix.mikomi.core.data.cache.CacheTimestamps
 import com.liomix.mikomi.core.data.repository.HomeAniFeed
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.source.bangumi.BangumiSource
 import com.liomix.mikomi.core.data.source.local.MikomiLocalSource
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
  * 首页动漫区仓库实现：本地缓存优先（OfflineFirst）+ 增量分页。
  *
- * - 订阅路径：条目表与分页游标都来自 [MikomiLocalSource]（Room），两者合成一个快照；
- * - 刷新路径：按 [CachePolicy.HOME_ANIME_TTL_MS] 判断是否联网，成功取第一页后整批替换并重置游标；
- * - 加载更多路径：读本地游标取下一页，按 id 去重后**追加**到已有列表末尾，
- *   顺序直接沿用趋势榜返回顺序；游标推进但保留原来的缓存时间（TTL 只由首屏刷新重置）；
+ * - 订阅路径：[MikomiLocalSource] 用同一条查询返回条目与末页状态，这里只转成对外快照；
+ * - 刷新路径：按 [CacheArea.HomeAnime] 的 TTL 判断是否联网，成功取第一页后整批替换并重置游标，
+ *   写成功后由 [CacheTimestamps] 记下刷新时间；
+ * - 加载更多路径：读本地游标取下一页，按 id 去重后只把**新增条目**追加进库（不重写已有行），
+ *   顺序直接沿用趋势榜返回顺序；不改刷新时间（TTL 只由首屏刷新重置）；
  * - 刷新与加载更多共用同一把锁串行化，进入锁后二次检查状态，避免重复请求与交叉写入。
  */
 class HomeAniSectionRepositoryImpl @Inject constructor(
     private val bangumiSource: BangumiSource,
     private val localSource: MikomiLocalSource,
+    private val cacheTimestamps: CacheTimestamps,
 ) : HomeAniSectionRepository {
 
     private val refreshMutex = Mutex()
 
-    override fun observeHomeAnime(): Flow<HomeAniFeed> = combine(
-        localSource.observeHomeAniSection(),
-        localSource.observeHomeAniSectionEndReached(),
-    ) { items, endReached ->
-        HomeAniFeed(items = items, endReached = endReached)
-    }
+    override fun observeHomeAnime(): Flow<HomeAniFeed> =
+        localSource.observeHomeAniSection().map { snapshot ->
+            HomeAniFeed(items = snapshot.items, endReached = snapshot.endReached)
+        }
 
     override suspend fun refreshHomeAnime(force: Boolean): DataResult<Unit> =
         refreshMutex.withLock {
-            val now = System.currentTimeMillis()
-            val stale = CachePolicy.isStale(
-                lastUpdatedAtEpochMs = localSource.homeAniSectionLastUpdatedAt(),
-                nowEpochMs = now,
-                ttlMs = CachePolicy.HOME_ANIME_TTL_MS,
-            )
-            if (!force && !stale) return@withLock DataResult.Success(Unit)
+            if (!CachePolicy.needsRefresh(cacheTimestamps, CacheArea.HomeAnime, force)) {
+                return@withLock DataResult.Success(Unit)
+            }
 
             bangumiSource.getHomeAnime(offset = 0).map { page ->
                 localSource.replaceHomeAniSection(
                     items = page.items.distinctBy { it.id },
-                    updatedAtEpochMs = System.currentTimeMillis(),
                     nextOffset = page.nextOffset,
                     endReached = page.endReached,
                 )
+                cacheTimestamps.markRefreshed(CacheArea.HomeAnime)
             }
         }
 
@@ -67,12 +65,11 @@ class HomeAniSectionRepositoryImpl @Inject constructor(
             val offset = localSource.homeAniSectionNextOffset()
             bangumiSource.getHomeAnime(offset = offset).map { page ->
                 // 趋势榜翻页期间条目会升降位，按 id 去重、先到先留，保持服务端顺序
-                val merged = (cached + page.items).distinctBy { it.id }
-                // 加载更多不重置首屏的 TTL：只有真正重新拉第一页才刷新缓存时间
-                val refreshedAt = localSource.homeAniSectionLastUpdatedAt() ?: System.currentTimeMillis()
-                localSource.replaceHomeAniSection(
-                    items = merged,
-                    updatedAtEpochMs = refreshedAt,
+                val seenIds = cached.mapTo(HashSet()) { it.id }
+                val appended = page.items.filter { seenIds.add(it.id) }
+                // 只追加新条目并推进游标；刷新时间只在首屏刷新时记录，翻页不延长 TTL
+                localSource.appendHomeAniSection(
+                    newItems = appended,
                     nextOffset = page.nextOffset,
                     endReached = page.endReached,
                 )

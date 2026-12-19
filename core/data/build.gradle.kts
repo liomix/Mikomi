@@ -11,5 +11,7 @@ dependencies {
     add("implementation", project(":core:network"))
     add("implementation", project(":core:database"))
     add("implementation", project(":core:datastore"))
+    // 缓存刷新时间直接存独立 DataStore（数据源在 core/data/cache）
+    add("implementation", libs.androidx.datastore.preferences)
     add("implementation", libs.kotlinx.coroutines.android)
 }

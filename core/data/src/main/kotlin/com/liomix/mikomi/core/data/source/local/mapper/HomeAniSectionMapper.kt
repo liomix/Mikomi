@@ -1,5 +1,6 @@
 package com.liomix.mikomi.core.data.source.local.mapper
 
+import com.liomix.mikomi.core.database.dao.HomeAniSnapshotRow
 import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
 import com.liomix.mikomi.core.model.Anime
 
@@ -16,15 +17,21 @@ fun HomeAniSectionEntity.toAnime(): Anime = Anime(
     bannerUrl = bannerUrl,
 )
 
-/** 写缓存时由调用方给出列表下标作为展示顺序，并统一打上本次缓存时间 */
-fun Anime.toHomeAniSectionEntity(
-    position: Int,
-    updatedAtEpochMs: Long,
-): HomeAniSectionEntity = HomeAniSectionEntity(
+/** 写缓存时由调用方给出列表下标作为展示顺序 */
+fun Anime.toHomeAniSectionEntity(position: Int): HomeAniSectionEntity = HomeAniSectionEntity(
     id = id,
     title = title,
     coverUrl = coverUrl,
     bannerUrl = bannerUrl,
     position = position,
-    updatedAtEpochMs = updatedAtEpochMs,
 )
+
+/** 快照行 → 领域模型；LEFT JOIN 带来的空行（只有游标没有条目）返回 null */
+fun HomeAniSnapshotRow.toAnimeOrNull(): Anime? = id?.let { animeId ->
+    Anime(
+        id = animeId,
+        title = title.orEmpty(),
+        coverUrl = coverUrl,
+        bannerUrl = bannerUrl,
+    )
+}

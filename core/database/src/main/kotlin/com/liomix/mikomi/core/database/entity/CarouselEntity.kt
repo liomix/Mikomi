@@ -9,7 +9,6 @@ import androidx.room.PrimaryKey
  * @param id 轮播条目自身 ID，用于去重与稳定排序
  * @param animeId 点击后进入详情页的番剧 ID
  * @param sort 展示顺序，越小越靠前
- * @param updatedAtEpochMs 缓存写入时间，供仓库判断是否过期
  */
 @Entity(tableName = "carousel")
 data class CarouselEntity(
@@ -18,5 +17,4 @@ data class CarouselEntity(
     val title: String,
     val imageUrl: String,
     val sort: Int = 0,
-    val updatedAtEpochMs: Long = 0L,
 )

@@ -14,10 +14,6 @@ interface CarouselDao {
     @Query("SELECT * FROM carousel ORDER BY sort ASC, id ASC")
     fun observeAll(): Flow<List<CarouselEntity>>
 
-    /** 最近一次写入缓存的时间；空表返回 null，仓库据此判断是否过期 */
-    @Query("SELECT MAX(updatedAtEpochMs) FROM carousel")
-    suspend fun lastUpdatedAt(): Long?
-
     @Upsert
     suspend fun upsertAll(items: List<CarouselEntity>)
 

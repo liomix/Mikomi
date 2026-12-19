@@ -23,7 +23,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MikomiDatabase =
         Room.databaseBuilder(context, MikomiDatabase::class.java, "mikomi.db")
-            .addMigrations(MikomiDatabase.MIGRATION_1_2, MikomiDatabase.MIGRATION_2_3, MikomiDatabase.MIGRATION_3_4)
+            .addMigrations(MikomiDatabase.MIGRATION_1_2, MikomiDatabase.MIGRATION_2_3, MikomiDatabase.MIGRATION_3_4, MikomiDatabase.MIGRATION_4_5)
             .build()
 
     @Provides

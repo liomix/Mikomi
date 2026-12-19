@@ -26,7 +26,7 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -97,6 +97,29 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
                 )
                 db.execSQL("DELETE FROM `home_ani_section_meta`")
+            }
+        }
+
+        /**
+         * 4 → 5：缓存刷新时间迁出条目行，统一交给 `core/data/cache` 的刷新时间存储（DataStore）。
+         * 条目表/轮播表去掉 updatedAtEpochMs 列；缓存可重建，直接按新结构重建两张表并清空游标，
+         * 新刷新时间存储为空，升级后首屏会重新刷新一次。
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `home_ani_section`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `home_ani_section` " +
+                        "(`id` TEXT NOT NULL, `title` TEXT NOT NULL, `coverUrl` TEXT, " +
+                        "`bannerUrl` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("DELETE FROM `home_ani_section_meta`")
+                db.execSQL("DROP TABLE IF EXISTS `carousel`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `carousel` " +
+                        "(`id` TEXT NOT NULL, `animeId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`imageUrl` TEXT NOT NULL, `sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
             }
         }
     }

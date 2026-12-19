@@ -1,16 +1,25 @@
 package com.liomix.mikomi.core.data.cache
 
 /**
- * 各区域缓存的过期口径：只有这一处决定「多久算旧」，仓库不各写一套。
+ * 缓存过期规则：只有这一处判断「要不要联网刷新」，各仓库不再自己拼时间比较。
+ *
+ * 刷新时间统一由 [CacheTimestamps] 管理，TTL 跟着 [CacheArea] 走。
  */
-internal object  CachePolicy {
-    /** 首页动漫区：榜单变化慢，24 小时内直接用本地缓存即开即显 */
-    const val HOME_ANIME_TTL_MS = 24 * 60 * 60 * 1000L
+internal object CachePolicy {
 
-    /** 首页轮播：运营位按半天更新，12 小时内用本地缓存 */
-    const val HOME_CAROUSEL_TTL_MS = 12 * 60 * 60 * 1000L
-
-    /** 还没写过缓存，或距上次写入已达到/超过 TTL，就该联网刷新 */
-    fun isStale(lastUpdatedAtEpochMs: Long?, nowEpochMs: Long, ttlMs: Long): Boolean =
-        lastUpdatedAtEpochMs == null || nowEpochMs - lastUpdatedAtEpochMs >= ttlMs
+    /**
+     * 是否需要刷新这个缓存分区：
+     * - [force] 为 true 直接返回 true，不读本地刷新时间；
+     * - 否则距上次成功刷新已达到/超过 TTL（或从未刷新过）才刷新。
+     */
+    suspend fun needsRefresh(
+        timestamps: CacheTimestamps,
+        key: CacheArea,
+        force: Boolean,
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (force) return true
+        val lastRefreshedAt = timestamps.refreshedAt(key)
+        return lastRefreshedAt == null || nowEpochMs - lastRefreshedAt >= key.ttlMs
+    }
 }

@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.data.source.local
 
 import com.liomix.mikomi.core.data.source.local.mapper.toAnime
+import com.liomix.mikomi.core.data.source.local.mapper.toAnimeOrNull
 import com.liomix.mikomi.core.data.source.local.mapper.toCarousel
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toHomeAniSectionEntity
@@ -18,23 +19,24 @@ import kotlinx.coroutines.flow.map
  *
  * 读写两侧都在这里收口：
  * - 订阅返回 `core:model` 的 Flow，实体与字段映射全部归 `source/local/mapper`；
- * - 写入按整批替换并同时落分页游标（同一事务），并落上调用方给的缓存时间；
- * - `...LastUpdatedAt()` 给仓库的缓存策略判断是否过期；空表返回 null。
+ * - 写入只负责条目内容与分页游标（同一事务）；「什么时候刷新过」不写进条目行，
+ *   统一由 `core/data/cache` 的刷新时间存储管理。
  */
 class MikomiLocalSource @Inject constructor(
     private val homeAniSectionDao: HomeAniSectionDao,
     private val carouselDao: CarouselDao,
 ) {
 
-    /** 首页动漫区缓存：按展示顺序订阅当前已加载的番剧 */
-    fun observeHomeAniSection(): Flow<List<Anime>> =
-        homeAniSectionDao.observeAll().map { entities -> entities.map { it.toAnime() } }
+    /** 首页动漫区快照：按展示顺序订阅当前已加载的番剧与末页状态（同一条查询） */
+    fun observeHomeAniSection(): Flow<HomeAniSectionSnapshot> =
+        homeAniSectionDao.observeSnapshot().map { rows ->
+            HomeAniSectionSnapshot(
+                items = rows.mapNotNull { it.toAnimeOrNull() },
+                endReached = rows.firstOrNull()?.endReached ?: false,
+            )
+        }
 
-    /** 首页动漫区是否已到末页（本地游标，未写过时视为还有下一页） */
-    fun observeHomeAniSectionEndReached(): Flow<Boolean> =
-        homeAniSectionDao.observeMeta().map { meta -> meta?.endReached ?: false }
-
-    /** 读取当前缓存快照：加载下一页时与已有条目合并、重排用 */
+    /** 读取当前缓存快照：加载下一页时与已有条目合并用 */
     suspend fun homeAniSectionSnapshot(): List<Anime> =
         homeAniSectionDao.getAll().map { it.toAnime() }
 
@@ -45,18 +47,17 @@ class MikomiLocalSource @Inject constructor(
     suspend fun homeAniSectionEndReached(): Boolean = homeAniSectionDao.getMeta()?.endReached ?: false
 
     /**
-     * 整批替换首页动漫区缓存并落游标：列表顺序即展示顺序。
-     * 刷新首屏与追加下一页都走这里，条目表与游标表在同一个事务里落盘。
+     * 整批替换首页动漫区缓存并落游标（刷新首屏用）：列表顺序即展示顺序，
+     * 条目表与游标表在同一个事务里落盘。
      */
     suspend fun replaceHomeAniSection(
         items: List<Anime>,
-        updatedAtEpochMs: Long,
         nextOffset: Int,
         endReached: Boolean,
     ) {
         homeAniSectionDao.replaceAll(
             items = items.mapIndexed { position, anime ->
-                anime.toHomeAniSectionEntity(position = position, updatedAtEpochMs = updatedAtEpochMs)
+                anime.toHomeAniSectionEntity(position = position)
             },
             meta = HomeAniSectionMetaEntity(
                 nextOffset = nextOffset,
@@ -65,20 +66,33 @@ class MikomiLocalSource @Inject constructor(
         )
     }
 
-    /** 首页动漫区缓存最近写入时间；无缓存为 null */
-    suspend fun homeAniSectionLastUpdatedAt(): Long? = homeAniSectionDao.lastUpdatedAt()
+    /**
+     * 追加下一页（加载更多用）：只插入新条目，position 接在已有条目之后；
+     * 已有行不重写，游标与末页状态和插入放在同一个事务里。
+     */
+    suspend fun appendHomeAniSection(
+        newItems: List<Anime>,
+        nextOffset: Int,
+        endReached: Boolean,
+    ) {
+        val startPosition = homeAniSectionDao.count()
+        homeAniSectionDao.append(
+            items = newItems.mapIndexed { index, anime ->
+                anime.toHomeAniSectionEntity(position = startPosition + index)
+            },
+            meta = HomeAniSectionMetaEntity(
+                nextOffset = nextOffset,
+                endReached = endReached,
+            ),
+        )
+    }
 
     /** 首页轮播缓存：按 sort 排好订阅 */
     fun observeCarousel(): Flow<List<Carousel>> =
         carouselDao.observeAll().map { entities -> entities.map { it.toCarousel() } }
 
     /** 整批替换首页轮播缓存 */
-    suspend fun replaceCarousel(items: List<Carousel>, updatedAtEpochMs: Long) {
-        carouselDao.replaceAll(
-            items = items.map { carousel -> carousel.toCarouselEntity(updatedAtEpochMs = updatedAtEpochMs) },
-        )
+    suspend fun replaceCarousel(items: List<Carousel>) {
+        carouselDao.replaceAll(items = items.map { it.toCarouselEntity() })
     }
-
-    /** 首页轮播缓存最近写入时间；无缓存为 null */
-    suspend fun carouselLastUpdatedAt(): Long? = carouselDao.lastUpdatedAt()
 }

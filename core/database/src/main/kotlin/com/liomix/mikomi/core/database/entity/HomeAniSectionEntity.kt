@@ -9,7 +9,6 @@ import androidx.room.PrimaryKey
  *
  * @param id 番剧 ID，也是点进详情的跳转目标
  * @param position 列表展示顺序（0 起，越小越靠前；直接沿用趋势榜返回顺序）
- * @param updatedAtEpochMs 这份缓存写入的时间，供仓库判断是否过期
  */
 @Entity(tableName = "home_ani_section")
 data class HomeAniSectionEntity(
@@ -18,5 +17,4 @@ data class HomeAniSectionEntity(
     val coverUrl: String? = null,
     val bannerUrl: String? = null,
     val position: Int = 0,
-    val updatedAtEpochMs: Long = 0L,
 )

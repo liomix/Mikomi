@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
  * 不和通用 `AnimeEntity` 混用，首页改版不牵动详情/收藏表。
  *
  * @param id 番剧 ID，也是点进详情的跳转目标
- * @param position 列表展示顺序（0 起，越小越靠前）
+ * @param position 列表展示顺序（0 起，越小越靠前；直接沿用趋势榜返回顺序）
  * @param updatedAtEpochMs 这份缓存写入的时间，供仓库判断是否过期
  */
 @Entity(tableName = "home_ani_section")

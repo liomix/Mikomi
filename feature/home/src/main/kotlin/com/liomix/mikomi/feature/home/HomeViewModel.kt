@@ -26,20 +26,29 @@ class HomeViewModel @Inject constructor(
     /** 下拉刷新指示器状态：只有用户触发的那一趟为 true，自动首载不点亮 */
     private val isRefreshing = MutableStateFlow(false)
 
+    /** 页尾加载更多动画是否显示 */
+    private val isLoadingMore = MutableStateFlow(false)
+
     /** 当前刷新任务；重复触发时只等这一趟收尾，不叠加请求 */
     private var refreshJob: Job? = null
+
+    /** 当前加载更多任务；同一时刻只允许一趟，重复触底只等它收尾 */
+    private var loadMoreJob: Job? = null
 
     val uiState: StateFlow<HomeUiState> = combine(
         homeCarouselRepository.observeHomeCarousel(),
         homeAniSectionRepository.observeHomeAnime(),
         settingsRepository.settings,
         isRefreshing,
-    ) { carouselList, trendingList, settings, refreshing ->
+        isLoadingMore,
+    ) { carouselList, homeAnime, settings, refreshing, loadingMore ->
         HomeUiState(
             carousel = carouselList,
-            trending = trendingList,
+            trending = homeAnime.items,
             hideCarouselTitle = settings.hideCarouselTitle,
             isRefreshing = refreshing,
+            endReached = homeAnime.endReached,
+            isLoadingMore = loadingMore,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -62,6 +71,24 @@ class HomeViewModel @Inject constructor(
         isRefreshing.value = true
         if (refreshJob?.isActive == true) return
         launchRefresh(force = true)
+    }
+
+    /**
+     * 滚动接近末尾时预取下一页。
+     *
+     * 正在刷新或已有一趟加载更多时直接忽略，避免叠加请求；末页与空列表判断由仓库收口，
+     * 这里只在真正发起时点亮页尾动画。
+     */
+    fun loadMore() {
+        if (loadMoreJob?.isActive == true || refreshJob?.isActive == true) return
+        loadMoreJob = viewModelScope.launch {
+            isLoadingMore.value = true
+            try {
+                homeAniSectionRepository.loadMoreHomeAnime()
+            } finally {
+                isLoadingMore.value = false
+            }
+        }
     }
 
     /**

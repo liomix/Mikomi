@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.data.source.bangumi
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeStatus
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
+import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectInfoDto
 
 /**
  * Bangumi DTO → 领域模型。
@@ -32,5 +33,25 @@ fun SubjectDto.toAnime(): Anime {
         totalEpisodes = totalEpisodes.takeIf { it > 0 },
         releaseYear = date?.take(4)?.toIntOrNull(),
         studio = null,
+    )
+}
+
+/**
+ * 趋势榜条目 → 领域模型。
+ *
+ * 字段口径与 v0 映射一致：`nameCN` 优先做显示标题、`common` 档封面（没有退回最高清）、
+ * 空字段映射成 `null` 而不是空串；没有摘要/连载状态/年份的字段留默认值，不猜。
+ */
+fun TrendingSubjectInfoDto.toAnime(): Anime {
+    val displayTitle = nameCn.ifBlank { name }
+    return Anime(
+        id = id.toString(),
+        title = displayTitle,
+        originalTitle = name.takeIf { it.isNotBlank() && it != displayTitle },
+        coverUrl = images.common.ifBlank { images.best }.ifBlank { null },
+        bannerUrl = images.best.ifBlank { null },
+        genres = metaTags.distinct(),
+        status = AnimeStatus.Unknown,
+        rating = rating.score.takeIf { it > 0.0 },
     )
 }

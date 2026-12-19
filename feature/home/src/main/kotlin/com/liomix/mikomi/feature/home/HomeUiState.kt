@@ -11,4 +11,8 @@ data class HomeUiState(
     val hideCarouselTitle: Boolean = true,
     /** 用户下拉触发的刷新是否正在进行：只控制下拉指示器，自动首载不点亮 */
     val isRefreshing: Boolean = false,
+    /** 数据源已经到末页：不再触发加载更多 */
+    val endReached: Boolean = false,
+    /** 正在加载下一页（触底预取） */
+    val isLoadingMore: Boolean = false,
 )

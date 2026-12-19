@@ -3,39 +3,64 @@ package com.liomix.mikomi.core.data.source.bangumi
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Anime
-import com.liomix.mikomi.core.network.bangumi.client.BangumiApi
+import com.liomix.mikomi.core.network.bangumi.client.BangumiTrendApi
 import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
 
 /**
- * Bangumi 数据源的统一出口：只认 [BangumiApi]，对外一律吐 `core:model` 的领域模型。
+ * 首页动漫区的一页数据。
  *
- * 错误在本层被 [safeApiCall] 翻成 [DataResult]，DTO 与 Retrofit 类型不外泄；
- * 仓库只做策略（缓存、合并、兜底），不再碰网络调用与字段映射。
+ * @param items 本页映射后的领域条目（未去重，展示顺序沿用趋势榜返回顺序）
+ * @param nextOffset 下一页请求用的偏移量；按本页原始返回条数推进，重复项不影响游标
+ * @param endReached 本页不足一页（或已达接口 total），没有下一页
+ */
+data class HomeAnimePage(
+    val items: List<Anime>,
+    val nextOffset: Int,
+    val endReached: Boolean,
+)
+
+/**
+ * Bangumi 数据源的统一出口：对外一律吐 `core:model` 的领域模型，不泄漏 DTO 与 Retrofit 类型。
+ *
+ * 错误在本层被 [safeApiCall] 翻成 [DataResult]；仓库只做策略（缓存、去重、合并、兜底），
+ * 不碰网络调用与字段映射。
  */
 class BangumiSource @Inject constructor(
-    private val api: BangumiApi,
+    private val trendApi: BangumiTrendApi,
 ) {
 
     /**
-     * 首页动漫区：取 Bangumi 动画条目按排名居前的列表。
+     * 首页动漫区：Next 趋势榜 `GET p1/trending/subjects`。
      *
-     * `type = 2` 是动画；`sort = "rank"` 按排名由高到低。
+     * `type = 2` 是动画；**顺序完全信任服务端**（趋势榜已按热度排好），这里不排序、不猜质量；
+     * 每页最多取 [HOME_ANIME_PAGE_SIZE] 条，翻页由调用方用 [HomeAnimePage.nextOffset] 推进。
      */
-    suspend fun getHomeAnime(limit: Int = HOME_ANIME_LIMIT): DataResult<List<Anime>> =
+    suspend fun getHomeAnime(
+        offset: Int = 0,
+        limit: Int = HOME_ANIME_PAGE_SIZE,
+    ): DataResult<HomeAnimePage> =
         safeApiCall {
-            api.getSubjects(
+            trendApi.getTrendingSubjects(
                 type = SUBJECT_TYPE_ANIME,
-                sort = SUBJECT_SORT_RANK,
                 limit = limit,
+                offset = offset,
             )
-        }.map { page -> page.data.map { it.toAnime() } }
+        }.map { response ->
+            val items = response.data.map { it.subject.toAnime() }
+            val nextOffset = offset + response.data.size
+            HomeAnimePage(
+                items = items,
+                nextOffset = nextOffset,
+                endReached = response.data.size < limit ||
+                    (response.total > 0 && nextOffset >= response.total),
+            )
+        }
 
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2
-        const val SUBJECT_SORT_RANK = "rank"
 
-        /** 首页海报墙一屏约 8 行、3 列，取 24 条刚好铺满首屏 */
-        const val HOME_ANIME_LIMIT = 24
+        /** Next 趋势榜单页条数：一页 50 条，首屏即满且减少翻页请求 */
+        const val HOME_ANIME_PAGE_SIZE = 50
     }
 }

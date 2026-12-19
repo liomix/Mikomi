@@ -14,6 +14,7 @@ import com.liomix.mikomi.core.database.entity.AnimeEntity
 import com.liomix.mikomi.core.database.entity.CarouselEntity
 import com.liomix.mikomi.core.database.entity.EpisodeEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
+import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
 import com.liomix.mikomi.core.database.entity.WatchProgressEntity
 
 @Database(
@@ -22,9 +23,10 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
         EpisodeEntity::class,
         WatchProgressEntity::class,
         HomeAniSectionEntity::class,
+        HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -58,6 +60,43 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "`imageUrl` TEXT NOT NULL, `sort` INTEGER NOT NULL, " +
                         "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
                 )
+            }
+        }
+
+        /**
+         * 2 → 3：首页动漫区改为增量分页 + 综合质量排序。
+         * 条目表补评分/票数/排名三列，新增单行分页游标表；旧缓存是单页 24 条且没有质量字段，
+         * 直接清空，升级后首屏按新的分页口径重新拉取（缓存可重建）。
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `home_ani_section` ADD COLUMN `ratingScore` REAL")
+                db.execSQL("ALTER TABLE `home_ani_section` ADD COLUMN `ratingCount` INTEGER")
+                db.execSQL("ALTER TABLE `home_ani_section` ADD COLUMN `rank` INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `home_ani_section_meta` " +
+                        "(`id` INTEGER NOT NULL, `nextOffset` INTEGER NOT NULL, " +
+                        "`endReached` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("DELETE FROM `home_ani_section`")
+            }
+        }
+
+        /**
+         * 3 → 4：首页动漫区改用 Next 趋势榜，顺序由服务端给定，去掉上版为本地综合质量排序
+         * 加的评分/票数/排名三列。缓存可重建，直接按新结构重建空表并清掉分页游标，
+         * 升级后首屏按趋势榜重新拉取第一页。
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `home_ani_section`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `home_ani_section` " +
+                        "(`id` TEXT NOT NULL, `title` TEXT NOT NULL, `coverUrl` TEXT, " +
+                        "`bannerUrl` TEXT, `position` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("DELETE FROM `home_ani_section_meta`")
             }
         }
     }

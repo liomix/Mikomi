@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -20,11 +21,13 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.PullRefresh
 import com.liomix.mikomi.core.component.pullStretch
 import com.liomix.mikomi.core.designsystem.Theme
@@ -52,6 +56,15 @@ import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
 
 /** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
+
+/** 页尾加载更多那一格的稳定 key */
+private const val LoadMoreKey = "home-load-more"
+
+/** 离末尾还剩多少个条目时开始预取下一页（手机 3 列约两行，滚到底前新页已经起步） */
+private const val LoadMorePrefetchItems = 6
+
+/** 页尾加载动画边长：比整屏加载小一档，只占一行尾巴 */
+private val LoadMoreIndicatorSize = 40.dp
 
 /** 顶栏底色在操作栏靠上来之前多远开始补，留一段提前量，滚到底时已经补满 */
 private val TopBarScrimLead = 40.dp
@@ -92,6 +105,8 @@ private data class HomeChrome(
  *
  * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」；
  * 顶栏底色与操作栏折叠是两条独立的 `State`，只让各自的小节点跟着重组。
+ *
+ * 动漫区是增量分页：接近末尾时预取下一页并在页尾显示加载动画，已到末页（`endReached`）就不再触发。
  *
  * 搜索页与三个快捷入口的目标页还没做，回调暂时留空；轮播与动漫区在 `HomeViewModel` 里各走各的仓库，
  * 都在这里统一编排进网格。
@@ -156,6 +171,31 @@ fun HomeScreen(
     }
     // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
     val pullState = rememberPullToRefreshState()
+
+    // 触底预取：只看网格当前可见到哪一格，距末尾剩 [LoadMorePrefetchItems] 个以内就加载下一页。
+    // derivedStateOf 把滚动的逐帧 index 折成一次布尔翻转，滚动时不会带动整页重组。
+    val nearEnd by remember(gridState) {
+        derivedStateOf {
+            val layoutInfo = gridState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+            layoutInfo.totalItemsCount > 0 &&
+                lastVisible >= layoutInfo.totalItemsCount - LoadMorePrefetchItems
+        }
+    }
+    // 列表长度/末页状态变化后重新判断一次：一页不够铺满或数量少时连续补页，直到末页或离开触底区。
+    // 只有网格已经按当前条目数完成排布（totalItemsCount 大于条目数，含头部那格）才触发，
+    // 否则追加新页的瞬间会拿上一页/骨架屏的布局数算出「仍然触底」，导致自动连翻多页。
+    LaunchedEffect(nearEnd, state.trending.size, state.endReached, state.isRefreshing) {
+        if (
+            nearEnd &&
+            !state.endReached &&
+            !state.isRefreshing &&
+            state.trending.isNotEmpty() &&
+            gridState.layoutInfo.totalItemsCount > state.trending.size
+        ) {
+            viewModel.loadMore()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -225,6 +265,16 @@ fun HomeScreen(
                             items = state.trending,
                             onAnimeClick = onAnimeClick,
                         )
+                        if (state.isLoadingMore) {
+                            item(key = LoadMoreKey, span = { GridItemSpan(maxLineSpan) }) {
+                                Loading(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = Theme.spacing.md),
+                                    size = LoadMoreIndicatorSize,
+                                )
+                            }
+                        }
                     }
                 }
             }

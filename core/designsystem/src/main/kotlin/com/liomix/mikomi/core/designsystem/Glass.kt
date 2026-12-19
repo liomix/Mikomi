@@ -6,6 +6,45 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * 玻璃材质的绘制令牌：模糊、饱和、染色、微光、描边。
+ *
+ * 与 [GlassSpec]（「这块面有多透」的语义档位）分开：那边是用户设置能改的观感档位，
+ * 这边是画一块玻璃本身的固定参数，全 App 只在这里写一次 —— `rememberBackdrop`、
+ * `Glass`、`BlurredTopBar` 不再各自硬编码一套数值。
+ */
+object GlassDefaults {
+    /**
+     * 模糊半径：12dp。再大就看不出背后的轮廓，只有一片奶油色；再小则还能读出行距，
+     * 那层「磨砂」也就没了。
+     */
+    val BlurRadius: Dp = 12.dp
+
+    /**
+     * 饱和度：1.3。模糊本身会把颜色搅匀、看起来发灰 —— 这是「蒙了层雾」和「透过玻璃看」
+     * 的区别所在。提一点饱和，背后那块才像是在玻璃后面**亮着**，而不是被盖住。
+     */
+    const val Saturation = 1.3f
+
+    /**
+     * 有模糊时染色还剩多少：0.6。真玻璃的对比由模糊给，染色只把背后的亮度往主题色上带一点；
+     * 再浓就回到不透明的白块了。薄纱玻璃没有模糊，整套染色由 [alpha] 承担。
+     */
+    const val TintFactor = 0.6f
+
+    /** 顶部微光：半透时最强，实心不需要、全透也不该留一层白雾 */
+    const val SheenAlpha = 0.10f
+
+    /** 发丝描边跟着染色一起淡：否则卡片透没了还留一个空心描边框 */
+    const val BorderAlpha = 0.6f
+
+    /** 强度 0..100 → 半径：50 对应 [BlurRadius]，0 表示不糊（只剩薄纱） */
+    fun blurRadiusFor(strength: Int): Dp =
+        (BlurRadius * (strength.coerceIn(0, 100) / 50f)).let { if (strength <= 0) 0.dp else it }
+}
 
 /**
  * 卡片是假玻璃（不糊背后内容），所以敢让它透到底：

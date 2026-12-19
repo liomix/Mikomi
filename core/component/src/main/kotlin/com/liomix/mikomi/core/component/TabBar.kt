@@ -72,6 +72,15 @@ object TabBarDefaults {
 
     /** 左右滑动松手时的快甩速度阈值：超过它按甩动方向切到相邻标签，否则看胶囊是否越过半格 */
     val SwipeFlingVelocity = 400.dp
+
+    /**
+     * 选中胶囊的底色透明度。
+     *
+     * 底栏是压在内容上的磨砂玻璃：胶囊若用不透明底色，选中那一格会把背后的模糊直接截断，
+     * 整条栏看起来就只剩旁边能糊。带透明度后它只是玻璃上多叠一层染色，
+     * 背后仍是同一块连续模糊的玻璃；0.75 在「染色够明显」与「不挡死模糊」之间取深一点的平衡。
+     */
+    const val PillAlpha = 0.75f
 }
 
 /**
@@ -144,7 +153,8 @@ fun rememberTabBarState(initialIndex: Int = 0): TabBarState {
  * 选中**只换颜色不换字重**。不换字重是刻意的 —— 字重一变文字宽度就变，
  * 胶囊得跟着改尺寸，看起来像在抖。
  *
- * 颜色也不自己挑：胶囊用 `primaryContainer`，内容用它天生的语义配对 `onPrimaryContainer`
+ * 颜色也不自己挑：胶囊用半透明的 `primaryContainer`（[TabBarDefaults.PillAlpha]，让玻璃背后的模糊
+ * 不被整块挡住），内容用它天生的语义配对 `onPrimaryContainer`
  * （浅色 #CDF6E3 ↔ #00623A 约 6.4:1，深色 #00442D ↔ #9EEBC9 约 8:1）。所以
  * 「胶囊上的图标与文字一定比胶囊更深（深色下更亮）」是色板保证的，组件里没有第二处色值。
  *
@@ -211,8 +221,9 @@ fun TabBar(
 
     val style = MaterialTheme.typography.titleSmall
     // 胶囊底色与它的内容色是语义配对，深浅由色板负责（浅色 0.94 ↔ 0.42，深色 0.34 ↔ 0.88），
-    // 组件只负责在「灰 → 深色」之间按距离插值，不自己挑色，也不写死某个深度
-    val pillColor = MaterialTheme.colorScheme.primaryContainer
+    // 组件只负责在「灰 → 深色」之间按距离插值，不自己挑色，也不写死某个深度。
+    // 底色带透明度：叠在半透明玻璃上时它只是叠一层染色，不能变成不透明块把背后的模糊挡掉
+    val pillColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = TabBarDefaults.PillAlpha)
     val idleColor = MaterialTheme.colorScheme.onSurfaceVariant
     val activeColor = MaterialTheme.colorScheme.onPrimaryContainer
     val measurer = rememberTextMeasurer()

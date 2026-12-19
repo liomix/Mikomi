@@ -1,40 +1,59 @@
 package com.liomix.mikomi.core.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.designsystem.GlassDefaults
 import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.designsystem.glassColor
 
 /**
- * 玻璃材质：半透明底 + 顶部微光 + 1dp 发丝边，内容照常放在里面。
+ * 玻璃自己的坐标。
  *
- * ## 两种形态，同一个组件
+ * 必须是快照状态，而且要用 `neverEqualPolicy`：`onGloballyPositioned` 回调每次都传
+ * **同一个** `LayoutCoordinates` 实例，只是内部位置变了；默认的结构相等策略会认为值没变、
+ * 不发失效通知，绘制就永远停在第一帧的平移量上（底栏滑入时采样窗口错位到屏幕外，只有
+ * 顶部一条有糊/干脆还是清楚的）。绘制阶段读它，位置变化只让绘制失效，不触发重组。
+ */
+private class GlassPosition {
+    var coords by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
+}
+
+/**
+ * 玻璃材质：取景 + 半透明染色 + 顶部微光 + 1dp 发丝边，内容照常放在里面。
+ *
+ * ## 两种形态，同一块材料
  *
  * 有背景源（`LocalBackdrop`，见 [rememberBackdrop]）且系统支持 `RenderEffect` 时，
- * 这是**磨砂玻璃**：把背后那一段内容糊出来，再压一层很淡的染色。没有源、或 API < 31 时，
- * 退化成**薄纱玻璃**：只透不糊，靠更浓的染色把边界撑住。
+ * 这是**磨砂玻璃**：把背后那一段内容糊出来，再压一层很淡的染色。没有源、在源内部、
+ * 或 API < 31 时，退化成**薄纱玻璃**：只透不糊，靠更浓的染色把边界撑住。
  *
  * 分界不是「新旧」，而是**能不能拿到背后的内容**：`Modifier.blur` 只能糊自己那一层，
  * 玻璃本身是透明的，对它模糊等于糊空气 —— 所以必须先有人把内容录下来（[backdropSource]）。
  *
- * 染色跟着一起变：磨砂玻璃的对比由模糊给，染色只到 [BackdropDefaults.TintFactor]；
+ * 染色跟着一起变：磨砂玻璃的对比由模糊给，染色只到 [GlassDefaults.TintFactor]；
  * 薄纱玻璃没有模糊，染色就得浓。同一个 `role` 在两种设备上是同一块材料的两种厚薄，
  * 不是两种风格。
  *
@@ -45,6 +64,8 @@ import com.liomix.mikomi.core.designsystem.glassColor
  *   比如设置页拖动滑杆时要用草稿值预览。
  *
  * [alpha] 只作用于底色的不透明度：圆角与描边不跟着透，否则一透边框就先消失。
+ * 整块淡入淡出（如顶栏随滚动显现）用 [strength]：它在绘制阶段读取，0 时整块不画，
+ * 模糊也跟着一起淡入，不会先出现一层清晰薄纱再突然变糊。
  *
  * @param blur 要不要拿背后的内容做模糊。卡片默认**不用**：它背后就是页面底色，
  *   糊一块纯色和原样画它是同一张图，却要多一次离屏绘制。将来某张卡压在图上时再打开。
@@ -64,54 +85,116 @@ fun Glass(
     color: Color = Theme.layer.card,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val source = LocalBackdrop.current?.takeIf {
-        blur && !LocalInsideBackdropSource.current && it.enabled && it.recording
-    }
-
-    // 自己的位置：图层记在源的坐标系里，取景要按两者的原点差反向平移。
-    // 只在绘制阶段读它，所以底栏滑动时是「重绘」而不是「重组」
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-    val surface = alpha.coerceIn(0f, 1f)
-    val tint = if (source != null) surface * BackdropDefaults.TintFactor else surface
-    // 越透越亮：底色随 tint 往亮处抬（浅色→白、深色→surfaceBright），
-    // 只降 alpha 会跟页面底色混成发脏的灰
-    val dyed = scheme.glassColor(color, tint)
-    // 微光只在半透时最强：实心不需要，全透也不该留 —— 否则「完全透明」还剩一层白雾
-    val sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.10f * tint * (1f - tint) * 4f),
-        0.45f to Color.Transparent,
+    Glass(
+        alpha = { alpha },
+        modifier = modifier,
+        shape = shape,
+        border = border,
+        blur = blur,
+        color = color,
+        content = content,
     )
+}
+
+/**
+ * 动态强度的 [Glass]：`alpha` 与 `strength` 都在绘制阶段求值，逐帧变化只重绘、不重组。
+ *
+ * @param alpha 染色不透明度；变化只改染色深浅，模糊强度恒定
+ * @param strength 整块强度；0 时整块不画，用于滚动渐显这类整块淡入淡出
+ */
+@Composable
+fun Glass(
+    alpha: () -> Float,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
+    border: Boolean = true,
+    blur: Boolean = true,
+    color: Color = Theme.layer.card,
+    strength: () -> Float = { 1f },
+    content: @Composable BoxScope.() -> Unit = {},
+) {
+    val scheme = MaterialTheme.colorScheme
+    val source = LocalBackdrop.current?.takeIf { blur && !LocalInsideBackdropSource.current }
+    val position = remember { GlassPosition() }
 
     Box(
         modifier = modifier
             .clip(shape)
             .then(
                 if (source != null) {
-                    Modifier
-                        .onGloballyPositioned { coords = it }
-                        .blurredBackdrop(source) { coords }
+                    Modifier.onGloballyPositioned { position.coords = it }
                 } else {
                     Modifier
                 },
             )
-            .background(color = dyed.copy(alpha = tint))
-            .background(brush = sheen)
-            .then(
-                if (border) {
-                    Modifier.border(
-                        width = 1.dp,
-                        // 描边跟着材质一起淡：否则卡片透没了还留一个空心描边框
-                        color = scheme.outlineVariant.copy(alpha = 0.6f * tint),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
-            ),
+            .drawBehind {
+                drawGlass(
+                    scheme = scheme,
+                    shape = shape,
+                    color = color,
+                    alpha = alpha(),
+                    strength = strength(),
+                    border = border,
+                    source = source,
+                    coords = position.coords,
+                )
+            },
         content = content,
     )
+}
+
+/**
+ * 一块玻璃的全部绘制：模糊取景 → 染色 → 微光 → 发丝边。
+ *
+ * 坐标还没就绪（首帧）且需要真模糊时**整块不画**：宁可晚一帧出现，也不画一帧
+ * 「清晰原件 + 薄纱」的半成品再跳成模糊。
+ */
+private fun DrawScope.drawGlass(
+    scheme: ColorScheme,
+    shape: Shape,
+    color: Color,
+    alpha: Float,
+    strength: Float,
+    border: Boolean,
+    source: BackdropState?,
+    coords: LayoutCoordinates?,
+) {
+    val surface = alpha.coerceIn(0f, 1f)
+    val presence = strength.coerceIn(0f, 1f)
+    if (surface <= 0f || presence <= 0f) return
+
+    val canBlur = source != null && source.enabled && source.recording
+    val tint = if (canBlur) surface * GlassDefaults.TintFactor else surface
+    val dyed = scheme.glassColor(color, tint)
+    val sheen = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = GlassDefaults.SheenAlpha * tint * (1f - tint) * 4f),
+        0.45f to Color.Transparent,
+    )
+
+    // 整块淡入淡出：模糊、染色、高光、边一起乘强度，而不是只淡染色
+    val fadeLayer = presence < 1f
+    if (fadeLayer) {
+        drawContext.canvas.saveLayer(
+            Rect(0f, 0f, size.width, size.height),
+            Paint().apply { this.alpha = presence },
+        )
+    }
+    if (canBlur && !drawBackdrop(source!!, coords)) {
+        if (fadeLayer) drawContext.canvas.restore()
+        return
+    }
+
+    drawRect(color = dyed.copy(alpha = tint))
+    drawRect(brush = sheen)
+    if (border) {
+        drawOutline(
+            outline = shape.createOutline(size, layoutDirection, this),
+            color = scheme.outlineVariant.copy(alpha = GlassDefaults.BorderAlpha * tint),
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
+
+    if (fadeLayer) drawContext.canvas.restore()
 }
 
 /**
@@ -135,8 +218,9 @@ fun Glass(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val layer = Theme.layer
+    val alpha = Theme.glass.alphaOf(role)
     Glass(
-        alpha = Theme.glass.alphaOf(role),
+        alpha = { alpha },
         modifier = modifier,
         shape = shape,
         border = border,

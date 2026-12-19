@@ -107,7 +107,7 @@ object Theme {
     val motion: Motion
         @Composable @ReadOnlyComposable get() = LocalMotion.current
 
-    /** 层令牌：`Theme.layer.barBlurRadius` / `.barBlurAlpha` */
+    /** 层令牌：各层底色，见 `Layer` */
     val layer: Layer
         @Composable @ReadOnlyComposable get() = LocalLayer.current
 }

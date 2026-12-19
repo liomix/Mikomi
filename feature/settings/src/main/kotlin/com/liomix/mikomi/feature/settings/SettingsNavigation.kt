@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.settings
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.feature.settings.appearance.HomeCarouselSetting
+import com.liomix.mikomi.feature.settings.appearance.HomeDisplaySetting
 import com.liomix.mikomi.feature.settings.appearance.ThemeSetting
 import kotlinx.serialization.Serializable
 
@@ -13,20 +13,20 @@ data object SettingsRoute
 @Serializable
 data object ThemeRoute
 
-/** 设置的二级页：轮播图。 */
+/** 设置的二级页：首页显示（顶栏、轮播图）。 */
 @Serializable
-data object HomeCarouselSettingRoute
+data object HomeDisplaySettingRoute
 
 fun NavGraphBuilder.settingsSection(
     onBack: () -> Unit,
     onOpenTheme: () -> Unit,
-    onOpenHomeCarouselSetting: () -> Unit,
+    onOpenHomeDisplaySetting: () -> Unit,
 ) {
     composable<SettingsRoute> {
         SettingsScreen(
             onBack = onBack,
             onOpenTheme = onOpenTheme,
-            onOpenHomeCarouselSetting = onOpenHomeCarouselSetting,
+            onOpenHomeDisplaySetting = onOpenHomeDisplaySetting,
         )
     }
 }
@@ -39,10 +39,10 @@ fun NavGraphBuilder.themeSection(
     }
 }
 
-fun NavGraphBuilder.homeCarouselSettingSection(
+fun NavGraphBuilder.homeDisplaySettingSection(
     onBack: () -> Unit,
 ) {
-    composable<HomeCarouselSettingRoute> {
-        HomeCarouselSetting(onBack = onBack)
+    composable<HomeDisplaySettingRoute> {
+        HomeDisplaySetting(onBack = onBack)
     }
 }

@@ -44,6 +44,7 @@ class UserSettingsRepository @Inject constructor(
                 barTransparency = preferences[Keys.BAR_TRANSPARENCY] ?: 0,
                 blurStrength = preferences[Keys.BLUR_STRENGTH] ?: 50,
                 hideCarouselTitle = preferences[Keys.HIDE_CAROUSEL_TITLE] ?: true,
+                showTopBarControlsOnScroll = preferences[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] ?: true,
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),
                 subtitleLanguage = preferences[Keys.SUBTITLE_LANGUAGE] ?: "zh-Hans",
                 preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
@@ -85,6 +86,10 @@ class UserSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.HIDE_CAROUSEL_TITLE] = hide }
     }
 
+    suspend fun setShowTopBarControlsOnScroll(show: Boolean) {
+        dataStore.edit { it[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] = show }
+    }
+
     suspend fun setPreferredQuality(quality: VideoQuality) {
         dataStore.edit { it[Keys.QUALITY] = quality.name }
     }
@@ -104,6 +109,7 @@ class UserSettingsRepository @Inject constructor(
         val BAR_TRANSPARENCY = intPreferencesKey("bar_transparency")
         val BLUR_STRENGTH = intPreferencesKey("blur_strength")
         val HIDE_CAROUSEL_TITLE = booleanPreferencesKey("hide_carousel_title")
+        val SHOW_TOP_BAR_CONTROLS_ON_SCROLL = booleanPreferencesKey("show_top_bar_controls_on_scroll")
         val QUALITY = stringPreferencesKey("preferred_quality")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")

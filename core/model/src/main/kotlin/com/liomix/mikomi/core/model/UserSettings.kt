@@ -19,6 +19,8 @@ data class UserSettings(
     val blurStrength: Int = 50,
     /** 轮播图隐藏标题，默认开启 */
     val hideCarouselTitle: Boolean = true,
+    /** 上划显示顶栏控件：默认开启，顶栏模糊后才显示头像和搜索框 */
+    val showTopBarControlsOnScroll: Boolean = true,
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,

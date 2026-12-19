@@ -46,6 +46,7 @@ class HomeViewModel @Inject constructor(
             carousel = carouselList,
             trending = homeAnime.items,
             hideCarouselTitle = settings.hideCarouselTitle,
+            showTopBarControlsOnScroll = settings.showTopBarControlsOnScroll,
             isRefreshing = refreshing,
             endReached = homeAnime.endReached,
             isLoadingMore = loadingMore,

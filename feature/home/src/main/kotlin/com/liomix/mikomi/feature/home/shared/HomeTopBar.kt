@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -56,6 +57,11 @@ private const val ImageHintAlpha = 0.85f
  *
  * 中间过程由调用方按滚动进度逐帧给 `solid`，两端是同一条材质线的两个位置，不是到某一帧硬切。
  *
+ * ## 上划显示顶栏控件
+ * [showControlsOnScroll] 开启时，头像与搜索框直接跟 `solid` 同一条进度走：顶栏透明时完全隐藏，
+ * 顶栏开始出现毛玻璃时一起淡入、完全模糊时完全显现 —— 不另设阈值，也不到某一帧硬切。
+ * 隐藏时点击一并关掉，避免点到看不见的控件；关闭该设置则控件常驻。
+ *
  * ## 安全区与毛玻璃由宿主管
  * 状态栏与横屏挖孔由 `BlurredTopBar` 统一避让，本组件只排控件这一行；
  * 底部留 [HomeTopBarDefaults.ScrimTail]，让毛玻璃底边不贴着按钮底线。
@@ -67,10 +73,13 @@ fun HomeTopBar(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
     solid: Float = 0f,
+    showControlsOnScroll: Boolean = true,
     searchHint: String = "搜索番剧",
 ) {
     val scheme = MaterialTheme.colorScheme
     val progress = solid.coerceIn(0f, 1f)
+    val controlsAlpha = if (showControlsOnScroll) progress else 1f
+    val controlsEnabled = controlsAlpha > 0f
     val glassColor = lerp(Color.White, Theme.layer.overlay, progress)
     val glassAlpha = ImageGlassAlpha + (GlassSpec.OverlayAlpha - ImageGlassAlpha) * progress
     val contentColor = lerp(Color.White, scheme.onSurfaceVariant, progress)
@@ -79,6 +88,7 @@ fun HomeTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(controlsAlpha)
             .padding(
                 start = Theme.spacing.lg,
                 end = Theme.spacing.lg,
@@ -95,7 +105,7 @@ fun HomeTopBar(
             // 点击挂在头像外面一层：头像自己只负责圆形裁切、默认图与毛玻璃外圈
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onProfileClick),
+                .clickable(enabled = controlsEnabled, role = Role.Button, onClick = onProfileClick),
             glass = true,
             // 与搜索入口同一块会随 solid 过渡的材质：浮在图上白玻璃，压住正文后退回配色容器
             glassColor = glassColor,
@@ -110,6 +120,7 @@ fun HomeTopBar(
             glassAlpha = glassAlpha,
             contentColor = contentColor,
             hintColor = hintColor,
+            enabled = controlsEnabled,
             onClick = onSearchClick,
             modifier = Modifier.weight(1f),
         )
@@ -129,6 +140,7 @@ private fun SearchEntry(
     glassAlpha: Float,
     contentColor: Color,
     hintColor: Color,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -136,7 +148,7 @@ private fun SearchEntry(
         modifier = modifier
             .height(HomeTopBarDefaults.Height)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
         Glass(
             alpha = glassAlpha,

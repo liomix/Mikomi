@@ -52,6 +52,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setHideCarouselTitle(hide) }
     }
 
+    fun setShowTopBarControlsOnScroll(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowTopBarControlsOnScroll(show) }
+    }
+
     fun setQuality(quality: VideoQuality) {
         viewModelScope.launch { settingsRepository.setPreferredQuality(quality) }
     }

@@ -220,6 +220,7 @@ fun HomeScreen(
                 bar = {
                     HomeTopBarHost(
                         solid = topBarSolid,
+                        showControlsOnScroll = state.showTopBarControlsOnScroll,
                         onProfileClick = onProfileClick,
                     )
                 },
@@ -289,12 +290,14 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBarHost(
     solid: State<Float>,
+    showControlsOnScroll: Boolean,
     onProfileClick: () -> Unit,
 ) {
     HomeTopBar(
         onSearchClick = {},
         onProfileClick = onProfileClick,
         solid = solid.value,
+        showControlsOnScroll = showControlsOnScroll,
     )
 }
 

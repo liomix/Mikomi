@@ -21,7 +21,7 @@ import com.liomix.mikomi.feature.settings.shared.SettingSubCard
 
 /**
  * 设置页：最上面是「账号」卡片，其下是「外观与交互」大卡片，
- * 大卡片内部纵列「主题」「轮播图」两个子入口（不再套子卡片）。
+ * 大卡片内部纵列「主题」「首页显示」两个子入口（不再套子卡片）。
  *
  * 版面直接写在这里（不再有 Content 中间层）：标题与「账号」卡片的标题左对齐，
  * 每个入口是一行「彩色图标块 + 标题说明」，点整行进各自的二级设置页。
@@ -30,7 +30,7 @@ import com.liomix.mikomi.feature.settings.shared.SettingSubCard
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenTheme: () -> Unit,
-    onOpenHomeCarouselSetting: () -> Unit,
+    onOpenHomeDisplaySetting: () -> Unit,
     onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -85,10 +85,10 @@ fun SettingsScreen(
                         subtitle = "配色、明暗与玻璃材质",
                     )
                     SettingSubCard(
-                        title = "轮播图",
-                        icon = IconSource.Carousel,
-                        onClick = onOpenHomeCarouselSetting,
-                        subtitle = "隐藏标题等显示选项",
+                        title = "首页显示",
+                        icon = IconSource.Home,
+                        onClick = onOpenHomeDisplaySetting,
+                        subtitle = "顶栏、轮播图等显示选项",
                         iconContainerColor = MaterialTheme.colorScheme.tertiary,
                         iconContentColor = MaterialTheme.colorScheme.onTertiary,
                     )

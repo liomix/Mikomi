@@ -41,8 +41,11 @@ object HomeTopBarDefaults {
     val ScrimTail = 8.dp
 }
 
-/** 浮在轮播上时的玻璃不透明度：压在封面上，透一点才像浮着的控件 */
-private const val ImageGlassAlpha = 0.62f
+/**
+ * 浮在轮播上时的玻璃染色不透明度：压在封面上，透一点才像浮着的控件。
+ * 原本 0.62 经真玻璃 TintFactor 0.6 折算后是 0.372；现在透明度直接就是染色不透明度，取等效值。
+ */
+private const val ImageGlassAlpha = 0.372f
 
 /** 浮在轮播上时提示文字的不透明度：白字全实会在亮封面上更抢眼 */
 private const val ImageHintAlpha = 0.85f

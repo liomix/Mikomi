@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.liomix.mikomi.core.datastore.di.ApplicationScope
 import com.liomix.mikomi.core.model.DefaultAccentHue
+import com.liomix.mikomi.core.model.DefaultBlurRadius
+import com.liomix.mikomi.core.model.MaxBlurRadius
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.UserSettings
 import com.liomix.mikomi.core.model.VideoQuality
@@ -41,8 +43,14 @@ class UserSettingsRepository @Inject constructor(
                 themeMode = preferences[Keys.THEME_MODE].toThemeMode(),
                 accentHue = preferences[Keys.ACCENT_HUE] ?: DefaultAccentHue,
                 cardTransparency = preferences[Keys.CARD_TRANSPARENCY] ?: 0,
-                barTransparency = preferences[Keys.BAR_TRANSPARENCY] ?: 0,
-                blurStrength = preferences[Keys.BLUR_STRENGTH] ?: 50,
+                barTransparency = preferences[Keys.BAR_TRANSPARENCY] ?: 40,
+                // 旧版存的是 0..100 的「磨砂强度」（50 → 12dp）：没写过新键时按比例迁过来
+                blurRadius = preferences[Keys.BLUR_RADIUS]
+                    ?: preferences[Keys.BLUR_STRENGTH]?.let {
+                        (it.coerceIn(0, 100) / 50f * DefaultBlurRadius).toInt()
+                    }
+                    ?: DefaultBlurRadius,
+                simulatedScrim = preferences[Keys.SIMULATED_SCRIM] ?: 95,
                 hideCarouselTitle = preferences[Keys.HIDE_CAROUSEL_TITLE] ?: true,
                 showTopBarControlsOnScroll = preferences[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] ?: true,
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),
@@ -77,10 +85,15 @@ class UserSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.BAR_TRANSPARENCY] = percent.coerceIn(0, 100) }
     }
 
-    /** 磨砂强度同样只存 0..100 */
-    suspend fun setBlurStrength(percent: Int) {
-        dataStore.edit { it[Keys.BLUR_STRENGTH] = percent.coerceIn(0, 100) }
+    /** 实时毛玻璃的模糊半径：只存 0..MaxBlurRadius 的 dp 整数 */
+    suspend fun setBlurRadius(radius: Int) {
+        dataStore.edit { it[Keys.BLUR_RADIUS] = radius.coerceIn(0, MaxBlurRadius) }
     }
+
+    suspend fun setSimulatedScrim(percent: Int) {
+        dataStore.edit { it[Keys.SIMULATED_SCRIM] = percent.coerceIn(0, 100) }
+    }
+
 
     suspend fun setHideCarouselTitle(hide: Boolean) {
         dataStore.edit { it[Keys.HIDE_CAROUSEL_TITLE] = hide }
@@ -107,6 +120,9 @@ class UserSettingsRepository @Inject constructor(
         val ACCENT_HUE = intPreferencesKey("accent_hue")
         val CARD_TRANSPARENCY = intPreferencesKey("card_transparency")
         val BAR_TRANSPARENCY = intPreferencesKey("bar_transparency")
+        val BLUR_RADIUS = intPreferencesKey("blur_radius")
+        val SIMULATED_SCRIM = intPreferencesKey("simulated_scrim")
+        /** 旧版键：只用于迁移，不再写入 */
         val BLUR_STRENGTH = intPreferencesKey("blur_strength")
         val HIDE_CAROUSEL_TITLE = booleanPreferencesKey("hide_carousel_title")
         val SHOW_TOP_BAR_CONTROLS_ON_SCROLL = booleanPreferencesKey("show_top_bar_controls_on_scroll")

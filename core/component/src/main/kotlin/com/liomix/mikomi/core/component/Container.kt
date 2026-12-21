@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
 
 /**
@@ -44,14 +45,14 @@ import com.liomix.mikomi.core.designsystem.Theme
  *
  * 通栏行的圆角不用自己裁：`Container` 已经按 [shape] 剪过，水波纹到边上自然跟着圆角走。
  *
- * @param alpha 玻璃底色的不透明度，默认跟随设置；卡片是假玻璃，可以一路透到 0
+ * 卡片走 `GlassRole.Card`：假玻璃（不取景）、透明度跟设置走，可以一路透到 0。
+ *
  * @param contentPadding 卡片给内容的内边距。子项要自己管内边距时必须传 `PaddingValues()`
  */
 @Composable
 fun Container(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
-    alpha: Float = Theme.glass.cardAlpha,
     contentPadding: PaddingValues = PaddingValues(Theme.spacing.lg),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -68,7 +69,7 @@ fun Container(
             ),
     ) {
         // 卡片背后是页面底色：糊一块纯色和原样画它是同一张图，不值得每张卡多一次离屏
-        Glass(alpha = alpha, modifier = Modifier.matchParentSize(), shape = shape, blur = false)
+        Glass(role = GlassRole.Card, modifier = Modifier.matchParentSize(), shape = shape)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }

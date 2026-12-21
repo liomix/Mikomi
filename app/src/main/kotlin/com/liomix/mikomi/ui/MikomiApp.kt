@@ -41,17 +41,14 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.liomix.mikomi.core.component.LocalBackdrop
-import com.liomix.mikomi.core.component.LocalInsideBackdropSource
+import com.liomix.mikomi.core.component.BackdropHost
 import com.liomix.mikomi.core.component.Toast
-import com.liomix.mikomi.core.component.backdropSource
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
-import com.liomix.mikomi.core.designsystem.GlassDefaults
 import com.liomix.mikomi.core.designsystem.GlassSpec
 import com.liomix.mikomi.core.designsystem.feedback.Motion
 import com.liomix.mikomi.core.designsystem.Theme
@@ -162,16 +159,19 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
         }
     }
 
+    // 透明度 / 磨砂强度换算成玻璃档位这一步属于设计系统的规则，这里只递百分数
+    val glass = GlassSpec.from(
+        cardTransparency = settings.cardTransparency,
+        barTransparency = settings.barTransparency,
+        blurRadius = settings.blurRadius,
+        simulatedScrim = settings.simulatedScrim,
+    )
     CompositionLocalProvider(LocalDayNightSwitch provides switcher) {
         Box(modifier = Modifier.fillMaxSize()) {
             Theme(
                 themeMode = settings.themeMode,
                 hue = settings.accentHue,
-                // 透明度换算成玻璃档位这一步属于设计系统的规则，这里只递百分数
-                glass = GlassSpec.from(
-                    cardTransparency = settings.cardTransparency,
-                    barTransparency = settings.barTransparency,
-                ),
+                glass = glass,
             ) {
                 SystemBarAppearance()
                 Box(
@@ -185,7 +185,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                         }
                     },
                 ) {
-                    AppNavigation(blurStrength = settings.blurStrength)
+                    AppNavigation()
                 }
             }
             reveal?.let { state ->
@@ -220,7 +220,7 @@ private fun SystemBarAppearance() {
 }
 
 @Composable
-private fun AppNavigation(blurStrength: Int) {
+private fun AppNavigation() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -258,15 +258,15 @@ private fun AppNavigation(blurStrength: Int) {
     }
 
     // 背景源：内容录一份，浮层的玻璃从里面取自己背后那一段。
+    // 模糊半径取「实时毛玻璃」设置，和顶栏同一份 Theme.glass；
     // 低版本（< 31）`enabled` 自动为 false，玻璃退回原来的样子，连录制都跳过
-    val backdrop = rememberBackdrop(blurRadius = GlassDefaults.blurRadiusFor(blurStrength))
+    val backdrop = rememberBackdrop(blurRadius = Theme.glass.blurRadius)
 
     // ## 返回键：一级页接管，二级页照旧 popBackStack
     // 一次一级页的返回只做一件事：先「把底栏还给你」，再说「再按一次退出」，最后才真的走。
     val toast = rememberToastState()
     val activity = LocalActivity.current
     CompositionLocalProvider(
-        LocalBackdrop provides backdrop,
         LocalBottomBarInset provides bottomBarInset(showBar),
     ) {
         // 内容铺满整个窗口：状态栏、刘海、手势条由各页自己避让。
@@ -275,18 +275,16 @@ private fun AppNavigation(blurStrength: Int) {
         // 地图页顶部那条灰底就是这么来的（`Scaffold` 的底色露在状态栏那条，
         // 因为 NavHost 被整体下移，地图永远从状态栏下方开始）。
         // 普通页面交给 `BaseLayout` 统一避让，地图、播放这类整屏页自己决定避不避。
-        Box(
+        BackdropHost(
+            state = backdrop,
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-        ) {
-            CompositionLocalProvider(LocalInsideBackdropSource provides true) {
+            content = {
                 NavHost(
                     navController = navController,
                     startDestination = HomeRoute,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .backdropSource(backdrop),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     homeSection(
                         onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
@@ -337,74 +335,75 @@ private fun AppNavigation(blurStrength: Int) {
                     themeSection(onBack = backFrom(ThemeRoute))
                     homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
                 }
-            }
-
-            // ## 返回键只有一个决定者
-            // 这条必须写在 `NavHost` **之后**：`BackHandler` 是后注册者优先，
-            // 写在前面会被导航库那条（首页 → 巡礼页时返回栈有两层，它是启用的）先吃掉，
-            // 表现为「在巡礼页按返回，直接跳回首页」。
-            // 代价是巡礼页自己的「先收起搜索」抢不到 —— 所以它用 [mapTakesBack] 让宿主让开，
-            // 那一小段时间由页面全权处理。
-            DisposableEffect(navController) {
-                navController.enableOnBackPressed(false)
-                onDispose { navController.enableOnBackPressed(true) }
-            }
-            BackHandler(enabled = !mapTakesBack) {
-                when {
-                    // 二级页：这一下就是退出这一页
-                    !isTopLevel -> navController.popBackStack()
-                    // 底栏藏着：不是「要退出」，是「让我先看见壳」。走和指示器**同一条路** ——
-                    // 都是「看一眼就走」，两秒后自己收回去，不会留在屏幕上
-                    !showBar -> barPeek = true
-                    // 提示还挂在屏幕上 = 「已经提醒过一次了」。用**提示自己的可见性**当窗口，
-                    // 而不是另开一个计时器：两个计时器一定会错位（提示还在、窗口已经过了，
-                    // 于是又弹一次，永远退不出去）
-                    toast.isVisible -> {
-                        toast.dismiss()
-                        activity?.finish()
-                    }
-                    else -> toast.show(EXIT_HINT)
+            },
+            overlay = {
+                // ## 返回键只有一个决定者
+                // 这条必须写在 `NavHost` **之后**：`BackHandler` 是后注册者优先，
+                // 写在前面会被导航库那条（首页 → 巡礼页时返回栈有两层，它是启用的）先吃掉，
+                // 表现为「在巡礼页按返回，直接跳回首页」。
+                // 代价是巡礼页自己的「先收起搜索」抢不到 —— 所以它用 [mapTakesBack] 让宿主让开，
+                // 那一小段时间由页面全权处理。
+                DisposableEffect(navController) {
+                    navController.enableOnBackPressed(false)
+                    onDispose { navController.enableOnBackPressed(true) }
                 }
-            }
-
-            // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，
-            // 玻璃也就永远透不出「从底下过去的东西」。各页该留的底边留白由 LocalBottomBarInset 给
-            //
-            // 滑走 / 滑回，**只滑不淡**。淡入会给内容套一层带 alpha 的离屏图层，
-            // 而底栏自身带投影 —— 投影是画在节点边界之外的，落进那层就被裁到边界、逐帧重裁，
-            // 看起来就是「阴影在闪」。滑是布局偏移（`SlideModifier`），不建图层，投影原样跟手。
-            //
-            // `LocalBottomBarInset` 不跟着动画：那是内容留白，逐帧改会让列表每帧重新测量
-            AnimatedVisibility(
-                visible = showBar,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                // 浮层只滑不淡：淡入要离屏图层，会把画在节点边界之外的投影逐帧裁掉
-                enter = slideInVertically(tween(Theme.motion.standardMs)) { it },
-                exit = slideOutVertically(tween(Theme.motion.standardMs)) { it },
-            ) {
-                BottomNavigationBar(
-                    items = TopLevelDestination.items,
-                    selectedIndex = topLevelIndex,
-                    onSelect = { index ->
-                        navController.navigate(TopLevelDestination.entries[index].route) {
-                            // 回到起始页再切 Tab，避免返回栈无限堆叠
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                BackHandler(enabled = !mapTakesBack) {
+                    when {
+                        // 二级页：这一下就是退出这一页
+                        !isTopLevel -> navController.popBackStack()
+                        // 底栏藏着：不是「要退出」，是「让我先看见壳」。走和指示器**同一条路** ——
+                        // 都是「看一眼就走」，两秒后自己收回去，不会留在屏幕上
+                        !showBar -> barPeek = true
+                        // 提示还挂在屏幕上 = 「已经提醒过一次了」。用**提示自己的可见性**当窗口，
+                        // 而不是另开一个计时器：两个计时器一定会错位（提示还在、窗口已经过了，
+                        // 于是又弹一次，永远退不出去）
+                        toast.isVisible -> {
+                            toast.dismiss()
+                            activity?.finish()
                         }
-                    },
-                )
-            }
+                        else -> toast.show(EXIT_HINT)
+                    }
+                }
 
-            // 退出提示浮在底栏**上方**：`LocalBottomBarInset` 就是「底栏占了多少」，
-            // 栏在时它让开，栏不在时它落回手势条上面 —— 不用这里再判断一次显隐
-            Toast(
-                state = toast,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = LocalBottomBarInset.current + Theme.spacing.md),
-            )
-        }
+                // 底栏浮在内容上面，不占 Scaffold 的 bottomBar 槽：占了视口就被收窄，
+                // 玻璃也就永远透不出「从底下过去的东西」。各页该留的底边留白由 LocalBottomBarInset 给
+                //
+                // 滑走 / 滑回，**只滑不淡**。淡入会给内容套一层带 alpha 的离屏图层，
+                // 而底栏自身带投影 —— 投影是画在节点边界之外的，落进那层就被裁到边界、逐帧重裁，
+                // 看起来就是「阴影在闪」。滑是布局偏移（`SlideModifier`），不建图层，投影原样跟手。
+                //
+                // `LocalBottomBarInset` 不跟着动画：那是内容留白，逐帧改会让列表每帧重新测量
+                AnimatedVisibility(
+                    visible = showBar,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    // 浮层只滑不淡：淡入要离屏图层，会把画在节点边界之外的投影逐帧裁掉
+                    enter = slideInVertically(tween(Theme.motion.standardMs)) { it },
+                    exit = slideOutVertically(tween(Theme.motion.standardMs)) { it },
+                ) {
+                    BottomNavigationBar(
+                        items = TopLevelDestination.items,
+                        selectedIndex = topLevelIndex,
+                        onSelect = { index ->
+                            navController.navigate(TopLevelDestination.entries[index].route) {
+                                // 回到起始页再切 Tab，避免返回栈无限堆叠
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                }
+
+                // 退出提示浮在底栏**上方**：`LocalBottomBarInset` 就是「底栏占了多少」，
+                // 栏在时它让开，栏不在时它落回手势条上面 —— 不用这里再判断一次显隐
+                Toast(
+                    state = toast,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = LocalBottomBarInset.current + Theme.spacing.md),
+                )
+            },
+        )
     }
 }

@@ -44,9 +44,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setBarTransparency(percent) }
     }
 
-    fun setBlurStrength(percent: Int) {
-        viewModelScope.launch { settingsRepository.setBlurStrength(percent) }
+    fun setBlurRadius(radius: Int) {
+        viewModelScope.launch { settingsRepository.setBlurRadius(radius) }
     }
+
+    fun setSimulatedScrim(percent: Int) {
+        viewModelScope.launch { settingsRepository.setSimulatedScrim(percent) }
+    }
+
 
     fun setHideCarouselTitle(hide: Boolean) {
         viewModelScope.launch { settingsRepository.setHideCarouselTitle(hide) }

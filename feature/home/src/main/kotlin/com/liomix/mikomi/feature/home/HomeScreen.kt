@@ -223,6 +223,7 @@ fun HomeScreen(
             ) {
                 BlurredTopBar(
                     modifier = Modifier.fillMaxSize(),
+                    // 模糊半径跟主题走：设置里的实时毛玻璃 · 磨砂强度
                     // 头图型的页面：内容从 y = 0 开始，顶栏是浮在上面的一层，不需要让位
                     reserveSpace = false,
                     barAlpha = { topBarSolid.value },

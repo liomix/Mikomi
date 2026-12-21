@@ -154,6 +154,8 @@ private fun Modifier.progressGestures(
                 },
                 // 松手才轮到落盘：拖动过程中每一次位移都写设置，是整个 App 被重组的源头
                 onDragEnd = { onFinished.value?.invoke() },
+                // 手势被系统打断/取消时同样按「结束」处理，否则草稿和预览会一直停在拖动中
+                onDragCancel = { onFinished.value?.invoke() },
             )
         }
 }

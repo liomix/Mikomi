@@ -8,15 +8,26 @@ package com.liomix.mikomi.core.model
  */
 const val DefaultAccentHue = 165
 
+/** 实时毛玻璃的默认模糊半径（dp），对应参考顶栏的 12dp */
+const val DefaultBlurRadius = 12
+
+/** 实时毛玻璃的模糊半径上限（dp）：默认为两倍 */
+const val MaxBlurRadius = 24
+
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.System,
     val accentHue: Int = DefaultAccentHue,
     /** 卡片玻璃的透明度，0..100，越大越透 */
     val cardTransparency: Int = 0,
-    /** 底栏玻璃的透明度，0..100，越大越透 */
-    val barTransparency: Int = 0,
-    /** 磨砂强度，0..100。0 = 不糊（只剩薄纱），越大背后的内容越糊 */
-    val blurStrength: Int = 50,
+    /**
+     * 实时毛玻璃（底栏、顶栏）的透明度，0..100：0 = 完全不透明，100 = 完全透明。
+     * 默认 40 → 染色不透明度 0.6，保留磨砂玻璃透出模糊底色的观感
+     */
+    val barTransparency: Int = 40,
+    /** 实时毛玻璃的模糊半径（dp），0 = 不糊（只剩薄纱），默认 12dp */
+    val blurRadius: Int = DefaultBlurRadius,
+    /** 模拟毛玻璃的底色不透明度，0..100（参考顶栏假毛玻璃 LegacyScrimAlpha = 0.95） */
+    val simulatedScrim: Int = 95,
     /** 轮播图隐藏标题，默认开启 */
     val hideCarouselTitle: Boolean = true,
     /** 上划显示顶栏控件：默认开启，顶栏模糊后才显示头像和搜索框 */

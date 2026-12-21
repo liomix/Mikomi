@@ -1,8 +1,12 @@
 package com.liomix.mikomi.core.component
 
 import android.os.Build
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -15,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -187,22 +192,80 @@ fun Modifier.backdropSource(
     }
 
 /**
+ * 一块玻璃此刻背后的取景结果：**真毛玻璃与假毛玻璃的分界就在这里**。
+ *
+ * - [Ready]：背后内容可用 —— 真毛玻璃（模糊 + 打折染色）
+ * - [Pending]：源可用但坐标还没就绪 —— 先整块不画，下一帧再取景，不画半成品
+ * - [Unavailable]：没有源 / 被抑制 / 低版本 —— 假毛玻璃（薄纱：满染色 + 微光 + 描边）
+ */
+internal sealed interface BackdropSample {
+    data object Unavailable : BackdropSample
+    data object Pending : BackdropSample
+
+    /** 可取景：平移量已经把「我」换算进源的坐标系 */
+    class Ready(val offset: Offset, val layer: GraphicsLayer) : BackdropSample
+}
+
+/**
+ * 问这块源此刻能不能给玻璃取景。
+ *
+ * 「为什么今天没模糊」只在这里回答一次 —— 以前这段判断散在 Glass 与取景绘制里三处，
+ * 一边读 `enabled` / `recording`，一边再读 `root` 与坐标。
+ */
+internal fun BackdropState.sample(mine: LayoutCoordinates?): BackdropSample {
+    if (!enabled || !recording) return BackdropSample.Unavailable
+    val root = root ?: return BackdropSample.Pending
+    if (mine == null || !root.isAttached || !mine.isAttached) return BackdropSample.Pending
+    return BackdropSample.Ready(root.localPositionOf(mine), layer)
+}
+
+/**
  * 把源里「我背后那一段」画出来。
  *
  * 图层是在源的坐标系里录的（原点 = 内容左上角），所以要按自己的原点反向平移；
  * 平移到同一坐标系之后，超出自身边界的那部分已经被玻璃的 clip(shape) 裁掉了 —— 取景就是裁剪。
- *
- * @return false = 源或自己的坐标还没就绪（首帧），调用方应整块不画，别画一帧没糊的纱
  */
-internal fun DrawScope.drawBackdrop(
-    source: BackdropState,
-    mine: LayoutCoordinates?,
-): Boolean {
-    val root = source.root ?: return false
-    if (mine == null || !root.isAttached || !mine.isAttached) return false
-    val offset = root.localPositionOf(mine)
-    translate(-offset.x, -offset.y) {
-        drawLayer(source.layer)
+internal fun DrawScope.drawBackdrop(sample: BackdropSample.Ready) {
+    translate(-sample.offset.x, -sample.offset.y) {
+        drawLayer(sample.layer)
     }
-    return true
+}
+
+/**
+ * 背景源宿主：把 [content] 录给浮在上面的玻璃取景，[overlay] 里的玻璃自动是真毛玻璃。
+ *
+ * 页面级顶栏（`BlurredTopBar`）和全局底栏宿主（`MikomiApp`）都用它 ——
+ * 「提供源、把内容标成源内部、给覆盖层解除标记」这三件事只写一次，
+ * 不再每个宿主各自拼一遍两个 CompositionLocalProvider 与 `backdropSource`。
+ *
+ * @param active 此刻有没有玻璃要取景，false 时整帧跳过录制
+ * @param overlay 浮在内容之上、可以取景的覆盖层
+ * @param content 被录进源的内容（通常整页）
+ */
+@Composable
+fun BackdropHost(
+    state: BackdropState,
+    modifier: Modifier = Modifier,
+    active: () -> Boolean = { true },
+    overlay: @Composable BoxScope.() -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalBackdrop provides state) {
+        Box(modifier = modifier) {
+            // 被录的内容：标成源内部，里面的玻璃不做取景（否则自己录自己）
+            CompositionLocalProvider(LocalInsideBackdropSource provides true) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .backdropSource(state, active),
+                ) {
+                    content()
+                }
+            }
+            // 覆盖层：浮在源之上，允许取景
+            CompositionLocalProvider(LocalInsideBackdropSource provides false) {
+                overlay()
+            }
+        }
+    }
 }

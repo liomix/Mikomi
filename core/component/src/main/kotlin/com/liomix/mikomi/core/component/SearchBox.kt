@@ -67,7 +67,7 @@ object SearchBoxDefaults {
  * ## 玻璃，但用 `Overlay` 档
  * 输入件要的是和别处同一套材质（半透底 + 微光 + 发丝边），但它不该跟着「卡片透明度」一起淡 ——
  * 卡片调到最透时，输入框整块消失不是输入框该有的行为。所以走
- * `Glass(role = GlassRole.Overlay)`：0.92 是常量、跟设置无关，轨道看起来仍是这个 App 的东西，
+ * `Glass(role = GlassRole.Overlay)`：浮层档是常量、跟设置无关，轨道看起来仍是这个 App 的东西，
  * 而不是一块 M3 色板。
  *
  * ## 焦点

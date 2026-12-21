@@ -11,34 +11,30 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.BackdropHost
 import com.liomix.mikomi.core.component.Glass
-import com.liomix.mikomi.core.component.LocalInsideBackdropSource
+import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
-
-/** 顶栏薄纱的染色系数：没有模糊托底，染色要浓才压得住经过的正文；留 0.08 透感不当实心块 */
-private const val TopBarVeilFactor = 0.92f
 
 /** 正文刚越过栏底后，顶栏玻璃渐显完的距离 */
 private val TopBarFadeDistance = 24.dp
 
 /**
- * 顶栏宿主：整条栏是一块边界清晰的矩形薄纱玻璃，不做底边渐隐（会发雾）。
+ * 真毛玻璃顶栏宿主：整条栏是一块边界清晰的矩形玻璃，不做底边渐隐（会发雾）。
  *
- * 它只管「栏怎么浮在滚动内容上并铺一层薄纱」：栏内放什么由 [bar] 槽位决定 ——
+ * 它只管「栏怎么浮在滚动内容上并糊背后」：栏内放什么由 [bar] 槽位决定 ——
  * 常规页放 [TopBar]，首页、个人页放自己的顶栏内容（各自 feature 的 shared/ 里）。
  * **玻璃与安全区避让只在这里做一次**：栏内容不要自己画模糊底、也不要自己加状态栏内缩。
  *
@@ -61,13 +57,18 @@ private val TopBarFadeDistance = 24.dp
  * 玻璃必须盖到状态栏后面，而控件必须避开状态栏与横屏挖孔：两者同时成立只能由宿主统一做 ——
  * 外层玻璃盒子的高度含安全区（[barHeight] 也含），内层内容盒按 `safeDrawing(Top + Horizontal)` 让位。
  *
- * ## 假毛玻璃：不取景、不录制
- * 顶栏用**薄纱玻璃**（[Glass] 的 `blur = false`）：半透明染色 + 顶部微光，不录整页内容给顶栏糊，
- * 也就没有页面级 [BackdropState] 的逐帧录制开销。真毛玻璃留给底栏这类少量浮层 ——
- * 两者是同一个 [Glass] 材质的两条路径（取不取景），不是两套组件。
- * 栏内的玻璃（首页搜索、头像毛玻璃圈）也压成薄纱，整条顶栏材质一致。
+ * ## 页面级背景源
+ * 顶栏取景走一份页面级背景源（与底栏的全局源互相独立）；栏内的玻璃（首页搜索、头像毛玻璃圈）
+ * 也取这份源，整条栏是同一块真毛玻璃。
+ * 停在顶部、顶栏全透明时不录（`strength > 0` 才录）；首帧还没量到顶栏高度时也暂不录。
  *
- * @param barColor 薄纱染色的底色，默认页面底色 [Theme.layer.base]（才不会出现栏与页的色差）
+ * ## 材质走统一 [Glass]
+ * 顶栏就是一块普通的 [Glass]：`GlassRole.Bar` 档的透明度、模糊铺底、染色随透明度往亮处抬、
+ * 模糊后补饱和度 —— 和底栏、搜索框、Toast 同一条绘制管线。
+ *
+ * 透明度与模糊半径都取当前主题的 `Theme.glass`（即设置里的「实时毛玻璃」那组），
+ * 与底部导航栏同一份配置，这里不开放单独覆写。
+ *
  * @param scrollState 正文滚动状态；传了才能算出正文是否进入顶栏
  * @param contentGap 正文第一项初始离栏底的距离（上边距 / 头部占位）
  * @param barAlpha 外部直接给这条栏的显隐强度（0..1），给了就替代 `scrollState` 的判断；
@@ -79,7 +80,6 @@ private val TopBarFadeDistance = 24.dp
 @Composable
 fun BlurredTopBar(
     modifier: Modifier = Modifier,
-    barColor: Color = Theme.layer.base,
     scrollState: ScrollState? = null,
     contentGap: Dp = 0.dp,
     barAlpha: (() -> Float)? = null,
@@ -90,7 +90,8 @@ fun BlurredTopBar(
     val density = LocalDensity.current
     val gapPx = with(density) { contentGap.toPx() }
     val fadePx = with(density) { TopBarFadeDistance.toPx() }
-    val veilAlpha = Theme.glass.alphaOf(GlassRole.Bar) * TopBarVeilFactor
+    // 页面级背景源：与底栏共用「实时毛玻璃」的模糊半径
+    val backdrop = rememberBackdrop(Theme.glass.blurRadius)
 
     // 高度必须是状态：测量阶段就算好也没用，内容需要在拿到值后重新组合
     var barHeight by remember { mutableStateOf(0.dp) }
@@ -105,33 +106,27 @@ fun BlurredTopBar(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        // 内容：照常画到屏幕，不录背景源
-        Box(modifier = Modifier.fillMaxSize()) {
-            // 高度未知时先不组合内容，避免 Lazy 列表拿到错误的 contentPadding 后停在顶栏下
-            // 空的顶栏没有高度可等，量到 0 也算量完
-            if (!reserveSpace || barMeasured) content(barHeight)
-        }
-
-        // 顶栏：外层盒子的 bounds 就是玻璃范围与裁剪框（含状态栏，玻璃盖到屏幕顶边）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { size ->
-                    barHeight = with(density) { size.height.toDp() }
-                    barMeasured = true
-                }
-                .clipToBounds(),
-        ) {
-            // 顶栏及其内部控件都在这里压成假毛玻璃：不取全局源，也避免被宿主误接成真取景
-            CompositionLocalProvider(LocalInsideBackdropSource provides true) {
+    BackdropHost(
+        state = backdrop,
+        modifier = modifier.fillMaxSize(),
+        active = { strength() > 0f && barHeight > 0.dp },
+        overlay = {
+            // 顶栏：外层盒子的 bounds 就是玻璃范围与裁剪框（含状态栏，玻璃盖到屏幕顶边）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { size ->
+                        barHeight = with(density) { size.height.toDp() }
+                        barMeasured = true
+                    }
+                    .clipToBounds(),
+            ) {
+                // 透明度、底色与模糊半径全部由 GlassRole.Bar（实时毛玻璃）决定
                 Glass(
-                    alpha = { veilAlpha },
+                    role = GlassRole.Bar,
                     strength = strength,
-                    color = barColor,
                     shape = RectangleShape,
                     border = false,
-                    blur = false,
                     modifier = Modifier.matchParentSize(),
                 )
                 // 控件让开状态栏与横屏挖孔：内缩在玻璃盒子里面，所以玻璃仍盖到屏幕顶边
@@ -147,6 +142,10 @@ fun BlurredTopBar(
                     bar()
                 }
             }
-        }
+        },
+    ) {
+        // 高度未知时先不组合内容，避免 Lazy 列表拿到错误的 contentPadding 后停在顶栏下
+        // 空的顶栏没有高度可等，量到 0 也算量完
+        if (!reserveSpace || barMeasured) content(barHeight)
     }
 }

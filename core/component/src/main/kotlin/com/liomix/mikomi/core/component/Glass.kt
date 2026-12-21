@@ -24,10 +24,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.GlassDefaults
 import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.designsystem.colorOf
+import com.liomix.mikomi.core.designsystem.glassBorder
 import com.liomix.mikomi.core.designsystem.glassColor
+import com.liomix.mikomi.core.designsystem.glassSheen
 
 /**
  * 玻璃自己的坐标。
@@ -52,10 +54,10 @@ private class GlassPosition {
  *
  * 分界不是「新旧」，而是**能不能拿到背后的内容**：`Modifier.blur` 只能糊自己那一层，
  * 玻璃本身是透明的，对它模糊等于糊空气 —— 所以必须先有人把内容录下来（[backdropSource]）。
+ * 能不能取景由 `BackdropState.sample` 统一回答（真 / 等坐标 / 薄纱），这里不再自己判断。
  *
- * 染色跟着一起变：磨砂玻璃的对比由模糊给，染色只到 [GlassDefaults.TintFactor]；
- * 薄纱玻璃没有模糊，染色就得浓。同一个 `role` 在两种设备上是同一块材料的两种厚薄，
- * 不是两种风格。
+ * 两种形态的参数差异都在 designsystem：`glassSheen`、`glassBorder`；染色不透明度直接取
+ * `alpha`（0% 不透明、100% 完全透明，两端严格对齐）。这个文件只按令牌把玻璃画出来。
  *
  * ## 两个入口，按「谁来定多透」分
  * - [Glass] 收 `role`：**大多数情况用这个**，由 [GlassRole] 说明这块表层归哪一档 ——
@@ -114,6 +116,7 @@ fun Glass(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val glass = Theme.glass
     val source = LocalBackdrop.current?.takeIf { blur && !LocalInsideBackdropSource.current }
     val position = remember { GlassPosition() }
 
@@ -137,6 +140,7 @@ fun Glass(
                     border = border,
                     source = source,
                     coords = position.coords,
+                    simulatedScrim = glass.simulatedScrimAlpha,
                 )
             },
         content = content,
@@ -158,16 +162,22 @@ private fun DrawScope.drawGlass(
     border: Boolean,
     source: BackdropState?,
     coords: LayoutCoordinates?,
+    simulatedScrim: Float,
 ) {
     val surface = alpha.coerceIn(0f, 1f)
     val presence = strength.coerceIn(0f, 1f)
     if (surface <= 0f || presence <= 0f) return
 
-    val canBlur = source != null && source.enabled && source.recording
-    val tint = if (canBlur) surface * GlassDefaults.TintFactor else surface
+    // 真 / 假毛玻璃在这里分流：Ready = 取景；Unavailable = 薄纱；Pending = 先整块不画
+    val sample = source?.sample(coords) ?: BackdropSample.Unavailable
+    if (sample is BackdropSample.Pending) return
+    val blurred = sample is BackdropSample.Ready
+
+    // 染色不透明度就是 alpha 本身：透明度 0 = 完全不透明，100 = 完全透明
+    val tint = surface
     val dyed = scheme.glassColor(color, tint)
     val sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = GlassDefaults.SheenAlpha * tint * (1f - tint) * 4f),
+        0f to Color.White.copy(alpha = glassSheen(tint)),
         0.45f to Color.Transparent,
     )
 
@@ -179,17 +189,21 @@ private fun DrawScope.drawGlass(
             Paint().apply { this.alpha = presence },
         )
     }
-    if (canBlur && !drawBackdrop(source!!, coords)) {
-        if (fadeLayer) drawContext.canvas.restore()
-        return
-    }
+    if (sample is BackdropSample.Ready) drawBackdrop(sample)
 
-    drawRect(color = dyed.copy(alpha = tint))
+    // 模拟毛玻璃的底色不透明度只作为底色自身透明度的下限（参考假毛玻璃口径）；
+    // 主题层底色都是不透明的，此时最终不透明度就等于 tint，透明度滑块两端严格对齐
+    val paintAlpha = if (blurred) {
+        tint
+    } else {
+        (tint * maxOf(color.alpha, simulatedScrim)).coerceIn(0f, 1f)
+    }
+    drawRect(color = dyed.copy(alpha = paintAlpha))
     drawRect(brush = sheen)
     if (border) {
         drawOutline(
             outline = shape.createOutline(size, layoutDirection, this),
-            color = scheme.outlineVariant.copy(alpha = GlassDefaults.BorderAlpha * tint),
+            color = scheme.outlineVariant.copy(alpha = glassBorder(tint)),
             style = Stroke(width = 1.dp.toPx()),
         )
     }
@@ -216,9 +230,9 @@ fun Glass(
     border: Boolean = true,
     blur: Boolean = role != GlassRole.Card,
     color: Color? = null,
+    strength: () -> Float = { 1f },
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val layer = Theme.layer
     val alpha = Theme.glass.alphaOf(role)
     Glass(
         alpha = { alpha },
@@ -227,11 +241,8 @@ fun Glass(
         border = border,
         blur = blur,
         // 不指定底色就按归属取层：卡片 layer.card、导航栏 layer.bar、浮层 layer.overlay
-        color = color ?: when (role) {
-            GlassRole.Card -> layer.card
-            GlassRole.Bar -> layer.bar
-            GlassRole.Overlay -> layer.overlay
-        },
+        color = color ?: Theme.layer.colorOf(role),
+        strength = strength,
         content = content,
     )
 }

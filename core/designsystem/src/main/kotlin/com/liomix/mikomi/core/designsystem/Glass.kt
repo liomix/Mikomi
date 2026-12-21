@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.model.DefaultBlurRadius
+import com.liomix.mikomi.core.model.MaxBlurRadius
 
 /**
  * 玻璃材质的绘制令牌：模糊、饱和、染色、微光、描边。
@@ -21,7 +23,7 @@ object GlassDefaults {
      * 模糊半径：12dp。再大就看不出背后的轮廓，只有一片奶油色；再小则还能读出行距，
      * 那层「磨砂」也就没了。
      */
-    val BlurRadius: Dp = 12.dp
+    val BlurRadius: Dp = DefaultBlurRadius.dp
 
     /**
      * 饱和度：1.3。模糊本身会把颜色搅匀、看起来发灰 —— 这是「蒙了层雾」和「透过玻璃看」
@@ -29,35 +31,23 @@ object GlassDefaults {
      */
     const val Saturation = 1.3f
 
-    /**
-     * 有模糊时染色还剩多少：0.6。真玻璃的对比由模糊给，染色只把背后的亮度往主题色上带一点；
-     * 再浓就回到不透明的白块了。薄纱玻璃没有模糊，整套染色由 [alpha] 承担。
-     */
-    const val TintFactor = 0.6f
-
     /** 顶部微光：半透时最强，实心不需要、全透也不该留一层白雾 */
     const val SheenAlpha = 0.10f
 
     /** 发丝描边跟着染色一起淡：否则卡片透没了还留一个空心描边框 */
     const val BorderAlpha = 0.6f
 
-    /** 强度 0..100 → 半径：50 对应 [BlurRadius]，0 表示不糊（只剩薄纱） */
-    fun blurRadiusFor(strength: Int): Dp =
-        (BlurRadius * (strength.coerceIn(0, 100) / 50f)).let { if (strength <= 0) 0.dp else it }
+    /** 模拟毛玻璃的底色不透明度（参考顶栏假毛玻璃 LegacyScrimAlpha = 0.95）：先挡住原件 */
+    const val SimulatedScrimAlpha = 0.95f
+
+
 }
 
 /**
- * 卡片是假玻璃（不糊背后内容），所以敢让它透到底：
- * 0 = 实心，100% = 完全透明，卡片整块消失、只剩内容浮在页面上。
+ * 透明度百分比 → 染色不透明度：两端严格对齐 —— 0% = 完全不透明（alpha 1），
+ * 100% = 完全透明（alpha 0）。卡片与实时毛玻璃同一把尺子，不再各自打折或封顶。
  */
-fun cardAlpha(transparency: Float): Float = 1f - transparency.coerceIn(0f, 1f)
-
-/**
- * 导航栏是真玻璃（背后有内容要糊），全透就失去「栏」的意义：
- * 透到 80% 为止，总留 0.2 的染色把栏的形状撑住。
- */
-fun barAlpha(transparency: Float): Float =
-    1f - transparency.coerceIn(0f, 1f) * 0.8f
+private fun transparencyAlpha(transparency: Float): Float = 1f - transparency.coerceIn(0f, 1f)
 
 /**
  * 越透越亮：染色的底色跟着透明度往亮处抬，而不是原样淡出。
@@ -77,12 +67,20 @@ fun ColorScheme.glassColor(color: Color, tint: Float): Color {
     return lerp(color, bright, amount)
 }
 
+/** 顶部微光：半透时最强，实心（没有透感）与全透（不该留白雾）都归零 */
+fun glassSheen(tint: Float): Float {
+    val t = tint.coerceIn(0f, 1f)
+    return GlassDefaults.SheenAlpha * t * (1f - t) * 4f
+}
+
+/** 发丝描边跟着染色一起淡：否则卡片透没了还留一个空心描边框 */
+fun glassBorder(tint: Float): Float = GlassDefaults.BorderAlpha * tint.coerceIn(0f, 1f)
+
 /**
  * 玻璃的归属：这块表层的底色有多透，由谁说了算。
  *
- * 两个设置（卡片 / 导航栏）是**用户对整屏观感的偏好**，只管「背后有页面底色托底」的表层：
- * 卡片透到 0 也不影响读，因为字仍压在页面底色上；导航栏最多透到 80%，因为总留一层染色
- * 把「栏」这个形状撑住。
+ * 两个设置（模拟毛玻璃 / 实时毛玻璃）是**用户对整屏观感的偏好**，只管「背后有页面底色托底」的表层：
+ * 卡片透到 0 也不影响读，因为字仍压在页面底色上；底栏、顶栏同属实时毛玻璃一档。
  *
  * 浮层背后是不可控的内容（海报 / 视频 / 地图），透多少不是口味而是**可读性下界** ——
  * 所以它恒定、不跟设置，也不该被 [GlassSpec.from] 影响。
@@ -96,10 +94,27 @@ enum class GlassRole {
     Overlay,
 }
 
+/** 玻璃归属对应的层底色：卡片取 `card`、导航栏取 `bar`、浮层取 `overlay` */
+fun Layer.colorOf(role: GlassRole): Color = when (role) {
+    GlassRole.Card -> card
+    GlassRole.Bar -> bar
+    GlassRole.Overlay -> overlay
+}
+
+/**
+ * 玻璃的两套配置，对应设置页里的两组：
+ * - 实时毛玻璃：背后内容实时模糊（底栏、顶栏）—— [barAlpha] 透明度 + [blurRadius] 模糊半径；
+ * - 模拟毛玻璃：不是真实模糊，靠透明度 + 底色不透明度模拟毛玻璃观感（卡片）——
+ *   [cardAlpha] 透明度 + [simulatedScrimAlpha] 底色不透明度。
+ */
 @Immutable
 data class GlassSpec(
     val cardAlpha: Float = 1f,
     val barAlpha: Float = 1f,
+    /** 实时毛玻璃的模糊半径：0 = 不糊（只剩薄纱），默认 12dp */
+    val blurRadius: Dp = GlassDefaults.BlurRadius,
+    /** 模拟毛玻璃的底色不透明度下限，默认 [GlassDefaults.SimulatedScrimAlpha] */
+    val simulatedScrimAlpha: Float = GlassDefaults.SimulatedScrimAlpha,
 ) {
     /** 按归属取不透明度：两种设置只管前两档，浮层恒定 */
     fun alphaOf(role: GlassRole): Float = when (role) {
@@ -110,23 +125,33 @@ data class GlassSpec(
 
     companion object {
         /**
-         * 浮层的不透明度：0.92。
+         * 浮层玻璃的染色不透明度：0.552。
          *
-         * 这是**下界**不是口味 —— 薄纱玻璃只靠底色撑对比，再低就压不住深色海报，
-         * 浅色主题下的字会糊在图上；再高又和实心没差别，看不出是玻璃。
-         * 有真模糊时染色会再乘 [GlassDefaults.TintFactor] 降下来，薄纱回退时才用满这档：
-         * 那种低不透明度是模糊给的，不是染色给的。
+         * 这是**下界**不是口味 —— 再低就压不住深色海报，浅色主题下的字会糊在图上；
+         * 再高又和实心没差别，看不出是玻璃。
+         * 现在透明度滑块直接就是染色不透明度（不再乘 TintFactor 0.6），
+         * 所以这里直接取原先「0.92 档 × 0.6」的等效值，保持浮层观感不变。
          *
          * 所以它是常量而不是设置项 —— 用户调不动它，因为它管的不是审美。
          */
-        const val OverlayAlpha = 0.92f
+        const val OverlayAlpha = 0.552f
 
         val Solid = GlassSpec()
 
-        /** 设置里的百分比（0..100，越大越透）→ 两档 alpha，规则各自不同 */
-        fun from(cardTransparency: Int, barTransparency: Int): GlassSpec = GlassSpec(
-            cardAlpha = cardAlpha(cardTransparency / 100f),
-            barAlpha = barAlpha(barTransparency / 100f),
+        /**
+         * 设置里的值 → 玻璃配置：各类透明度 0..100（越大越透 / 越强按各自语义）、
+         * 模糊半径 0..[MaxBlurRadius] dp。
+         */
+        fun from(
+            cardTransparency: Int,
+            barTransparency: Int,
+            blurRadius: Int = DefaultBlurRadius,
+            simulatedScrim: Int = 95,
+        ): GlassSpec = GlassSpec(
+            cardAlpha = transparencyAlpha(cardTransparency / 100f),
+            barAlpha = transparencyAlpha(barTransparency / 100f),
+            blurRadius = blurRadius.coerceIn(0, MaxBlurRadius).dp,
+            simulatedScrimAlpha = simulatedScrim.coerceIn(0, 100) / 100f,
         )
     }
 }

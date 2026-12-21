@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.designsystem.GlassDefaults
+import com.liomix.mikomi.core.model.DefaultBlurRadius
 
 /**
  * 背景源：一段内容被录进 [layer]，供上方的玻璃取景。
@@ -139,7 +140,7 @@ val LocalInsideBackdropSource = staticCompositionLocalOf { false }
  * ```
  */
 @Composable
-fun rememberBackdrop(blurRadius: Dp = GlassDefaults.BlurRadius): BackdropState {
+fun rememberBackdrop(blurRadius: Dp = DefaultBlurRadius.dp): BackdropState {
     val layer = rememberGraphicsLayer()
     // 身份只建一次：后续配置变化只写字段，坐标与图层都不重建
     val state = remember(layer) { BackdropState(layer) }

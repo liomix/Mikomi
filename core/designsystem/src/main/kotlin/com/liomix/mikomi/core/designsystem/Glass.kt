@@ -9,22 +9,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.model.DefaultBlurRadius
+import com.liomix.mikomi.core.model.DefaultSimulatedScrim
 import com.liomix.mikomi.core.model.MaxBlurRadius
 
 /**
- * 玻璃材质的绘制令牌：模糊、饱和、染色、微光、描边。
+ * 玻璃材质的绘制令牌：饱和、微光、描边、浮层与模拟的固定档位。
  *
- * 与 [GlassSpec]（「这块面有多透」的语义档位）分开：那边是用户设置能改的观感档位，
- * 这边是画一块玻璃本身的固定参数，全 App 只在这里写一次 —— `rememberBackdrop`、
- * `Glass`、`BlurredTopBar` 不再各自硬编码一套数值。
+ * 与 [GlassSpec]（用户设置能改的观感档位）分开：那边由设置页写入，这边是画一块玻璃本身
+ * 的固定参数，全 App 只在这里写一次。
  */
 object GlassDefaults {
-    /**
-     * 模糊半径：12dp。再大就看不出背后的轮廓，只有一片奶油色；再小则还能读出行距，
-     * 那层「磨砂」也就没了。
-     */
-    val BlurRadius: Dp = DefaultBlurRadius.dp
-
     /**
      * 饱和度：1.3。模糊本身会把颜色搅匀、看起来发灰 —— 这是「蒙了层雾」和「透过玻璃看」
      * 的区别所在。提一点饱和，背后那块才像是在玻璃后面**亮着**，而不是被盖住。
@@ -37,10 +31,19 @@ object GlassDefaults {
     /** 发丝描边跟着染色一起淡：否则卡片透没了还留一个空心描边框 */
     const val BorderAlpha = 0.6f
 
-    /** 模拟毛玻璃的底色不透明度（参考顶栏假毛玻璃 LegacyScrimAlpha = 0.95）：先挡住原件 */
-    const val SimulatedScrimAlpha = 0.95f
+    /** 模拟毛玻璃的底色不透明度默认值：0.95（参考参考项目假顶栏的近实底口径） */
+    const val ScrimAlpha = 0.95f
 
+    /**
+     * 浮层档的染色不透明度：0.55，恒定不跟设置。
+     *
+     * 这是**下界**不是口味 —— 再低就压不住深色海报，浅色主题下的字会糊在图上；
+     * 再高又和实心没差别，看不出是玻璃。
+     */
+    const val OverlayAlpha = 0.55f
 
+    /** 头图控件浮在图片上时的染色不透明度：0.38，比浮层档更透，图片从下面透出来 */
+    const val OverImageAlpha = 0.38f
 }
 
 /**
@@ -77,7 +80,7 @@ fun glassSheen(tint: Float): Float {
 fun glassBorder(tint: Float): Float = GlassDefaults.BorderAlpha * tint.coerceIn(0f, 1f)
 
 /**
- * 玻璃的归属：这块表层的底色有多透，由谁说了算。
+ * 玻璃的归属：底色取哪一层、透明度由哪份设置说了算。
  *
  * 两个设置（模拟毛玻璃 / 实时毛玻璃）是**用户对整屏观感的偏好**，只管「背后有页面底色托底」的表层：
  * 卡片透到 0 也不影响读，因为字仍压在页面底色上；底栏、顶栏同属实时毛玻璃一档。
@@ -93,6 +96,26 @@ enum class GlassRole {
     Bar,
     Overlay,
 }
+
+/**
+ * 玻璃的实现形态（真 / 假）：
+ * - [Real]：实时毛玻璃，取背后内容做模糊；拿不到背景源时自动退回薄纱（只透不糊）；
+ * - [Simulated]：模拟毛玻璃，不取景，用「材质底色 + 提亮染色」两层合成出毛玻璃观感。
+ *
+ * 默认由归属决定：[GlassRole.Card] 走模拟，[GlassRole.Bar] / [GlassRole.Overlay] 走实时；
+ * 调用方需要特例时（比如地图上的指示器：浮层归属但不要取景）再显式指定。
+ */
+enum class GlassKind {
+    Real,
+    Simulated,
+}
+
+/** 归属对应的默认形态：卡片是模拟毛玻璃，栏与浮层是实时毛玻璃 */
+val GlassRole.defaultKind: GlassKind
+    get() = when (this) {
+        GlassRole.Card -> GlassKind.Simulated
+        GlassRole.Bar, GlassRole.Overlay -> GlassKind.Real
+    }
 
 /** 玻璃归属对应的层底色：卡片取 `card`、导航栏取 `bar`、浮层取 `overlay` */
 fun Layer.colorOf(role: GlassRole): Color = when (role) {
@@ -112,30 +135,18 @@ data class GlassSpec(
     val cardAlpha: Float = 1f,
     val barAlpha: Float = 1f,
     /** 实时毛玻璃的模糊半径：0 = 不糊（只剩薄纱），默认 12dp */
-    val blurRadius: Dp = GlassDefaults.BlurRadius,
-    /** 模拟毛玻璃的底色不透明度下限，默认 [GlassDefaults.SimulatedScrimAlpha] */
-    val simulatedScrimAlpha: Float = GlassDefaults.SimulatedScrimAlpha,
+    val blurRadius: Dp = DefaultBlurRadius.dp,
+    /** 模拟毛玻璃的底色不透明度：在总不透明度里有多大比例由材质本色承担，默认 [GlassDefaults.ScrimAlpha] */
+    val simulatedScrimAlpha: Float = GlassDefaults.ScrimAlpha,
 ) {
     /** 按归属取不透明度：两种设置只管前两档，浮层恒定 */
     fun alphaOf(role: GlassRole): Float = when (role) {
         GlassRole.Card -> cardAlpha
         GlassRole.Bar -> barAlpha
-        GlassRole.Overlay -> OverlayAlpha
+        GlassRole.Overlay -> GlassDefaults.OverlayAlpha
     }
 
     companion object {
-        /**
-         * 浮层玻璃的染色不透明度：0.552。
-         *
-         * 这是**下界**不是口味 —— 再低就压不住深色海报，浅色主题下的字会糊在图上；
-         * 再高又和实心没差别，看不出是玻璃。
-         * 现在透明度滑块直接就是染色不透明度（不再乘 TintFactor 0.6），
-         * 所以这里直接取原先「0.92 档 × 0.6」的等效值，保持浮层观感不变。
-         *
-         * 所以它是常量而不是设置项 —— 用户调不动它，因为它管的不是审美。
-         */
-        const val OverlayAlpha = 0.552f
-
         val Solid = GlassSpec()
 
         /**
@@ -146,7 +157,7 @@ data class GlassSpec(
             cardTransparency: Int,
             barTransparency: Int,
             blurRadius: Int = DefaultBlurRadius,
-            simulatedScrim: Int = 95,
+            simulatedScrim: Int = DefaultSimulatedScrim,
         ): GlassSpec = GlassSpec(
             cardAlpha = transparencyAlpha(cardTransparency / 100f),
             barAlpha = transparencyAlpha(barTransparency / 100f),

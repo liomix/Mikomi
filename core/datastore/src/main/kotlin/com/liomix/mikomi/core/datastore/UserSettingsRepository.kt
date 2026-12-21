@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.liomix.mikomi.core.datastore.di.ApplicationScope
 import com.liomix.mikomi.core.model.DefaultAccentHue
 import com.liomix.mikomi.core.model.DefaultBlurRadius
+import com.liomix.mikomi.core.model.DefaultSimulatedScrim
 import com.liomix.mikomi.core.model.MaxBlurRadius
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.UserSettings
@@ -50,7 +51,7 @@ class UserSettingsRepository @Inject constructor(
                         (it.coerceIn(0, 100) / 50f * DefaultBlurRadius).toInt()
                     }
                     ?: DefaultBlurRadius,
-                simulatedScrim = preferences[Keys.SIMULATED_SCRIM] ?: 95,
+                simulatedScrim = preferences[Keys.SIMULATED_SCRIM] ?: DefaultSimulatedScrim,
                 hideCarouselTitle = preferences[Keys.HIDE_CAROUSEL_TITLE] ?: true,
                 showTopBarControlsOnScroll = preferences[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] ?: true,
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),

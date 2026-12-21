@@ -27,8 +27,10 @@ import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.GlassSpec
+import com.liomix.mikomi.core.designsystem.GlassDefaults
+import com.liomix.mikomi.core.designsystem.GlassRole
 import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.designsystem.colorOf
 
 /** 顶栏的固定尺寸。与搜索框同档，头像、搜索框、行高三者同值，不存在「视觉 40、占位 48」的差额 */
 object HomeTopBarDefaults {
@@ -40,12 +42,6 @@ object HomeTopBarDefaults {
      */
     val ScrimTail = 8.dp
 }
-
-/**
- * 浮在轮播上时的玻璃染色不透明度：压在封面上，透一点才像浮着的控件。
- * 原本 0.62 经真玻璃 TintFactor 0.6 折算后是 0.372；现在透明度直接就是染色不透明度，取等效值。
- */
-private const val ImageGlassAlpha = 0.372f
 
 /** 浮在轮播上时提示文字的不透明度：白字全实会在亮封面上更抢眼 */
 private const val ImageHintAlpha = 0.85f
@@ -83,8 +79,10 @@ fun HomeTopBar(
     val progress = solid.coerceIn(0f, 1f)
     val controlsAlpha = if (showControlsOnScroll) progress else 1f
     val controlsEnabled = controlsAlpha > 0f
-    val glassColor = lerp(Color.White, Theme.layer.overlay, progress)
-    val glassAlpha = ImageGlassAlpha + (GlassSpec.OverlayAlpha - ImageGlassAlpha) * progress
+    val glassColor = lerp(Color.White, Theme.layer.colorOf(GlassRole.Overlay), progress)
+    // 浮在图上白玻璃（OverImageAlpha）→ 压住正文的浮层档（OverlayAlpha），同一条材质线插值
+    val glassAlpha = GlassDefaults.OverImageAlpha +
+        (Theme.glass.alphaOf(GlassRole.Overlay) - GlassDefaults.OverImageAlpha) * progress
     val contentColor = lerp(Color.White, scheme.onSurfaceVariant, progress)
     val hintColor = lerp(Color.White.copy(alpha = ImageHintAlpha), scheme.onSurfaceVariant, progress)
 
@@ -154,7 +152,8 @@ private fun SearchEntry(
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
         Glass(
-            alpha = glassAlpha,
+            role = GlassRole.Overlay,
+            alpha = { glassAlpha },
             shape = CircleShape,
             color = glassColor,
             modifier = Modifier.matchParentSize(),

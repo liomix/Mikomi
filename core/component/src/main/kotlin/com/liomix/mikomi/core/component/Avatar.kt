@@ -147,7 +147,8 @@ private fun AvatarSurface(
     ) {
         if (glass) {
             Glass(
-                alpha = glassAlpha,
+                role = GlassRole.Overlay,
+                alpha = { glassAlpha },
                 shape = CircleShape,
                 color = glassColor,
                 modifier = Modifier.matchParentSize(),

@@ -14,6 +14,9 @@ const val DefaultBlurRadius = 12
 /** 实时毛玻璃的模糊半径上限（dp）：默认为两倍 */
 const val MaxBlurRadius = 24
 
+/** 模拟毛玻璃的底色不透明度默认值（0..100），对应参考顶栏假毛玻璃的近实底 0.95 */
+const val DefaultSimulatedScrim = 95
+
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.System,
     val accentHue: Int = DefaultAccentHue,
@@ -27,7 +30,7 @@ data class UserSettings(
     /** 实时毛玻璃的模糊半径（dp），0 = 不糊（只剩薄纱），默认 12dp */
     val blurRadius: Int = DefaultBlurRadius,
     /** 模拟毛玻璃的底色不透明度，0..100（参考顶栏假毛玻璃 LegacyScrimAlpha = 0.95） */
-    val simulatedScrim: Int = 95,
+    val simulatedScrim: Int = DefaultSimulatedScrim,
     /** 轮播图隐藏标题，默认开启 */
     val hideCarouselTitle: Boolean = true,
     /** 上划显示顶栏控件：默认开启，顶栏模糊后才显示头像和搜索框 */

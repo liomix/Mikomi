@@ -91,7 +91,8 @@ fun BlurredTopBar(
     val gapPx = with(density) { contentGap.toPx() }
     val fadePx = with(density) { TopBarFadeDistance.toPx() }
     // 页面级背景源：与底栏共用「实时毛玻璃」的模糊半径
-    val backdrop = rememberBackdrop(Theme.glass.blurRadius)
+    val blurRadius = Theme.glass.blurRadius
+    val backdrop = rememberBackdrop(blurRadius)
 
     // 高度必须是状态：测量阶段就算好也没用，内容需要在拿到值后重新组合
     var barHeight by remember { mutableStateOf(0.dp) }

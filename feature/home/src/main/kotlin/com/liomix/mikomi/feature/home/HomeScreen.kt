@@ -281,10 +281,15 @@ fun HomeScreen(
                                 items = state.trending,
                                 onAnimeClick = onAnimeClick,
                                 cardModifier = { index ->
-                                    Modifier.staggeredReveal(
-                                        index = index,
-                                        progress = { gridEnter.value },
-                                    )
+                                    // 入场结束后摘掉 graphicsLayer：不让每张卡常驻一个图层节点
+                                    if (gridEntered) {
+                                        Modifier
+                                    } else {
+                                        Modifier.staggeredReveal(
+                                            index = index,
+                                            progress = { gridEnter.value },
+                                        )
+                                    }
                                 },
                             )
                             if (state.isLoadingMore) {
@@ -323,7 +328,7 @@ private fun HomeTopBarHost(
     )
 }
 
-/** 单独的作用域读折叠进度：滚动时只重组操作栏，不带动轮播与网格 */
+/** 折叠进度以 lambda 传给操作栏：只在它的布局 / 绘制阶段读，滚动时不触发重组 */
 @Composable
 private fun FoldingActionBar(
     fold: State<Float>,
@@ -332,7 +337,7 @@ private fun FoldingActionBar(
 ) {
     HomeActionBar(
         onActionClick = onActionClick,
-        collapse = fold.value,
+        collapse = { fold.value },
         modifier = modifier,
     )
 }

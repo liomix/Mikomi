@@ -280,6 +280,8 @@ private fun AppNavigation() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
+            // 底栏与 Toast 都不可见时没人读这份源，跳过录制
+            active = { showBar || toast.isVisible },
             content = {
                 NavHost(
                     navController = navController,

@@ -50,21 +50,20 @@ private val ActionIconSize = 28.dp
  * 所以收到底时不会出现一行字被挤成一根线的瞬间，整个过程发生在顶栏背景之上。
  *
  * 位置与滚动进度由页面给（`collapse`：0 展开、1 收起），组件不知道自己在哪一屏。
+ * 折叠进度以 lambda 传入，只在布局 / 绘制阶段读取 —— 滚动逐帧变化时只重排这一栏和重绘，
+ * 不触发组合重组。
  *
  * @param onActionClick 点了哪个入口
- * @param collapse 折叠进度，0 展开、1 收起
+ * @param collapse 折叠进度，0 展开、1 收起（绘制阶段求值）
  */
 @Composable
 fun HomeActionBar(
     onActionClick: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
-    collapse: Float = 0f,
+    collapse: () -> Float = { 0f },
 ) {
-    val remaining = (1f - collapse).coerceIn(0f, 1f)
-    // 底色与内容两段淡出：内容先于底色消失，收到一半时先没有字、再没有块
-    val containerAlpha = ((remaining - 0.2f) / 0.8f).coerceIn(0f, 1f)
-    val contentAlpha = ((remaining - 0.4f) / 0.6f).coerceIn(0f, 1f)
-    val containerColor = Theme.layer.card.copy(alpha = containerAlpha)
+    fun remaining(): Float = (1f - collapse()).coerceIn(0f, 1f)
+    val cardColor = Theme.layer.card
     val minCorner = Theme.spacing.md
 
     Box(
@@ -72,16 +71,20 @@ fun HomeActionBar(
             .fillMaxWidth()
             // 背景自己画：底色尺寸跟着布局后的高度走，内容仍按自然高度排布（不能用 Surface，会被一起压扁）
             .drawBehind {
+                val remaining = remaining()
+                // 底色与内容两段淡出：内容先于底色消失，收到一半时先没有字、再没有块
+                val containerAlpha = ((remaining - 0.2f) / 0.8f).coerceIn(0f, 1f)
                 val half = size.height / 2f
                 val minCornerPx = minCorner.toPx()
                 val cornerPx = (minCornerPx + (half - minCornerPx) * (1f - remaining)).coerceIn(0f, half)
                 drawRoundRect(
-                    color = containerColor,
+                    color = cardColor.copy(alpha = containerAlpha),
                     cornerRadius = CornerRadius(cornerPx, cornerPx),
                 )
             }
             // 只把高度报成缩小后的值；内容按原高测量，不被父给的高度挤扁
             .layout { measurable, constraints ->
+                val remaining = remaining()
                 val placeable = measurable.measure(
                     constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
                 )
@@ -94,7 +97,9 @@ fun HomeActionBar(
                 .fillMaxWidth()
                 .padding(vertical = Theme.spacing.xs)
                 .graphicsLayer {
+                    val remaining = remaining()
                     // 框是「变矮变圆」，内容是「整体变小」：顶边不动、底部往上收
+                    val contentAlpha = ((remaining - 0.4f) / 0.6f).coerceIn(0f, 1f)
                     scaleX = remaining
                     scaleY = remaining
                     transformOrigin = TransformOrigin(0.5f, 0f)

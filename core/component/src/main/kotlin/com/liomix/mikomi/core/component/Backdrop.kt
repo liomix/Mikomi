@@ -69,6 +69,7 @@ class BackdropState internal constructor(
     /** 录制时铺的页面底色：内容自己是透明的，不垫底色的话玻璃底下会露出清晰原件 */
     internal var color: Color by mutableStateOf(Color.Unspecified)
 
+
     /**
      * 录制抑制计数。页面可以临时关掉（[suppressBackdrop]）。
      *

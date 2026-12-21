@@ -13,14 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +32,7 @@ import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.model.Anime
+import kotlinx.coroutines.flow.first
 
 object AnimeCardDefaults {
     /** 竖版封面宽高比（2:3），卡片与加载骨架共用同一比例 */
@@ -60,12 +63,20 @@ fun AnimeCard(
     val coverUrl = anime.coverUrl ?: anime.bannerUrl
     // 只有封面真正加载完成才淡淡出骨架；加载中或失败都保持骨架占位
     var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(false) }
-    // 封面到位后骨架淡出：淡完（归 0）才把骨架从组合里卸掉，过渡期间封面始终有骨架盖着
-    val skeletonAlpha by animateFloatAsState(
+    // 骨架在组合里只留到淡完：用 boolean 控制挂载，透明度在绘制阶段读动画值，
+    // 淡出过程每帧只更新图层，不重组整张卡片（滚动时同时多张封面到位也不掉帧）
+    var skeletonVisible by rememberSaveable(coverUrl) { mutableStateOf(true) }
+    val skeletonAlpha = animateFloatAsState(
         targetValue = if (coverLoaded) 0f else 1f,
         animationSpec = tween(durationMillis = Theme.motion.quickMs),
         label = "anime-card-skeleton",
+        finishedListener = { if (it <= 0f) skeletonVisible = false },
     )
+    // 恢复后直接是 0（已加载过）时 finishedListener 不会回调，这里补一次卸载
+    LaunchedEffect(coverUrl) {
+        snapshotFlow { skeletonAlpha.value }.first { it <= 0f }
+        skeletonVisible = false
+    }
     val shape = MaterialTheme.shapes.medium
 
     Column(
@@ -90,11 +101,11 @@ fun AnimeCard(
                     if (state == ImageLoadState.Success) coverLoaded = true
                 },
             )
-            if (skeletonAlpha > 0f) {
+            if (skeletonVisible) {
                 Skeleton(
                     modifier = Modifier
                         .matchParentSize()
-                        .alpha(skeletonAlpha),
+                        .graphicsLayer { alpha = skeletonAlpha.value },
                     direction = SkeletonDirection.Horizontal,
                     shape = shape,
                 )
@@ -109,15 +120,15 @@ fun AnimeCard(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alpha(1f - skeletonAlpha),
+                modifier = Modifier.graphicsLayer { alpha = 1f - skeletonAlpha.value },
             )
-            if (skeletonAlpha > 0f) {
+            if (skeletonVisible) {
                 Skeleton(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .fillMaxWidth(0.7f)
                         .height(Theme.spacing.md)
-                        .alpha(skeletonAlpha),
+                        .graphicsLayer { alpha = skeletonAlpha.value },
                     direction = SkeletonDirection.Horizontal,
                     shape = MaterialTheme.shapes.extraSmall,
                 )

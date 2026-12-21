@@ -1,7 +1,9 @@
 package com.liomix.mikomi.feature.home.shared
 
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.AnimeCardSkeleton
@@ -23,20 +25,23 @@ object HomeAniSectionDefaults {
  * 首页动漫区：网格里的海报墙条目，由 `HomeScreen` 编排进 `GridLayout`。
  *
  * 只是网格内容的一段，不承担页面职责（不拿 ViewModel / 不拿滚动状态 / 不管顶栏与留白）：
- * 给一组 [items] 就按 id 稳定复用，卡片是谁、单卡加载态怎么显示都交给 [AnimeCard]。
+ * 给一组 [items] 就按 id 稳定复用，卡片是谁、单卡加载态怎么显示都交给 [AnimeCard]；
+ * 入场装饰（如错峰淡入）由页面通过 [cardModifier] 按序号挂到卡片上。
  */
 fun LazyGridScope.HomeAniSection(
     items: List<Anime>,
     onAnimeClick: (String) -> Unit,
+    cardModifier: @Composable (index: Int) -> Modifier = { Modifier },
 ) {
-    items(
+    itemsIndexed(
         items = items,
-        key = { it.id },
-        contentType = { HomeAniSectionDefaults.PosterContentType },
-    ) { anime ->
+        key = { _, anime -> anime.id },
+        contentType = { _, _ -> HomeAniSectionDefaults.PosterContentType },
+    ) { index, anime ->
         AnimeCard(
             anime = anime,
             onClick = { onAnimeClick(anime.id) },
+            modifier = cardModifier(index),
         )
     }
 }

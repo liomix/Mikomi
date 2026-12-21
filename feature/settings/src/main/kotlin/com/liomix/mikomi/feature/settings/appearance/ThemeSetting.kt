@@ -163,7 +163,7 @@ fun ThemeSetting(
                 var iconBounds by remember { mutableStateOf(Rect.Zero) }
                 // 图标用装饰性品牌色：明暗共用一档。用 primary 的话它两套色板里本就是两个颜色，
                 // 无论怎么补间，点一下总归会变一次色
-                val accent = Theme.accent
+                val accent = Theme.color.accent
 
                 // 卡片自己不加内边距：内边距交给每一段。否则「卡片 16 + 行 16」会叠成 32，
                 // 标题与滑杆就比另一张卡窄一截

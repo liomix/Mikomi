@@ -15,18 +15,24 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -41,6 +47,7 @@ import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.PullRefresh
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.pullStretch
+import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -161,6 +168,20 @@ fun HomeScreen(
     val carouselVisible by remember(gridState) {
         derivedStateOf { gridState.firstVisibleItemIndex == 0 }
     }
+    // 网格首次从无数据到有数据时播放一次顺序入场：只播放这一次，分页追加、下拉刷新、
+    // 滚动回来都不重播；整组共用这一个进度（0..1 线性），逐项进度在 graphicsLayer 里自行换算
+    var gridEntered by rememberSaveable { mutableStateOf(false) }
+    val gridEnter = remember { Animatable(if (gridEntered) 1f else 0f) }
+    val hasAnime = state.trending.isNotEmpty()
+    val motion = Theme.motion
+    LaunchedEffect(hasAnime) {
+        if (!hasAnime || gridEntered) return@LaunchedEffect
+        val totalMs = motion.enterWindowMs + motion.enterMs
+        gridEnter.snapTo(0f)
+        gridEnter.animateTo(1f, tween(durationMillis = totalMs, easing = LinearEasing))
+        gridEntered = true
+    }
+
     // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
     val pullState = rememberPullToRefreshState()
 
@@ -259,6 +280,12 @@ fun HomeScreen(
                             HomeAniSection(
                                 items = state.trending,
                                 onAnimeClick = onAnimeClick,
+                                cardModifier = { index ->
+                                    Modifier.staggeredReveal(
+                                        index = index,
+                                        progress = { gridEnter.value },
+                                    )
+                                },
                             )
                             if (state.isLoadingMore) {
                                 item(key = LoadMoreKey, span = { GridItemSpan(maxLineSpan) }) {

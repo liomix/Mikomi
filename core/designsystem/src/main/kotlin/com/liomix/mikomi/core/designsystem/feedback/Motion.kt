@@ -32,6 +32,14 @@ data class Motion(
     val quickMs: Int = 160,
     /** 默认过渡：页面内元素位移、尺寸变化 */
     val standardMs: Int = 240,
+    /** 列表入场：每一项从下方轻微上浮的时长 */
+    val enterMs: Int = 280,
+    /** 列表入场：相邻两项的错峰步长 */
+    val enterStaggerMs: Int = 32,
+    /** 列表入场：错峰起始延迟的封顶窗口，不随条目数继续拉长 */
+    val enterWindowMs: Int = 240,
+    /** 列表入场：上浮减速曲线（快起慢停） */
+    val enterEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
 ) {
     companion object {
         val Default = Motion()

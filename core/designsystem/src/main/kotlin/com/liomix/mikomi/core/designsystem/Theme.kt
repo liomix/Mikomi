@@ -71,7 +71,8 @@ fun Theme(
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
 /**
- * MaterialTheme 之外的令牌都从这里取：`Theme.spacing.lg`、`Theme.hue`、`Theme.motion`。
+ * MaterialTheme 之外的令牌都从这里取：`Theme.<文件名>.<令牌>`，
+ * 如 `Theme.spacing.lg`、`Theme.motion.revealEasing`、`Theme.color.hue`。
  * 颜色和字体照旧走 `MaterialTheme.colorScheme` / `MaterialTheme.typography`，不另起一套。
  */
 object Theme {
@@ -85,19 +86,18 @@ object Theme {
     val iconSize: IconSize
         @Composable @ReadOnlyComposable get() = LocalIconSize.current
 
-    val hue: Int
-        @Composable @ReadOnlyComposable get() = LocalHue.current
-
     /** 玻璃材质的当前档位：`Theme.glass.cardAlpha` / `.barAlpha` */
     val glass: GlassSpec
         @Composable @ReadOnlyComposable get() = LocalGlass.current
 
     /**
-     * 装饰性品牌色：明暗共用一个值，不随主题翻转。
-     * 图标、指示条这类非文字元素用它 —— 否则切明暗时它们会先换色再等背景跟上。
+     * `Color.kt` 的令牌：色相旋钮与装饰性品牌色。
+     *
+     * `Theme.color.accent` 明暗共用一个值、不随主题翻转：图标、指示条这类非文字元素用它 ——
+     * 否则切明暗时它们会先换色再等背景跟上。
      */
-    val accent: Color
-        @Composable @ReadOnlyComposable get() = accentColor(LocalHue.current)
+    val color: ColorTokens
+        @Composable @ReadOnlyComposable get() = ColorTokens(LocalHue.current)
 
     /** 投影档位：`Theme.elevation.floating` / `.subtle` */
     val elevation: Elevation

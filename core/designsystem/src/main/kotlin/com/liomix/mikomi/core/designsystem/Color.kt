@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.designsystem
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.liomix.mikomi.core.model.DefaultAccentHue
@@ -38,6 +39,18 @@ object Hue {
 }
 
 val LocalHue = staticCompositionLocalOf { Hue.Default }
+
+/**
+ * `Color.kt` 的令牌组：`Theme.color.hue` / `Theme.color.accent`。
+ *
+ * 色相旋钮是 Color 文件唯一对外暴露的输入，品牌色的深浅与语义色都由它派生；
+ * 算好一次存在对象里，同一次组合内多次读取不重算。
+ */
+@Immutable
+class ColorTokens(hue: Int) {
+    val hue: Int = Hue.normalize(hue)
+    val accent: Color = accentColor(this.hue)
+}
 
 /**
  * 装饰性品牌色：明暗共用一档，不跟明暗翻转。

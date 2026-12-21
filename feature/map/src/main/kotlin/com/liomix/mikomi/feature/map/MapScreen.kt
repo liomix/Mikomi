@@ -120,7 +120,7 @@ fun MapScreen(
 ) {
     val focusManager = LocalFocusManager.current
     // 返回地图按钮的薄纱玻璃：底色由主题装饰色控制，站点详情面板始终浅色，文字固定纯白
-    val accent = Theme.accent
+    val accent = Theme.color.accent
     val backStyle = remember(accent) {
         BackButtonStyle(
             text = MapGlassText.toCssHex(),

@@ -45,7 +45,10 @@ class HomeCarouselRepositoryImpl @Inject constructor(
                     // 排序权重小的在前，同权按 id 稳定兜底
                     .sortedWith(compareBy<Carousel>({ it.sort }, { it.id }))
                     .distinctBy { it.id }
-                localSource.replaceCarousel(cleaned)
+                // 内容没变就不重写：避免一次多余的 Room 失效与整页重组
+                if (localSource.homeCarouselSnapshot() != cleaned) {
+                    localSource.replaceCarousel(cleaned)
+                }
                 cacheTimestamps.markRefreshed(CacheArea.HomeCarousel)
             }
         }

@@ -14,6 +14,10 @@ interface CarouselDao {
     @Query("SELECT * FROM carousel ORDER BY sort ASC, id ASC")
     fun observeAll(): Flow<List<CarouselEntity>>
 
+    /** 一次读取当前轮播缓存：刷新时与远端结果比对，内容没变就不重写表、不触发下发 */
+    @Query("SELECT * FROM carousel ORDER BY sort ASC, id ASC")
+    suspend fun getAll(): List<CarouselEntity>
+
     @Upsert
     suspend fun upsertAll(items: List<CarouselEntity>)
 

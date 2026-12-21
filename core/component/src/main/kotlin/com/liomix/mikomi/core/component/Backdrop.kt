@@ -166,11 +166,18 @@ fun rememberBackdrop(blurRadius: Dp = GlassDefaults.BlurRadius): BackdropState {
  *
  * 录制时先铺一层页面底色：内容自己是透明的（底色画在外层），只录内容的话模糊结果也是透明的，
  * 玻璃底下就会露出**清晰的**原件，看起来就是「怎么调都像没糊」。
+ *
+ * @param active 此刻有没有玻璃在取景。返回 false 时整帧跳过录制（绘制阶段读取，状态变化会
+ *   触发重画）：页面上没有玻璃可见时（例如首页停在顶部、顶栏全透明）不必为一份没人读的快照
+ *   每帧录整屏。重新变真时会立即补录当前帧，之后的取景照常拿到最新内容。
  */
-fun Modifier.backdropSource(state: BackdropState): Modifier = this
+fun Modifier.backdropSource(
+    state: BackdropState,
+    active: () -> Boolean = { true },
+): Modifier = this
     .onGloballyPositioned { state.root = it }
     .drawWithContent {
-        if (state.enabled && state.recording) {
+        if (active() && state.enabled && state.recording) {
             state.layer.record {
                 drawRect(state.color)
                 this@drawWithContent.drawContent()

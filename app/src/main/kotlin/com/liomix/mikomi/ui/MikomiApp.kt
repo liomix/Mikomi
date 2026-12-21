@@ -106,6 +106,8 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     val revealProgress = remember { Animatable(0f) }
     var reveal by remember { mutableStateOf<DayNightReveal?>(null) }
+    // 只有抓旧画面那两帧才把整棵树录进 capture；平时直接画，不做无条件的全屏录制
+    var capturing by remember { mutableStateOf(false) }
 
     val switcher = remember {
         object : DayNightSwitch {
@@ -123,6 +125,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                 if (reveal != null || hidden) return
                 scope.launch {
                     hidden = true
+                    capturing = true
                     val snapshot = try {
                         // 状态写入 → 重绘 → 落进 capture 层至少隔一帧；等两帧再抓，避免抓到带图标的旧帧
                         withFrameNanos { }
@@ -130,6 +133,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                         runCatching { capture.toImageBitmap() }.getOrNull()
                     } finally {
                         hidden = false
+                        capturing = false
                     }
                     // 抓的必须是切换前这一帧，所以顺序不能换：先抓帧，再写设置
                     appViewModel.setThemeMode(target)
@@ -172,9 +176,13 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                 SystemBarAppearance()
                 Box(
                     modifier = Modifier.drawWithContent {
-                        // 每帧记一层：点下去时手上有「此刻」的画面，不会抓到过期帧
-                        capture.record { this@drawWithContent.drawContent() }
-                        drawLayer(capture)
+                        // 平时直接画；只有日夜切换抓旧帧时才录这一层。整屏录制放每帧会白白多一次离屏
+                        if (capturing) {
+                            capture.record { this@drawWithContent.drawContent() }
+                            drawLayer(capture)
+                        } else {
+                            drawContent()
+                        }
                     },
                 ) {
                     AppNavigation(blurStrength = settings.blurStrength)

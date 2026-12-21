@@ -45,11 +45,18 @@ class HomeAniSectionRepositoryImpl @Inject constructor(
             }
 
             bangumiSource.getHomeAnime(offset = 0).map { page ->
-                localSource.replaceHomeAniSection(
-                    items = page.items.distinctBy { it.id },
-                    nextOffset = page.nextOffset,
-                    endReached = page.endReached,
-                )
+                val items = page.items.distinctBy { it.id }
+                // 内容没变就不重写数据库：Room 不会白白再发一轮，页面也就不重组一次
+                val unchanged = localSource.homeAniSectionSnapshot() == items &&
+                    localSource.homeAniSectionNextOffset() == page.nextOffset &&
+                    localSource.homeAniSectionEndReached() == page.endReached
+                if (!unchanged) {
+                    localSource.replaceHomeAniSection(
+                        items = items,
+                        nextOffset = page.nextOffset,
+                        endReached = page.endReached,
+                    )
+                }
                 cacheTimestamps.markRefreshed(CacheArea.HomeAnime)
             }
         }

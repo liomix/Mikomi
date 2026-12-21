@@ -74,6 +74,8 @@ private const val AdjacentAlpha = 0.7f
  * @param onAnimeClick 点了某张图，回调它指向的番剧 id（[Carousel.animeId]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
  * @param showTitle 是否在图上显示标题（对应设置里的「隐藏标题」取反）；隐藏时仍由图片承担读屏描述
+ * @param showLoading 空列表时是否显示 Loading：首页会先等一小段再亮加载态，避免本地缓存
+ *   很快到达时先闪一帧骨架/Lottie 再被真实内容整棵替换
  *
  * 没有内容时在原位显示 [Loading]（默认素材 `loading_1.json`）；无论加载还是成功，
  * 容器高度都固定为 [height]，下方内容不会跳动。
@@ -86,6 +88,7 @@ fun HomeCarousel(
     height: Dp = HomeCarouselDefaults.Height,
     autoPlay: Boolean = true,
     showTitle: Boolean = true,
+    showLoading: Boolean = true,
 ) {
     if (items.isEmpty()) {
         // 空列表保持加载态，且占满同一个 height：轮播位置和下方网格不因加载改变高度
@@ -95,8 +98,8 @@ fun HomeCarousel(
                 .height(height),
             contentAlignment = Alignment.Center,
         ) {
-            // Loading 默认播放 core:component 的 loading_1.json
-            Loading()
+            // Loading 默认播放 core:component 的 loading_1.json；延迟亮起时这段只是留白占位
+            if (showLoading) Loading()
         }
         return
     }

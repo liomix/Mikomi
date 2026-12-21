@@ -91,6 +91,10 @@ class MikomiLocalSource @Inject constructor(
     fun observeCarousel(): Flow<List<Carousel>> =
         carouselDao.observeAll().map { entities -> entities.map { it.toCarousel() } }
 
+    /** 读取当前轮播缓存：刷新时与远端结果比对用 */
+    suspend fun homeCarouselSnapshot(): List<Carousel> =
+        carouselDao.getAll().map { it.toCarousel() }
+
     /** 整批替换首页轮播缓存 */
     suspend fun replaceCarousel(items: List<Carousel>) {
         carouselDao.replaceAll(items = items.map { it.toCarouselEntity() })

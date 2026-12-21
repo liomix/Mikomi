@@ -2,7 +2,6 @@ package com.liomix.mikomi.core.componentpro
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +44,8 @@ object AnimeCardDefaults {
  *
  * ## 单卡的加载态
  * 封面没加载好之前，这张卡片以骨架形态出现（封面扫光 + 标题占位条），
- * 只有这张卡自己的封面到位后才撤掉。封面到位后骨架**淡出**而不是立刻移除：
- * 骨架一直盖在已画好的封面上层，淡完才卸掉，不会出现「骨架先撤、露出底色框、封面后到」的一帧。
- * 封面加载失败时同样淡出，退回 `surfaceVariant` 占位底，不会永远扫光。
+ * 只有这张卡自己的封面**真正加载完成**后才淡出。骨架一直盖在已经画好的封面上层，
+ * 淡完才卸掉，不会出现「骨架先撤、露出底色框、封面后到」的一帧；加载中或失败都保持骨架。
  * 标题始终参与布局、只按透明度显隐，切换时卡片高度不变。
  *
  * @param anime 要展示的番剧
@@ -60,8 +58,8 @@ fun AnimeCard(
     modifier: Modifier = Modifier,
 ) {
     val coverUrl = anime.coverUrl ?: anime.bannerUrl
-    // 没有封面地址就没有可等的图：直接算加载完成，露出占位底
-    var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(coverUrl == null) }
+    // 只有封面真正加载完成才淡淡出骨架；加载中或失败都保持骨架占位
+    var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(false) }
     // 封面到位后骨架淡出：淡完（归 0）才把骨架从组合里卸掉，过渡期间封面始终有骨架盖着
     val skeletonAlpha by animateFloatAsState(
         targetValue = if (coverLoaded) 0f else 1f,
@@ -79,8 +77,7 @@ fun AnimeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(shape),
         ) {
             Image(
                 model = coverUrl,
@@ -89,8 +86,8 @@ fun AnimeCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 onLoadStateChange = { state ->
-                    // 封面有结果（成功，或失败退到占位底）才撤掉骨架；加载中一直保持扫光
-                    coverLoaded = state != ImageLoadState.Loading
+                    // 只有加载成功才撤骨架；加载中、失败都继续扫光占位
+                    if (state == ImageLoadState.Success) coverLoaded = true
                 },
             )
             if (skeletonAlpha > 0f) {

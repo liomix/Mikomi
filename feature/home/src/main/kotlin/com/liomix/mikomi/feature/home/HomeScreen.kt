@@ -26,9 +26,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -56,7 +54,6 @@ import com.liomix.mikomi.feature.home.shared.HomeAniSectionDefaults
 import com.liomix.mikomi.feature.home.shared.HomeAniSectionSkeleton
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
-import kotlinx.coroutines.delay
 
 /** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
@@ -78,9 +75,6 @@ private val TopBarTransitionDistance = 80.dp
 
 /** 列表末尾与悬浮底栏之间的呼吸 */
 private val ContentBottomGap = 24.dp
-
-/** 首屏空态等这么久再亮加载动画：本地缓存通常更快到，避免闪一帧骨架再整棵换成真实内容 */
-private const val LoadingDelayMillis = 240L
 
 /**
  * 网格内容边距，以及沉浸式头图的出血量。
@@ -170,18 +164,6 @@ fun HomeScreen(
     // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
     val pullState = rememberPullToRefreshState()
 
-    // 本地缓存到达前先留白一小段：缓存命中时首屏只组合一次真实内容，不经历「骨架/Lottie → 内容」整树替换
-    var showLoading by remember { mutableStateOf(false) }
-    val firstScreenEmpty = state.carousel.isEmpty() && state.trending.isEmpty()
-    LaunchedEffect(firstScreenEmpty) {
-        if (!firstScreenEmpty) {
-            showLoading = false
-            return@LaunchedEffect
-        }
-        delay(LoadingDelayMillis)
-        showLoading = true
-    }
-
     // 触底预取：只看网格当前可见到哪一格，距末尾剩 [LoadMorePrefetchItems] 个以内就加载下一页。
     // derivedStateOf 把滚动的逐帧 index 折成一次布尔翻转，滚动时不会带动整页重组。
     val nearEnd by remember(gridState) {
@@ -259,7 +241,6 @@ fun HomeScreen(
                                         height = heroHeight,
                                         autoPlay = carouselVisible,
                                         showTitle = !state.hideCarouselTitle,
-                                        showLoading = showLoading,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -271,9 +252,9 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        // 骨架只作用于动漫区；空态短暂延迟后亮起，之后一直保持加载态不切空状态
+                        // 骨架只作用于动漫区；没数据就一直用骨架屏占着加载态，不切空状态
                         if (state.trending.isEmpty()) {
-                            if (showLoading) HomeAniSectionSkeleton()
+                            HomeAniSectionSkeleton()
                         } else {
                             HomeAniSection(
                                 items = state.trending,

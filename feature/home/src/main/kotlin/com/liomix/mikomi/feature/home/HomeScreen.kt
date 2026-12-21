@@ -29,13 +29,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
@@ -46,8 +50,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.PullRefresh
 import com.liomix.mikomi.core.component.SkeletonGroup
+import com.liomix.mikomi.core.component.prefetchImages
 import com.liomix.mikomi.core.component.pullStretch
 import com.liomix.mikomi.core.component.staggeredReveal
+import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.designsystem.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -61,6 +67,7 @@ import com.liomix.mikomi.feature.home.shared.HomeAniSectionDefaults
 import com.liomix.mikomi.feature.home.shared.HomeAniSectionSkeleton
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
+import kotlin.math.roundToInt
 
 /** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
@@ -182,6 +189,33 @@ fun HomeScreen(
         gridEntered = true
     }
 
+    // 封面预取：卡片实际测到的列宽（px），覆盖盒子的高度由 2:3 比例推出；
+    // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码
+    val context = LocalContext.current
+    var posterWidthPx by remember { mutableIntStateOf(0) }
+    val prefetched = remember(posterWidthPx) { mutableSetOf<String>() }
+    val coverUrls = remember(state.trending) {
+        state.trending.mapNotNull { it.coverUrl ?: it.bannerUrl }
+    }
+    LaunchedEffect(state.trending, posterWidthPx) {
+        if (posterWidthPx <= 0 || coverUrls.isEmpty()) return@LaunchedEffect
+        // 让首屏先组合并发起自己那几张的请求，再补还没露出的封面
+        withFrameNanos { }
+        val layout = gridState.layoutInfo
+        val lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: 0
+        // 网格第 0 项是轮播+操作栏，动漫条目从 1 开始；已出现的是 0 until lastVisibleIndex 对应的封面
+        val visibleCount = lastVisibleIndex.coerceIn(0, coverUrls.size)
+        val pending = coverUrls.drop(visibleCount).filterNot { it in prefetched }
+        if (pending.isEmpty()) return@LaunchedEffect
+        prefetched += pending
+        prefetchImages(
+            context = context.applicationContext,
+            models = pending,
+            widthPx = posterWidthPx,
+            heightPx = (posterWidthPx / AnimeCardDefaults.CoverAspectRatio).roundToInt(),
+        )
+    }
+
     // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
     val pullState = rememberPullToRefreshState()
 
@@ -282,7 +316,7 @@ fun HomeScreen(
                                 onAnimeClick = onAnimeClick,
                                 cardModifier = { index ->
                                     // 入场结束后摘掉 graphicsLayer：不让每张卡常驻一个图层节点
-                                    if (gridEntered) {
+                                    val reveal = if (gridEntered) {
                                         Modifier
                                     } else {
                                         Modifier.staggeredReveal(
@@ -290,6 +324,8 @@ fun HomeScreen(
                                             progress = { gridEnter.value },
                                         )
                                     }
+                                    // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸
+                                    reveal.onSizeChanged { posterWidthPx = it.width }
                                 },
                             )
                             if (state.isLoadingMore) {

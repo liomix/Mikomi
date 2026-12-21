@@ -1,9 +1,17 @@
 package com.liomix.mikomi.core.component
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * 图片加载状态：只在调用方传了 [Image] 的 `onLoadStateChange` 时回调。
@@ -54,4 +62,41 @@ fun Image(
         onSuccess = { onLoadStateChange?.invoke(ImageLoadState.Success) },
         onError = { onLoadStateChange?.invoke(ImageLoadState.Error) },
     )
+}
+
+/** 预取的并发上限：别把解码线程和网络占满，给当前可见卡片留出余量 */
+private const val ImagePrefetchConcurrency = 4
+
+/**
+ * 提前把一组图片按目标显示尺寸预取进内存缓存，不显示任何东西、不改动 UI。
+ *
+ * 与 [Image] 用同一个单例 ImageLoader；[widthPx] / [heightPx] 必须是 [Image] 实际拿到的
+ * 布局约束像素尺寸 —— Coil 内存缓存按「数据 + 目标尺寸」分键，尺寸差一像素都命中不了，
+ * 所以调用方要从卡片真实测量到的尺寸传进来，而不是自己估一个档位。
+ *
+ * @param context 任意 Context（取全局单例 ImageLoader）
+ * @param models Coil 模型列表（URL / 资源 id 等），空项忽略
+ * @param widthPx 目标显示宽（px）
+ * @param heightPx 目标显示高（px）
+ */
+suspend fun prefetchImages(
+    context: Context,
+    models: List<Any?>,
+    widthPx: Int,
+    heightPx: Int,
+) {
+    if (widthPx <= 0 || heightPx <= 0 || models.isEmpty()) return
+    val loader = SingletonImageLoader.get(context)
+    val permits = Semaphore(ImagePrefetchConcurrency)
+    coroutineScope {
+        models.filterNotNull().forEach { model ->
+            val request = ImageRequest.Builder(context)
+                .data(model)
+                .size(widthPx, heightPx)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+            launch { permits.withPermit { loader.execute(request) } }
+        }
+    }
 }

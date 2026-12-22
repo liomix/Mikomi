@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -67,6 +68,7 @@ import com.liomix.mikomi.feature.home.shared.HomeAniSectionSkeleton
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** 网格里头部那一段的稳定 key */
 private const val HeaderKey = "home-header"
@@ -79,6 +81,12 @@ private const val LoadMorePrefetchItems = 6
 
 /** 页尾加载动画边长：比整屏加载小一档，只占一行尾巴 */
 private val LoadMoreIndicatorSize = 40.dp
+
+/**
+ * 封面预取窗口：已露出视口之后再往前备多少张（约 1~2 屏）。
+ * 不一次铺满整个列表 —— 冷启动时几十张封面同时解码会和首轮滑动抢资源。
+ */
+private const val PrefetchAheadCount = 12
 
 /**
  * 顶栏过渡距离：操作栏顶边离毛玻璃底边这么远时开始起雾、显控件与收缩。
@@ -190,30 +198,35 @@ fun HomeScreen(
     }
 
     // 封面预取：卡片实际测到的列宽（px），覆盖盒子的高度由 2:3 比例推出；
-    // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码
+    // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码。
+    // 按视口末尾滚动窗口只备前方一小段（低优先级），冷启动时不全量解码拖慢首轮滑动。
     val context = LocalContext.current
     var posterWidthPx by remember { mutableIntStateOf(0) }
     val prefetched = remember(posterWidthPx) { mutableSetOf<String>() }
     val coverUrls = remember(state.trending) {
         state.trending.mapNotNull { it.coverUrl ?: it.bannerUrl }
     }
-    LaunchedEffect(state.trending, posterWidthPx) {
+    LaunchedEffect(gridState, posterWidthPx, coverUrls) {
         if (posterWidthPx <= 0 || coverUrls.isEmpty()) return@LaunchedEffect
-        // 让首屏先组合并发起自己那几张的请求，再补还没露出的封面
+        val posterHeightPx = (posterWidthPx / AnimeCardDefaults.CoverAspectRatio).roundToInt()
+        // 让首屏先组合并发起自己那几张的请求、完成首次布局，再从视口末尾往前备料
         withFrameNanos { }
-        val layout = gridState.layoutInfo
-        val lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: 0
-        // 网格第 0 项是轮播+操作栏，动漫条目从 1 开始；已出现的是 0 until lastVisibleIndex 对应的封面
-        val visibleCount = lastVisibleIndex.coerceIn(0, coverUrls.size)
-        val pending = coverUrls.drop(visibleCount).filterNot { it in prefetched }
-        if (pending.isEmpty()) return@LaunchedEffect
-        prefetched += pending
-        prefetchImages(
-            context = context.applicationContext,
-            models = pending,
-            widthPx = posterWidthPx,
-            heightPx = (posterWidthPx / AnimeCardDefaults.CoverAspectRatio).roundToInt(),
-        )
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .distinctUntilChanged()
+            .collect { lastVisibleIndex ->
+                // 网格第 0 项是轮播+操作栏，动漫条目从 1 开始；已出现的是 0 until lastVisibleIndex 对应的封面
+                val visibleCount = lastVisibleIndex.coerceIn(0, coverUrls.size)
+                val end = (visibleCount + PrefetchAheadCount).coerceAtMost(coverUrls.size)
+                val pending = coverUrls.subList(visibleCount, end).filterNot { it in prefetched }
+                if (pending.isEmpty()) return@collect
+                prefetched += pending
+                prefetchImages(
+                    context = context.applicationContext,
+                    models = pending,
+                    widthPx = posterWidthPx,
+                    heightPx = posterHeightPx,
+                )
+            }
     }
 
     // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层

@@ -64,8 +64,8 @@ fun Image(
     )
 }
 
-/** 预取的并发上限：别把解码线程和网络占满，给当前可见卡片留出余量 */
-private const val ImagePrefetchConcurrency = 4
+/** 预取的并发上限：后台备料只占两条解码通道，给当前可见卡片和首轮滑动留出余量 */
+private const val ImagePrefetchConcurrency = 2
 
 /**
  * 提前把一组图片按目标显示尺寸预取进内存缓存，不显示任何东西、不改动 UI。

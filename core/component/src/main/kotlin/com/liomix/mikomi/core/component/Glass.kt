@@ -12,10 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
@@ -32,6 +33,17 @@ import com.liomix.mikomi.core.theme.defaultKind
 import com.liomix.mikomi.core.theme.glassBorder
 import com.liomix.mikomi.core.theme.glassColor
 import com.liomix.mikomi.core.theme.glassSheen
+
+/**
+ * 顶部微光：从顶边向下渐隐的白光，强弱随染色变化。
+ *
+ * 形状是固定的，只有强度在变 —— 定成一条常量渐变，绘制时用 alpha 乘出强度，
+ * 不在每帧重建 [Brush] / Shader（与 Haze 复用绘制资源的思路一致）。
+ */
+private val SheenBrush = Brush.verticalGradient(
+    0f to Color.White,
+    0.45f to Color.Transparent,
+)
 
 /**
  * 玻璃自己的坐标。
@@ -111,19 +123,27 @@ fun Glass(
                     Modifier
                 },
             )
-            .drawBehind {
-                drawGlass(
-                    scheme = scheme,
-                    shape = shape,
-                    kind = kind,
-                    color = surfaceColor(),
-                    alpha = surfaceAlpha(),
-                    strength = strength(),
-                    border = border,
-                    source = source,
-                    coords = position.coords,
-                    simulatedScrim = glass.simulatedScrimAlpha,
-                )
+            // 缓存只与尺寸/形状有关的绘制资源：描边路径、发丝线、淡出 Paint 每帧复用
+            .drawWithCache {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val borderStroke = Stroke(width = 1.dp.toPx())
+                val fadePaint = Paint()
+                onDrawBehind {
+                    drawGlass(
+                        scheme = scheme,
+                        outline = outline,
+                        kind = kind,
+                        color = surfaceColor(),
+                        alpha = surfaceAlpha(),
+                        strength = strength(),
+                        border = border,
+                        source = source,
+                        coords = position.coords,
+                        simulatedScrim = glass.simulatedScrimAlpha,
+                        borderStroke = borderStroke,
+                        fadePaint = fadePaint,
+                    )
+                }
             },
         content = content,
     )
@@ -137,7 +157,7 @@ fun Glass(
  */
 private fun DrawScope.drawGlass(
     scheme: ColorScheme,
-    shape: Shape,
+    outline: Outline,
     kind: GlassKind,
     color: Color,
     alpha: Float,
@@ -146,6 +166,8 @@ private fun DrawScope.drawGlass(
     source: BackdropState?,
     coords: LayoutCoordinates?,
     simulatedScrim: Float,
+    borderStroke: Stroke,
+    fadePaint: Paint,
 ) {
     val surface = alpha.coerceIn(0f, 1f)
     val presence = strength.coerceIn(0f, 1f)
@@ -160,17 +182,14 @@ private fun DrawScope.drawGlass(
     if (sample is BackdropSample.Pending) return
 
     val dyed = scheme.glassColor(color, tint)
-    val sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = glassSheen(tint)),
-        0.45f to Color.Transparent,
-    )
 
     // 整块淡入淡出：模糊、染色、高光、边一起乘强度，而不是只淡染色
     val fadeLayer = presence < 1f
     if (fadeLayer) {
+        fadePaint.alpha = presence
         drawContext.canvas.saveLayer(
             Rect(0f, 0f, size.width, size.height),
-            Paint().apply { this.alpha = presence },
+            fadePaint,
         )
     }
     when (kind) {
@@ -181,12 +200,12 @@ private fun DrawScope.drawGlass(
             drawRect(color = dyed.copy(alpha = tint))
         }
     }
-    drawRect(brush = sheen)
+    drawRect(brush = SheenBrush, alpha = glassSheen(tint))
     if (border) {
         drawOutline(
-            outline = shape.createOutline(size, layoutDirection, this),
+            outline = outline,
             color = scheme.outlineVariant.copy(alpha = glassBorder(tint)),
-            style = Stroke(width = 1.dp.toPx()),
+            style = borderStroke,
         )
     }
 

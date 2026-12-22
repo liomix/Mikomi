@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -42,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.liomix.mikomi.core.component.BackdropHost
+import com.liomix.mikomi.core.component.LocalPageTransitionSettled
 import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
@@ -55,6 +57,7 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
 import com.liomix.mikomi.core.layout.shell.bottomBarInset
+import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.detail.detailSection
@@ -185,7 +188,7 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                         }
                     },
                 ) {
-                    AppNavigation()
+                    AppNavigation(pageMotion = settings.pageMotion)
                 }
             }
             reveal?.let { state ->
@@ -220,10 +223,14 @@ private fun SystemBarAppearance() {
 }
 
 @Composable
-private fun AppNavigation() {
+private fun AppNavigation(pageMotion: PageMotion) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    // 页面转场统一在这里定：两档具名语义 + 当前页转场是否已落定（给页内区域入场让路）
+    val motion = Theme.motion
+    val pageTransitions = remember(motion, pageMotion) { PageTransitions(motion, pageMotion) }
+    val pageSettled = backStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
 
     // 详情 / 播放 / 设置是二级页，不显示底栏；巡礼页会自己进入沉浸，也把底栏收起来
     val topLevelIndex = currentDestination.topLevelIndex()
@@ -283,59 +290,65 @@ private fun AppNavigation() {
             // 底栏与 Toast 都不可见时没人读这份源，跳过录制
             active = { showBar || toast.isVisible },
             content = {
-                NavHost(
-                    navController = navController,
-                    startDestination = HomeRoute,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    homeSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                        onPlayEpisode = { animeId, episodeId ->
-                            navController.navigate(PlayerRoute(animeId, episodeId))
-                        },
-                        onProfileClick = {
-                            navController.navigate(ProfileRoute) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                    )
-                    mapSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                        // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
-                        onImmersiveChange = { mapImmersive = it },
-                        barVisible = showBar,
-                        onRevealBar = { barPeek = true },
-                        onBackTakenChange = { mapTakesBack = it },
-                    )
-                    profileSection(
-                        onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                        onOpenTheme = {
-                            navController.navigate(ThemeRoute) { launchSingleTop = true }
-                        },
-                        onOpenSettings = {
-                            navController.navigate(SettingsRoute) { launchSingleTop = true }
-                        },
-                    )
-                    detailSection(
-                        onBack = backFrom(DetailRoute),
-                        onPlayEpisode = { animeId, episodeId ->
-                            navController.navigate(PlayerRoute(animeId, episodeId))
-                        },
-                    )
-                    playerSection(onBack = backFrom(PlayerRoute))
-                    settingsSection(
-                        onBack = backFrom(SettingsRoute),
-                        onOpenTheme = {
-                            navController.navigate(ThemeRoute) { launchSingleTop = true }
-                        },
-                        onOpenHomeDisplaySetting = {
-                            navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
-                        },
-                    )
-                    themeSection(onBack = backFrom(ThemeRoute))
-                    homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
+                CompositionLocalProvider(LocalPageTransitionSettled provides pageSettled) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = HomeRoute,
+                        modifier = Modifier.fillMaxSize(),
+                        enterTransition = pageTransitions.enter,
+                        exitTransition = pageTransitions.exit,
+                        popEnterTransition = pageTransitions.popEnter,
+                        popExitTransition = pageTransitions.popExit,
+                    ) {
+                        homeSection(
+                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                            onPlayEpisode = { animeId, episodeId ->
+                                navController.navigate(PlayerRoute(animeId, episodeId))
+                            },
+                            onProfileClick = {
+                                navController.navigate(ProfileRoute) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                        )
+                        mapSection(
+                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                            // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
+                            onImmersiveChange = { mapImmersive = it },
+                            barVisible = showBar,
+                            onRevealBar = { barPeek = true },
+                            onBackTakenChange = { mapTakesBack = it },
+                        )
+                        profileSection(
+                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                            onOpenTheme = {
+                                navController.navigate(ThemeRoute) { launchSingleTop = true }
+                            },
+                            onOpenSettings = {
+                                navController.navigate(SettingsRoute) { launchSingleTop = true }
+                            },
+                        )
+                        detailSection(
+                            onBack = backFrom(DetailRoute),
+                            onPlayEpisode = { animeId, episodeId ->
+                                navController.navigate(PlayerRoute(animeId, episodeId))
+                            },
+                        )
+                        playerSection(onBack = backFrom(PlayerRoute))
+                        settingsSection(
+                            onBack = backFrom(SettingsRoute),
+                            onOpenTheme = {
+                                navController.navigate(ThemeRoute) { launchSingleTop = true }
+                            },
+                            onOpenHomeDisplaySetting = {
+                                navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
+                            },
+                        )
+                        themeSection(onBack = backFrom(ThemeRoute))
+                        homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
+                    }
                 }
             },
             overlay = {

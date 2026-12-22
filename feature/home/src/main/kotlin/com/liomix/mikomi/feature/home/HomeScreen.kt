@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -30,9 +27,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -51,6 +46,7 @@ import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.PullRefresh
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.prefetchImages
+import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.pullStretch
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
@@ -185,17 +181,7 @@ fun HomeScreen(
     }
     // 网格首次从无数据到有数据时播放一次顺序入场：只播放这一次，分页追加、下拉刷新、
     // 滚动回来都不重播；整组共用这一个进度（0..1 线性），逐项进度在 graphicsLayer 里自行换算
-    var gridEntered by rememberSaveable { mutableStateOf(false) }
-    val gridEnter = remember { Animatable(if (gridEntered) 1f else 0f) }
-    val hasAnime = state.trending.isNotEmpty()
-    val motion = Theme.motion
-    LaunchedEffect(hasAnime) {
-        if (!hasAnime || gridEntered) return@LaunchedEffect
-        val totalMs = motion.enterWindowMs + motion.enterMs
-        gridEnter.snapTo(0f)
-        gridEnter.animateTo(1f, tween(durationMillis = totalMs, easing = LinearEasing))
-        gridEntered = true
-    }
+    val gridEnter = rememberRegionEnter(ready = state.trending.isNotEmpty())
 
     // 封面预取：卡片实际测到的列宽（px），覆盖盒子的高度由 2:3 比例推出；
     // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码。
@@ -330,12 +316,12 @@ fun HomeScreen(
                                 onAnimeClick = onAnimeClick,
                                 cardModifier = { index ->
                                     // 入场结束后摘掉 graphicsLayer：不让每张卡常驻一个图层节点
-                                    val reveal = if (gridEntered) {
+                                    val reveal = if (gridEnter.finished) {
                                         Modifier
                                     } else {
                                         Modifier.staggeredReveal(
                                             index = index,
-                                            progress = { gridEnter.value },
+                                            progress = gridEnter.progress,
                                         )
                                     }
                                     // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸

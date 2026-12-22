@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.component.icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.lyxnx.compose.ui.tablericons.TablerIcons
 import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
+import io.github.lyxnx.compose.ui.tablericons.outline.BlendMode
 import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronLeft
@@ -20,6 +21,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Search
 import io.github.lyxnx.compose.ui.tablericons.outline.Settings
 import io.github.lyxnx.compose.ui.tablericons.outline.Sparkles
 import io.github.lyxnx.compose.ui.tablericons.outline.Star
+import io.github.lyxnx.compose.ui.tablericons.outline.TransitionRight
 import io.github.lyxnx.compose.ui.tablericons.outline.Trophy
 import io.github.lyxnx.compose.ui.tablericons.outline.User
 import io.github.lyxnx.compose.ui.tablericons.outline.Wifi
@@ -57,4 +59,6 @@ object IconSource {
     val Forward: ImageVector by lazy { TablerIcons.Outline.ChevronRight }
     val Search: ImageVector by lazy { TablerIcons.Outline.Search }
     val Close: ImageVector by lazy { TablerIcons.Outline.X }
+    val Fade: ImageVector by lazy { TablerIcons.Outline.BlendMode }
+    val Slide: ImageVector by lazy { TablerIcons.Outline.TransitionRight }
 }

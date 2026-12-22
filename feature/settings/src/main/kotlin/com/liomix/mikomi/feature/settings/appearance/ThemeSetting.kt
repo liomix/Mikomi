@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -49,6 +51,8 @@ import com.liomix.mikomi.core.component.LottieIconFrame
 import com.liomix.mikomi.core.component.ProgressBar
 import com.liomix.mikomi.core.component.ProgressBarDefaults
 import com.liomix.mikomi.core.component.R
+import com.liomix.mikomi.core.component.Tag
+import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.rememberLottieFrame
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
@@ -58,6 +62,7 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.MaxBlurRadius
+import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.feature.settings.SettingsViewModel
 import com.liomix.mikomi.feature.settings.shared.SettingCard
@@ -67,7 +72,7 @@ import kotlin.math.roundToInt
 private val PreviewTopOffset = 64.dp
 
 /**
- * 主题页：主题色（色相滑杆 + 明暗切换）、实时毛玻璃、模拟毛玻璃三张卡。
+ * 主题页：主题色（色相滑杆 + 明暗切换）、页面动效、实时毛玻璃、模拟毛玻璃卡片。
  *
  * 滑杆底下铺的就是 `Hue.spectrum()` —— 和主题引擎同一个色板，
  * 所以「条上看到的颜色」和「选完之后的界面」不存在第二套色值。
@@ -98,12 +103,14 @@ fun ThemeSetting(
     // 不必每处都写一遍 state.settings.xxx
     val hue = state.settings.accentHue
     val themeMode = state.settings.themeMode
+    val pageMotion = state.settings.pageMotion
     val cardTransparency = state.settings.cardTransparency
     val simulatedScrim = state.settings.simulatedScrim
     val barTransparency = state.settings.barTransparency
     val blurRadius = state.settings.blurRadius
     val onHueChange: (Int) -> Unit = viewModel::setAccentHue
     val onThemeModeChange: (ThemeMode) -> Unit = viewModel::setThemeMode
+    val onPageMotionChange: (PageMotion) -> Unit = viewModel::setPageMotion
 
     // 草稿为 null = 没有正在拖的滑杆，回落到设置里的值
     var draftHue by remember { mutableStateOf<Float?>(null) }
@@ -271,6 +278,30 @@ fun ThemeSetting(
                     }
                 }
 
+                // 页面动效：轻推过渡（层级轻推 + 平级交叉淡化）或全局淡入淡出
+                SettingCard(
+                    title = "页面动效",
+                    description = "页面切换时的过渡方式",
+                ) {
+                    Spacer(Modifier.height(Theme.spacing.md))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
+                    ) {
+                        PageMotion.entries.forEach { motion ->
+                            Tag(
+                                text = motion.label,
+                                icon = motion.icon(),
+                                selected = pageMotion == motion,
+                                onClick = { onPageMotionChange(motion) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
                 // 实时毛玻璃：参考顶栏的两个核心参数 —— barAlpha（多实）与 blurRadius（多糊）
                 SettingCard(
                     title = "实时毛玻璃",
@@ -425,4 +456,10 @@ private fun ThemeMode.isDark(): Boolean = when (this) {
     ThemeMode.System -> isSystemInDarkTheme()
     ThemeMode.Light -> false
     ThemeMode.Dark -> true
+}
+
+/** 页面动效选项的图标：语义对应「轻推」与「淡入淡出」 */
+private fun PageMotion.icon(): ImageVector = when (this) {
+    PageMotion.Default -> IconSource.Slide
+    PageMotion.Fade -> IconSource.Fade
 }

@@ -3,6 +3,7 @@ package com.liomix.mikomi.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
+import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.VideoQuality
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,6 +60,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setShowTopBarControlsOnScroll(show: Boolean) {
         viewModelScope.launch { settingsRepository.setShowTopBarControlsOnScroll(show) }
+    }
+
+    fun setPageMotion(motion: PageMotion) {
+        viewModelScope.launch { settingsRepository.setPageMotion(motion) }
     }
 
     fun setQuality(quality: VideoQuality) {

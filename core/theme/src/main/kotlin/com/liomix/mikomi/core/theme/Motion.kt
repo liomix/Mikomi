@@ -16,6 +16,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * 曲线用 `CubicBezierEasing` 而不是 `FastOutSlowIn` 这类预置名字：
  * 预置曲线改版本会变，写死控制点才是可复现的。
+ *
+ * ## 入场动效系统里的归口（只放跨页必须一致的值，组件特有规则留在组件里）
+ * - 页面转场（`app` 导航层统一配置）：`standardMs` + `enterEasing`；
+ * - 区域入场（页内内容块首次就绪，见 `core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
+ *   `enterMs` / `enterStaggerMs` / `enterWindowMs` / `enterEasing`；
+ * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；
+ * - 日夜擦除（独立特效）：`revealMs` / `revealEasing`。
+ * 新场景出现第二次同类需求再提炼正式令牌，不为单个特例提前加值。
  */
 @Immutable
 data class Motion(

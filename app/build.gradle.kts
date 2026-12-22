@@ -7,7 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "com.liomix.mikomi"
-        versionCode = 1
+        // 本地安装验证由 dev-tools/package.sh 传入递增的 versionCode，避免同版本覆盖被系统拦截
+        versionCode = providers.gradleProperty("mikomi.versionCode").orNull?.toIntOrNull() ?: 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

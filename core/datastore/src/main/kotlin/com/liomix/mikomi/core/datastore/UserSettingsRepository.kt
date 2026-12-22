@@ -12,6 +12,7 @@ import com.liomix.mikomi.core.model.DefaultAccentHue
 import com.liomix.mikomi.core.model.DefaultBlurRadius
 import com.liomix.mikomi.core.model.DefaultSimulatedScrim
 import com.liomix.mikomi.core.model.MaxBlurRadius
+import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.UserSettings
 import com.liomix.mikomi.core.model.VideoQuality
@@ -54,6 +55,7 @@ class UserSettingsRepository @Inject constructor(
                 simulatedScrim = preferences[Keys.SIMULATED_SCRIM] ?: DefaultSimulatedScrim,
                 hideCarouselTitle = preferences[Keys.HIDE_CAROUSEL_TITLE] ?: true,
                 showTopBarControlsOnScroll = preferences[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] ?: true,
+                pageMotion = preferences[Keys.PAGE_MOTION].toPageMotion(),
                 preferredQuality = preferences[Keys.QUALITY].toQuality(),
                 subtitleLanguage = preferences[Keys.SUBTITLE_LANGUAGE] ?: "zh-Hans",
                 preferWifiOnly = preferences[Keys.WIFI_ONLY] ?: true,
@@ -104,6 +106,10 @@ class UserSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.SHOW_TOP_BAR_CONTROLS_ON_SCROLL] = show }
     }
 
+    suspend fun setPageMotion(motion: PageMotion) {
+        dataStore.edit { it[Keys.PAGE_MOTION] = motion.name }
+    }
+
     suspend fun setPreferredQuality(quality: VideoQuality) {
         dataStore.edit { it[Keys.QUALITY] = quality.name }
     }
@@ -127,6 +133,7 @@ class UserSettingsRepository @Inject constructor(
         val BLUR_STRENGTH = intPreferencesKey("blur_strength")
         val HIDE_CAROUSEL_TITLE = booleanPreferencesKey("hide_carousel_title")
         val SHOW_TOP_BAR_CONTROLS_ON_SCROLL = booleanPreferencesKey("show_top_bar_controls_on_scroll")
+        val PAGE_MOTION = stringPreferencesKey("page_motion")
         val QUALITY = stringPreferencesKey("preferred_quality")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
@@ -138,3 +145,6 @@ private fun String?.toThemeMode(): ThemeMode =
 
 private fun String?.toQuality(): VideoQuality =
     VideoQuality.entries.firstOrNull { it.name == this } ?: VideoQuality.Auto
+
+private fun String?.toPageMotion(): PageMotion =
+    PageMotion.entries.firstOrNull { it.name == this } ?: PageMotion.Default

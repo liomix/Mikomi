@@ -35,10 +35,21 @@ data class UserSettings(
     val hideCarouselTitle: Boolean = true,
     /** 上划显示顶栏控件：默认开启，顶栏模糊后才显示头像和搜索框 */
     val showTopBarControlsOnScroll: Boolean = true,
+    /** 页面转场动效：默认（层级轻推 + 平级交叉淡化）或全局淡入淡出 */
+    val pageMotion: PageMotion = PageMotion.Default,
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,
 )
+
+/** 页面转场动效选项 */
+enum class PageMotion(val label: String) {
+    /** 层级进入轻推 + 平级交叉淡化 */
+    Default("轻推过渡"),
+
+    /** 所有页面切换统一用淡入淡出 */
+    Fade("淡入淡出"),
+}
 
 enum class ThemeMode(val label: String) {
     System("跟随系统"),

@@ -42,11 +42,13 @@ object AvatarDefaults {
  * `glass = true` 时，头像外多一圈 [Glass] 圆环（真模糊取景 + 染色 + 发丝边），头像图内缩
  * [AvatarDefaults.GlassInset] 让这圈玻璃露出来 —— 浮在图片上的场合（首页顶栏）用它，
  * 其余页面默认保持干净的圆头像。玻璃底材默认取 `GlassRole.Overlay`，需要随页面滚动插值时
- * 由调用方传 `glassColor` / `glassAlpha`。
+ * 由调用方传 `glassColor` / `glassAlpha`（都是绘制阶段求值的 lambda，逐帧变化不触发重组）。
  *
  * @param painter 已经解码好的图（`painterResource` / 矢量等）
  * @param size 头像边长，默认 [AvatarDefaults.Size]
  * @param contentDescription 无障碍描述；旁边已经有名字时传 `null` 避免重复朗读
+ * @param glassColor 毛玻璃底材覆写，`null` 时取 `Overlay` 层的底色
+ * @param glassAlpha 毛玻璃染色不透明度覆写，`null` 时取 `Overlay` 档的透明度
  */
 @Composable
 fun Avatar(
@@ -55,8 +57,8 @@ fun Avatar(
     size: Dp = AvatarDefaults.Size,
     contentDescription: String? = null,
     glass: Boolean = false,
-    glassColor: Color = Theme.layer.overlay,
-    glassAlpha: Float = Theme.glass.alphaOf(GlassRole.Overlay),
+    glassColor: (() -> Color)? = null,
+    glassAlpha: (() -> Float)? = null,
 ) {
     AvatarSurface(
         modifier = modifier,
@@ -84,6 +86,8 @@ fun Avatar(
  * @param model 图片模型，`null` 时只显示 [fallback]
  * @param size 头像边长，默认 [AvatarDefaults.Size]
  * @param fallback 图片未就绪时的兜底内容（首字、占位图标）；`null` 走默认头像
+ * @param glassColor 毛玻璃底材覆写，`null` 时取 `Overlay` 层的底色
+ * @param glassAlpha 毛玻璃染色不透明度覆写，`null` 时取 `Overlay` 档的透明度
  */
 @Composable
 fun Avatar(
@@ -93,8 +97,8 @@ fun Avatar(
     contentDescription: String? = null,
     fallback: (@Composable BoxScope.() -> Unit)? = null,
     glass: Boolean = false,
-    glassColor: Color = Theme.layer.overlay,
-    glassAlpha: Float = Theme.glass.alphaOf(GlassRole.Overlay),
+    glassColor: (() -> Color)? = null,
+    glassAlpha: (() -> Float)? = null,
 ) {
     AvatarSurface(
         modifier = modifier,
@@ -135,10 +139,12 @@ private fun AvatarSurface(
     modifier: Modifier,
     size: Dp,
     glass: Boolean,
-    glassColor: Color,
-    glassAlpha: Float,
+    glassColor: (() -> Color)?,
+    glassAlpha: (() -> Float)?,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val roleColor = Theme.layer.overlay
+    val roleAlpha = Theme.glass.alphaOf(GlassRole.Overlay)
     Box(
         modifier = modifier
             .size(size)
@@ -148,9 +154,9 @@ private fun AvatarSurface(
         if (glass) {
             Glass(
                 role = GlassRole.Overlay,
-                alpha = { glassAlpha },
+                alpha = glassAlpha ?: { roleAlpha },
                 shape = CircleShape,
-                color = glassColor,
+                color = glassColor ?: { roleColor },
                 modifier = Modifier.matchParentSize(),
             )
         }

@@ -59,7 +59,7 @@ fun Indicator(
             alpha = { IndicatorAlpha },
             shape = CircleShape,
             // 旧版写死的是白：地图永远是浅色，跟着主题取色会在深色模式下得到一块深色薄片
-            color = Color.White,
+            color = { Color.White },
             // 20dp 高的薄片上不画发丝边：边比填充更显眼，会读成一条框而不是一片雾
             border = false,
             modifier = Modifier.matchParentSize(),

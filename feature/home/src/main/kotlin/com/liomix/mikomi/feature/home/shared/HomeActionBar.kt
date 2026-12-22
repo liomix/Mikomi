@@ -40,14 +40,22 @@ enum class HomeAction(val label: String, val icon: ImageVector) {
 /** 三栏并排这个布局的物理尺寸，不属于图标档位（IconSize 里没有 28 这一档） */
 private val ActionIconSize = 28.dp
 
+/** 底色保持满不透明的剩余比例下限：低于它开始随高度一起淡出，收完（剩余 0）时正好归零 */
+private const val ContainerFadeFrom = 0.8f
+
+/** 内容提前淡出的剩余比例下限：剩余比例降到它时图标文字已完全消失（底色仍在，先没字再没块） */
+private const val ContentFadeUntil = 0.4f
+
 /**
  * 首页操作栏：时间表 / 排行榜 / 分类，三栏均分，放在轮播下方。
  *
  * ## 收放：整栏与内容分开变
  * 与 Telegram `ProfileActionsView` 同一套口径：滚动压缩不是把内容压扁，而是
  * - **整栏**：只上报缩小后的高度，圆角随高度一起变圆，收到底时正好是胶囊；
- * - **内容**：以「顶部居中」为锚点等比缩小，底色先留到 0.2 再消失，图标文字 0.4 就开始淡。
- * 所以收到底时不会出现一行字被挤成一根线的瞬间，整个过程发生在顶栏背景之上。
+ * - **内容**：以「顶部居中」为锚点等比缩小；图标文字先提前淡出（剩余 [ContentFadeUntil] 时归零），
+ *   底色随后随高度一起淡到剩余 0 才归零。
+ * 所以收到底时不会出现一行字被挤成一根线的瞬间，也不会出现「栏已经看不见、高度还占着」的空档：
+ * 高度与底色在同一进度归零，正好是顶栏完全显现的那一刻，整个过程发生在顶栏背景之上。
  *
  * 位置与滚动进度由页面给（`collapse`：0 展开、1 收起），组件不知道自己在哪一屏。
  * 折叠进度以 lambda 传入，只在布局 / 绘制阶段读取 —— 滚动逐帧变化时只重排这一栏和重绘，
@@ -72,8 +80,8 @@ fun HomeActionBar(
             // 背景自己画：底色尺寸跟着布局后的高度走，内容仍按自然高度排布（不能用 Surface，会被一起压扁）
             .drawBehind {
                 val remaining = remaining()
-                // 底色与内容两段淡出：内容先于底色消失，收到一半时先没有字、再没有块
-                val containerAlpha = ((remaining - 0.2f) / 0.8f).coerceIn(0f, 1f)
+                // 底色随剩余比例一起淡到 0：高度归零与底色消失落在同一进度，正好顶栏完全显现
+                val containerAlpha = (remaining / ContainerFadeFrom).coerceIn(0f, 1f)
                 val half = size.height / 2f
                 val minCornerPx = minCorner.toPx()
                 val cornerPx = (minCornerPx + (half - minCornerPx) * (1f - remaining)).coerceIn(0f, half)
@@ -99,7 +107,7 @@ fun HomeActionBar(
                 .graphicsLayer {
                     val remaining = remaining()
                     // 框是「变矮变圆」，内容是「整体变小」：顶边不动、底部往上收
-                    val contentAlpha = ((remaining - 0.4f) / 0.6f).coerceIn(0f, 1f)
+                    val contentAlpha = ((remaining - ContentFadeUntil) / (1f - ContentFadeUntil)).coerceIn(0f, 1f)
                     scaleX = remaining
                     scaleY = remaining
                     transformOrigin = TransformOrigin(0.5f, 0f)

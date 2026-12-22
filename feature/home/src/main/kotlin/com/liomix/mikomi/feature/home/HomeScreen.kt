@@ -118,7 +118,8 @@ private data class HomeChrome(
  * 状态栏与底部底栏的留白由本页与网格自己认。
  *
  * 滚动曲线只从 `gridState` 读位置，不读布局信息，避免「读布局 → 改高度 → 再布局」；
- * 顶栏底色、顶栏控件显隐与操作栏折叠共用同一条 `State`，滚动时只让各自的小节点跟着重组。
+ * 顶栏底色、顶栏控件显隐与操作栏折叠共用同一条进度：顶栏只在绘制阶段读，
+ * 操作栏只在布局 / 绘制阶段读，滚动时整页不重组。
  *
  * 动漫区是增量分页：接近末尾时预取下一页并在页尾显示加载动画，已到末页（`endReached`）就不再触发。
  *
@@ -264,10 +265,11 @@ fun HomeScreen(
                     reserveSpace = false,
                     barAlpha = { topBarSolid.value },
                     bar = {
-                        HomeTopBarHost(
-                            solid = topBarSolid,
-                            showControlsOnScroll = state.showTopBarControlsOnScroll,
+                        HomeTopBar(
+                            onSearchClick = {},
                             onProfileClick = onProfileClick,
+                            solid = { topBarSolid.value },
+                            showControlsOnScroll = state.showTopBarControlsOnScroll,
                         )
                     },
                 ) {
@@ -346,24 +348,8 @@ fun HomeScreen(
 }
 
 /**
- * 顶栏宿主：单独一个组合作用域读 `solid.value`，滚动到顶栏变实的那一小段只重组这里，
- * 不带着整页与网格一起重组。
+ * 折叠进度以 lambda 传给操作栏与顶栏：只在各自的布局 / 绘制阶段读，滚动时不触发重组
  */
-@Composable
-private fun HomeTopBarHost(
-    solid: State<Float>,
-    showControlsOnScroll: Boolean,
-    onProfileClick: () -> Unit,
-) {
-    HomeTopBar(
-        onSearchClick = {},
-        onProfileClick = onProfileClick,
-        solid = solid.value,
-        showControlsOnScroll = showControlsOnScroll,
-    )
-}
-
-/** 折叠进度以 lambda 传给操作栏：只在它的布局 / 绘制阶段读，滚动时不触发重组 */
 @Composable
 private fun FoldingActionBar(
     fold: State<Float>,

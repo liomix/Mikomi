@@ -64,14 +64,14 @@ private class GlassPosition {
  *
  * ## 参数
  * - 常驻玻璃只写 [role] 即可，底色、透明度、形态全由它和当前主题决定；
- * - [color] 覆写底色（如地图指示器固定白、首页顶栏控件随滚动插值）；
- * - [alpha] 动态覆写染色不透明度（随滚动渐变这类逐帧变化才传，绘制阶段求值不触发重组）；
+ * - [color] / [alpha] 覆写底色与染色不透明度（如地图指示器固定白、首页顶栏控件随滚动插值）：
+ *   都按绘制阶段求值，逐帧变化时传 lambda，不触发重组；
  * - [strength] 整块强度（顶栏随滚动渐显），0 时整块不画，模糊与染色一起淡入淡出；
  * - [border] 是否画 1dp 发丝边。
  *
  * @param role 归属：决定底色、透明度来源与默认形态
  * @param kind 形态：实时取景模糊 / 模拟不取景；默认由 [role] 决定
- * @param color 底色覆写，`null` 时按归属取层
+ * @param color 底色覆写（动态 lambda），`null` 时按归属取层
  * @param alpha 染色不透明度覆写（动态 lambda），`null` 时按归属取 `Theme.glass.alphaOf(role)`
  * @param strength 整块强度，绘制阶段读取；0 = 整块不画
  */
@@ -82,14 +82,15 @@ fun Glass(
     kind: GlassKind = role.defaultKind,
     shape: Shape = MaterialTheme.shapes.large,
     border: Boolean = true,
-    color: Color? = null,
+    color: (() -> Color)? = null,
     alpha: (() -> Float)? = null,
     strength: () -> Float = { 1f },
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val glass = Theme.glass
-    val resolvedColor = color ?: Theme.layer.colorOf(role)
+    val roleColor = Theme.layer.colorOf(role)
+    val surfaceColor: () -> Color = color ?: { roleColor }
     val roleAlpha = glass.alphaOf(role)
     val surfaceAlpha: () -> Float = alpha ?: { roleAlpha }
     // 只有实时毛玻璃才需要坐标与取景源；模拟毛玻璃从不取景
@@ -115,7 +116,7 @@ fun Glass(
                     scheme = scheme,
                     shape = shape,
                     kind = kind,
-                    color = resolvedColor,
+                    color = surfaceColor(),
                     alpha = surfaceAlpha(),
                     strength = strength(),
                     border = border,

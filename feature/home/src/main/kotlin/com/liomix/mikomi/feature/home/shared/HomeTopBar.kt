@@ -13,11 +13,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +63,11 @@ private const val ImageHintAlpha = 0.85f
  *
  * 中间过程由调用方按滚动进度逐帧给 `solid`，两端是同一条材质线的两个位置，不是到某一帧硬切。
  *
+ * ## 进度按绘制阶段求值
+ * [solid] 是 lambda：整体透明度走 `graphicsLayer`，玻璃底色与染色交给 `Glass` / `Avatar` 的绘制
+ * lambda，图标与文字用白色掩膜 + `SrcIn` 在绘制阶段着色 —— 进度逐帧变化时整条顶栏
+ * （头像、玻璃、搜索外框、点击层、文字与图标）都不重组，只重绘。
+ *
  * ## 上划显示顶栏控件
  * [showControlsOnScroll] 开启时，头像与搜索框直接跟 `solid` 同一条进度走：顶栏透明时完全隐藏，
  * 顶栏开始出现毛玻璃时一起淡入、完全模糊时完全显现 —— 不另设阈值，也不到某一帧硬切。
@@ -65,31 +77,46 @@ private const val ImageHintAlpha = 0.85f
  * 状态栏与横屏挖孔由 `BlurredTopBar` 统一避让，本组件只排控件这一行；
  * 底部留 [HomeTopBarDefaults.ScrimTail]，让毛玻璃底边不贴着按钮底线。
  * 底色本身（模糊 + 染色）也由 `BlurredTopBar` 按 `barAlpha` 铺，这里不画任何玻璃背景。
+ *
+ * @param solid 顶栏显现进度，0 浮在轮播上、1 压在页面底色上（绘制阶段求值）
  */
 @Composable
 fun HomeTopBar(
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
-    solid: Float = 0f,
+    solid: () -> Float = { 0f },
     showControlsOnScroll: Boolean = true,
     searchHint: String = "搜索番剧",
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val progress = solid.coerceIn(0f, 1f)
-    val controlsAlpha = if (showControlsOnScroll) progress else 1f
-    val controlsEnabled = controlsAlpha > 0f
-    val glassColor = lerp(Color.White, Theme.layer.colorOf(GlassRole.Overlay), progress)
+    fun progress(): Float = solid().coerceIn(0f, 1f)
+
+    val currentSolid = rememberUpdatedState(solid)
+    // 只关心「控件能不能点」这一个布尔翻转（进度从 0 变正才解禁），不是每帧读进度
+    val controlsEnabled by remember(showControlsOnScroll) {
+        derivedStateOf {
+            if (showControlsOnScroll) currentSolid.value().coerceIn(0f, 1f) > 0f else true
+        }
+    }
+
+    val overlayColor = Theme.layer.colorOf(GlassRole.Overlay)
+    val overlayAlpha = Theme.glass.alphaOf(GlassRole.Overlay)
+    val glassColor: () -> Color = { lerp(Color.White, overlayColor, progress()) }
     // 浮在图上白玻璃（OverImageAlpha）→ 压住正文的浮层档（OverlayAlpha），同一条材质线插值
-    val glassAlpha = GlassDefaults.OverImageAlpha +
-        (Theme.glass.alphaOf(GlassRole.Overlay) - GlassDefaults.OverImageAlpha) * progress
-    val contentColor = lerp(Color.White, scheme.onSurfaceVariant, progress)
-    val hintColor = lerp(Color.White.copy(alpha = ImageHintAlpha), scheme.onSurfaceVariant, progress)
+    val glassAlpha: () -> Float = {
+        GlassDefaults.OverImageAlpha + (overlayAlpha - GlassDefaults.OverImageAlpha) * progress()
+    }
+    val scheme = MaterialTheme.colorScheme
+    val iconColor: () -> Color = { lerp(Color.White, scheme.onSurfaceVariant, progress()) }
+    val hintLight = Color.White.copy(alpha = ImageHintAlpha)
+    val hintColor: () -> Color = { lerp(hintLight, scheme.onSurfaceVariant, progress()) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(controlsAlpha)
+            .graphicsLayer {
+                alpha = if (showControlsOnScroll) solid().coerceIn(0f, 1f) else 1f
+            }
             .padding(
                 start = Theme.spacing.lg,
                 end = Theme.spacing.lg,
@@ -117,10 +144,10 @@ fun HomeTopBar(
 
         SearchEntry(
             hint = searchHint,
+            iconColor = iconColor,
+            hintColor = hintColor,
             glassColor = glassColor,
             glassAlpha = glassAlpha,
-            contentColor = contentColor,
-            hintColor = hintColor,
             enabled = controlsEnabled,
             onClick = onSearchClick,
             modifier = Modifier.weight(1f),
@@ -133,14 +160,17 @@ fun HomeTopBar(
  *
  * 几何与 [com.liomix.mikomi.core.component.SearchBox] 同一档（40dp 胶囊、左内边距 `spacing.md`、
  * 20dp 图标、`bodyMedium`），输入框是另一件事 —— 首页点它跳到搜索页，不在原地收字。
+ *
+ * 外框、点击层、玻璃、图标与文字全都不在组合期读进度：底层玻璃随 `glassColor` / `glassAlpha`、
+ * 图标与文字随 `iconColor` / `hintColor` 在绘制阶段过渡。
  */
 @Composable
 private fun SearchEntry(
     hint: String,
-    glassColor: Color,
-    glassAlpha: Float,
-    contentColor: Color,
-    hintColor: Color,
+    iconColor: () -> Color,
+    hintColor: () -> Color,
+    glassColor: () -> Color,
+    glassAlpha: () -> Float,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -153,33 +183,68 @@ private fun SearchEntry(
     ) {
         Glass(
             role = GlassRole.Overlay,
-            alpha = { glassAlpha },
+            alpha = glassAlpha,
             shape = CircleShape,
             color = glassColor,
             modifier = Modifier.matchParentSize(),
         )
-        Row(
+        SearchContent(
+            hint = hint,
+            iconColor = iconColor,
+            hintColor = hintColor,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = Theme.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MikomiIcon(
-                source = IconSource.Search,
-                // 图标是装饰：整条入口读屏念的是提示文字与「按钮」
-                contentDescription = null,
-                size = SearchBoxDefaults.LeadingIconSize,
-                tint = contentColor,
-            )
-            Spacer(Modifier.width(Theme.spacing.sm))
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = hintColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        )
     }
 }
+
+/**
+ * 搜索入口的图标与提示文字：内容只排一次，颜色由 [dynamicTint] 在绘制阶段刷上，
+ * 滚动进度逐帧变化时这里不重组、文字也不重新排版。
+ */
+@Composable
+private fun SearchContent(
+    hint: String,
+    iconColor: () -> Color,
+    hintColor: () -> Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MikomiIcon(
+            source = IconSource.Search,
+            // 图标是装饰：整条入口读屏念的是提示文字与「按钮」
+            contentDescription = null,
+            size = SearchBoxDefaults.LeadingIconSize,
+            tint = Color.White,
+            modifier = Modifier.dynamicTint(iconColor),
+        )
+        Spacer(Modifier.width(Theme.spacing.sm))
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .dynamicTint(hintColor),
+        )
+    }
+}
+
+/**
+ * 按绘制阶段求值的纯色给内容上色：内容画成白色掩膜，再用 [BlendMode.SrcIn] 刷上 `color()`。
+ *
+ * 字形/矢量的抗锯齿覆盖率就是掩膜的 alpha，所以结果与「直接用该颜色画」一致；
+ * 区别只是颜色在绘制 lambda 里读进度逐帧插值，组合期不需要关心进度。
+ */
+private fun Modifier.dynamicTint(color: () -> Color): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(color = color(), blendMode = BlendMode.SrcIn)
+    }

@@ -21,7 +21,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
-import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.AniSummary
@@ -55,7 +54,10 @@ fun DetailScreen(
     ) {
         when {
             anime != null -> {
-                AniSummary(anime = anime)
+                AniSummary(
+                    anime = anime,
+                    isFactsLoading = state.isFactsLoading,
+                )
                 DetailTabBar(
                     selectedTab = selectedTab,
                     onSelect = { selectedTab = it },
@@ -68,7 +70,7 @@ fun DetailScreen(
             }
 
             state.isLoading -> {
-                SkeletonGroup { AniSummarySkeleton() }
+                AniSummarySkeleton()
                 DetailTabBar(
                     selectedTab = selectedTab,
                     onSelect = { selectedTab = it },

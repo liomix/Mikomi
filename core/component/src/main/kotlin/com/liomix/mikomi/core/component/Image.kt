@@ -3,9 +3,11 @@ package com.liomix.mikomi.core.component
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
@@ -99,4 +101,31 @@ suspend fun prefetchImages(
             launch { permits.withPermit { loader.execute(request) } }
         }
     }
+}
+
+/**
+ * 取一份图像绘制对象：同一张图要在多处绘制（如详情封面 + 头部模糊背景）时，
+ * 只向 ImageLoader 发一次请求，两边共用同一个 [Painter]。
+ */
+@Composable
+fun rememberImagePainter(model: Any?): Painter =
+    rememberAsyncImagePainter(model = model)
+
+/**
+ * [Image] 的 [Painter] 入口：配合 [rememberImagePainter] 复用同一份加载结果，
+ * 尺寸、内容描述与缩放规则同 URL 入口一致。
+ */
+@Composable
+fun Image(
+    painter: Painter,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    androidx.compose.foundation.Image(
+        painter = painter,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale,
+    )
 }

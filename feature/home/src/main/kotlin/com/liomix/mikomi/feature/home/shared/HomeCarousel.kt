@@ -71,7 +71,7 @@ private const val AdjacentAlpha = 0.7f
  * 宽度铺满父容器，出血到屏幕两侧由调用方用布局偏移处理 —— 轮播只按拿到的约束画。
  *
  * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
- * @param onAnimeClick 点了某张图，回调它指向的番剧 id（[Carousel.animeId]）
+ * @param onAnimeClick 点了某张图，回调这张轮播项（[Carousel]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
  * @param showTitle 是否在图上显示标题（对应设置里的「隐藏标题」取反）；隐藏时仍由图片承担读屏描述
  *
@@ -81,7 +81,7 @@ private const val AdjacentAlpha = 0.7f
 @Composable
 fun HomeCarousel(
     items: List<Carousel>,
-    onAnimeClick: (String) -> Unit,
+    onAnimeClick: (Carousel) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = HomeCarouselDefaults.Height,
     autoPlay: Boolean = true,
@@ -135,7 +135,7 @@ fun HomeCarousel(
             CarouselItem(
                 carousel = carousel,
                 showTitle = showTitle,
-                onClick = { onAnimeClick(carousel.animeId) },
+                onClick = { onAnimeClick(carousel) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)

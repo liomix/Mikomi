@@ -23,10 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonDirection
@@ -87,14 +85,10 @@ fun AnimeCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
-                .clip(shape),
+                .aspectRatio(AnimeCardDefaults.CoverAspectRatio),
         ) {
-            Image(
-                model = coverUrl,
-                // 下面的标题就是它的名字，读屏读一次
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            EnterCover(
+                anime = anime,
                 modifier = Modifier.fillMaxSize(),
                 onLoadStateChange = { state ->
                     // 只有加载成功才撤骨架；加载中、失败都继续扫光占位

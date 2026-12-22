@@ -1,8 +1,5 @@
 package com.liomix.mikomi.feature.detail.shared
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -22,23 +18,25 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.Skeleton
+import com.liomix.mikomi.core.component.SkeletonGroup
+import com.liomix.mikomi.core.component.StatusBarIcons
+import com.liomix.mikomi.core.component.TextScrolling
+import com.liomix.mikomi.core.component.rememberImagePainter
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
+import com.liomix.mikomi.core.componentpro.EnterCover
+import com.liomix.mikomi.core.componentpro.coverImageUrl
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.theme.Theme
 import java.util.Locale
@@ -48,9 +46,6 @@ private const val MissingValue = "—"
 
 /** 头部背景的高斯模糊半径：把封面纹理化开成柔和色底，只留大块色相 */
 private val BackdropBlurRadius = 40.dp
-
-/** 背景压暗遮罩：模糊后的图亮度不可控，固定黑纱保证白字对比度 */
-private const val BackdropScrimAlpha = 0.58f
 
 /** 头图上次要文字的透明度 */
 private const val HeaderSecondaryAlpha = 0.9f
@@ -73,10 +68,14 @@ private const val HeaderSecondaryAlpha = 0.9f
 fun AniSummary(
     anime: Anime,
     modifier: Modifier = Modifier,
+    isFactsLoading: Boolean = false,
 ) {
     // 头图上是深纱 + 白字，状态栏图标进页临时换成白色（离页恢复）
-    LightStatusBarIcons()
-    val backdrop = anime.bannerUrl ?: anime.coverUrl
+    // 头图是深纱 + 白字，状态栏图标进页临时换成浅色（离页恢复）
+    StatusBarIcons(dark = false)
+    val backdrop = anime.coverImageUrl
+    // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
+    val coverPainter = rememberImagePainter(backdrop)
 
     Box(
         modifier = modifier
@@ -85,7 +84,7 @@ fun AniSummary(
     ) {
         if (backdrop != null) {
             Image(
-                model = backdrop,
+                painter = coverPainter,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -93,11 +92,6 @@ fun AniSummary(
                     .blur(BackdropBlurRadius, BlurredEdgeTreatment.Rectangle),
             )
         }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = BackdropScrimAlpha)),
-        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -109,17 +103,18 @@ fun AniSummary(
                     bottom = Theme.spacing.lg,
                 ),
         ) {
-            Text(
+            TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
-                textAlign = TextAlign.Start,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(Theme.spacing.lg))
-            SummaryBody(anime = anime)
+            SummaryBody(
+                anime = anime,
+                isFactsLoading = isFactsLoading,
+                painter = coverPainter,
+            )
         }
     }
 }
@@ -128,123 +123,137 @@ fun AniSummary(
  * 头部加载骨架：与 [AniSummary] 同构 —— 同样的状态栏让位、内容边距、
  * 标题行 / 封面比例 / 三行事实位置，数据到达后原地替换不跳动。
  *
- * 由页面套 [com.liomix.mikomi.core.component.SkeletonGroup] 让所有占位块共用一拍扫光。
+ * 组件内部自套 [SkeletonGroup]：标题、封面、摘要共用一拍扫光；
+ * 数据就绪后整块骨架卸载，扫光时钟也随之消失。
  */
 @Composable
 fun AniSummarySkeleton(modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    val typography = MaterialTheme.typography
-    val titleHeight = with(density) { typography.headlineSmall.lineHeight.toDp() }
-    val labelHeight = with(density) { typography.bodyMedium.lineHeight.toDp() }
-    val valueHeight = with(density) { typography.titleLarge.lineHeight.toDp() }
+    val titleHeight = with(LocalDensity.current) {
+        MaterialTheme.typography.headlineSmall.lineHeight.toDp()
+    }
     val shapes = MaterialTheme.shapes
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Theme.layer.card),
-    ) {
-        Column(
-            modifier = Modifier
+    SkeletonGroup {
+        Box(
+            modifier = modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
-                .padding(
-                    start = Theme.spacing.lg,
-                    end = Theme.spacing.lg,
-                    top = Theme.spacing.md,
-                    bottom = Theme.spacing.lg,
-                ),
+                .background(Theme.layer.card),
         ) {
-            Skeleton(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.62f)
-                    .height(titleHeight),
-                shape = shapes.small,
-            )
-            Spacer(Modifier.height(Theme.spacing.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                    .padding(
+                        start = Theme.spacing.lg,
+                        end = Theme.spacing.lg,
+                        top = Theme.spacing.md,
+                        bottom = Theme.spacing.lg,
+                    ),
             ) {
                 Skeleton(
                     modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(AnimeCardDefaults.CoverAspectRatio),
-                    shape = shapes.medium,
+                        .fillMaxWidth(0.62f)
+                        .height(titleHeight),
+                    shape = shapes.small,
                 )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(top = Theme.spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
+                Spacer(Modifier.height(Theme.spacing.lg))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
                 ) {
-                    repeat(3) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Theme.spacing.xxs)) {
-                            Skeleton(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.4f)
-                                    .height(labelHeight),
-                                shape = shapes.extraSmall,
-                            )
-                            Skeleton(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.58f)
-                                    .height(valueHeight),
-                                shape = shapes.small,
-                            )
-                        }
-                    }
+                    Skeleton(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(AnimeCardDefaults.CoverAspectRatio),
+                        shape = shapes.medium,
+                    )
+                    SummaryFactsSkeleton(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = Theme.spacing.xs),
+                    )
                 }
             }
         }
     }
 }
 
-/** 标题下方的摘要行：左封面 + 右侧三行事实 */
+/** 标题下方的摘要行：左封面 + 右侧三行事实（摘要未就绪时右侧换成同构骨架） */
 @Composable
 private fun SummaryBody(
     anime: Anime,
+    isFactsLoading: Boolean,
+    painter: Painter,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
-                .clip(MaterialTheme.shapes.medium)
-                .background(Theme.layer.card),
-        ) {
-            Image(
-                model = anime.coverUrl ?: anime.bannerUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+        EnterCover(
+            anime = anime,
+            modifier = Modifier.weight(1f),
+            painter = painter,
+        )
+        // 与封面顶端留一点呼吸：文字行框自带行距，不靠 padding 追平封面圆角
+        val factsModifier = Modifier
+            .weight(1f)
+            .padding(top = Theme.spacing.xs)
+        if (isFactsLoading) {
+            SkeletonGroup {
+                SummaryFactsSkeleton(modifier = factsModifier)
+            }
+        } else {
+            Column(
+                modifier = factsModifier,
+                verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
+            ) {
+                SummaryFact(
+                    label = "首播",
+                    value = anime.airDate?.takeIf { it.isNotBlank() }
+                        ?: anime.releaseYear?.toString()
+                        ?: MissingValue,
+                )
+                SummaryFact(
+                    label = "排名",
+                    value = anime.rank?.takeIf { it > 0 }?.toString() ?: MissingValue,
+                )
+                SummaryFact(
+                    label = "评分",
+                    value = anime.rating?.let { String.format(Locale.ROOT, "%.1f", it) } ?: MissingValue,
+                )
+            }
         }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                // 与封面顶端留一点呼吸：文字行框自带行距，不靠 padding 追平封面圆角
-                .padding(top = Theme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
-        ) {
-            SummaryFact(
-                label = "首播",
-                value = anime.airDate?.takeIf { it.isNotBlank() }
-                    ?: anime.releaseYear?.toString()
-                    ?: MissingValue,
-            )
-            SummaryFact(
-                label = "排名",
-                value = anime.rank?.takeIf { it > 0 }?.toString() ?: MissingValue,
-            )
-            SummaryFact(
-                label = "评分",
-                value = anime.rating?.let { String.format(Locale.ROOT, "%.1f", it) } ?: MissingValue,
-            )
+    }
+}
+
+/** 摘要行加载骨架：与三行事实同构（标签条 + 数值条） */
+@Composable
+private fun SummaryFactsSkeleton(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val typography = MaterialTheme.typography
+    val labelHeight = with(density) { typography.bodyMedium.lineHeight.toDp() }
+    val valueHeight = with(density) { typography.titleLarge.lineHeight.toDp() }
+    val shapes = MaterialTheme.shapes
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
+    ) {
+        repeat(3) {
+            Column(verticalArrangement = Arrangement.spacedBy(Theme.spacing.xxs)) {
+                Skeleton(
+                    modifier = Modifier
+                        .fillMaxWidth(0.4f)
+                        .height(labelHeight),
+                    shape = shapes.extraSmall,
+                )
+                Skeleton(
+                    modifier = Modifier
+                        .fillMaxWidth(0.58f)
+                        .height(valueHeight),
+                    shape = shapes.small,
+                )
+            }
         }
     }
 }
@@ -274,27 +283,4 @@ private fun SummaryFact(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-/**
- * 头图是深纱 + 白字，状态栏图标在栈期间保持白色（`isAppearanceLightStatusBars = false`）。
- * 页面级临时改动：进页存下原值、离页写回，别的页面照旧按明暗主题走。
- */
-@Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        if (window == null) return@DisposableEffect onDispose {}
-        val controller = WindowCompat.getInsetsController(window, view)
-        val previous = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = false
-        onDispose { controller.isAppearanceLightStatusBars = previous }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

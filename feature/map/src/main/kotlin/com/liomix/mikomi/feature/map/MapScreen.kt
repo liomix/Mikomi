@@ -1,8 +1,5 @@
 package com.liomix.mikomi.feature.map
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -39,13 +36,12 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
 import java.util.Locale
 import kotlinx.coroutines.delay
 import com.liomix.mikomi.core.component.Loading
+import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.suppressBackdrop
 import com.liomix.mikomi.core.theme.Theme
@@ -137,7 +133,7 @@ fun MapScreen(
 
     // 地图铺到状态栏下之后，状态栏图标得转深色：地图永远是浅色底，深色主题下系统给的是
     // 浅色图标，压在浅色地图上等于看不见。离页恢复原值，别的页面仍按主题走
-    LightStatusBarIcons()
+    StatusBarIcons(dark = true)
 
     var loading by remember { mutableStateOf(true) }
     var map by remember { mutableStateOf<MapWebView?>(null) }
@@ -365,33 +361,4 @@ private fun Color.toCssRgba(): String {
     val green = (argb shr 8) and 0xFF
     val blue = argb and 0xFF
     return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.3f)", red, green, blue, alpha)
-}
-
-/**
- * 让状态栏图标在栈期间保持深色（浅色地图配深色图标）。
- *
- * 这是页面级的临时改动，不是全局主题设置：`Theme` 只管应用内的颜色，状态栏属于窗口，
- * 只有地图这一页有「内容始终浅色」的前提。所以进页存下原值、离页写回，
- * 别的页面照旧按明暗主题走。
- */
-@Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        if (window == null) return@DisposableEffect onDispose {}
-        val controller = WindowCompat.getInsetsController(window, view)
-        val previous = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = true
-        onDispose { controller.isAppearanceLightStatusBars = previous }
-    }
-}
-
-private fun Context.findActivity(): Activity? {
-    var context = this
-    while (context is ContextWrapper) {
-        if (context is Activity) return context
-        context = context.baseContext
-    }
-    return null
 }

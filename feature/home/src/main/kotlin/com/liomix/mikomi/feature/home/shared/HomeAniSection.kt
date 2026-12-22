@@ -30,7 +30,7 @@ object HomeAniSectionDefaults {
  */
 fun LazyGridScope.HomeAniSection(
     items: List<Anime>,
-    onAnimeClick: (String) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
     cardModifier: @Composable (index: Int) -> Modifier = { Modifier },
 ) {
     itemsIndexed(
@@ -40,7 +40,7 @@ fun LazyGridScope.HomeAniSection(
     ) { index, anime ->
         AnimeCard(
             anime = anime,
-            onClick = { onAnimeClick(anime.id) },
+            onClick = { onAnimeClick(anime) },
             modifier = cardModifier(index),
         )
     }

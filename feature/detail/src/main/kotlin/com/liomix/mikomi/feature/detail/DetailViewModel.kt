@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.data.repository.AniSummaryRepository
+import com.liomix.mikomi.core.model.Anime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -29,7 +30,18 @@ class DetailViewModel @Inject constructor(
     private val aniSummaryRepository: AniSummaryRepository,
 ) : ViewModel() {
 
-    private val animeId: String = savedStateHandle.toRoute<DetailRoute>().animeId
+    private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
+    private val animeId: String = route.animeId
+
+    /** 从首页卡片带来的已知信息：详情数据回来前先撑住头部，封面就是飞进来的那一张 */
+    private val previewAnime: Anime? = route.previewTitle?.let { title ->
+        Anime(
+            id = animeId,
+            title = title,
+            coverUrl = route.previewCoverUrl,
+            bannerUrl = route.previewBannerUrl,
+        )
+    }
 
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -40,16 +52,22 @@ class DetailViewModel @Inject constructor(
         isLoading,
         errorMessage,
     ) { anime, loading, error ->
+        val shown = anime ?: previewAnime
         DetailUiState(
-            anime = anime,
-            // 有缓存时 isLoading 恒为 false：刷新失败也不遮住已经可读的摘要
-            isLoading = anime == null && loading,
-            errorMessage = if (anime == null) error else null,
+            anime = shown,
+            // 有缓存或入场已知信息时 isLoading 恒为 false：刷新失败也不遮住已经可读的头部
+            isLoading = shown == null && loading,
+            isFactsLoading = anime == null && loading,
+            errorMessage = if (shown == null) error else null,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DetailUiState(),
+        initialValue = DetailUiState(
+            anime = previewAnime,
+            isLoading = previewAnime == null,
+            isFactsLoading = previewAnime != null,
+        ),
     )
 
     init {

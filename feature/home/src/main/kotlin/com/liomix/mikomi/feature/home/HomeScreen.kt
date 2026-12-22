@@ -54,6 +54,7 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
+import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.feature.home.shared.HomeAction
 import com.liomix.mikomi.feature.home.shared.HomeActionBar
 import com.liomix.mikomi.feature.home.shared.HomeCarousel
@@ -132,7 +133,7 @@ private data class HomeChrome(
  */
 @Composable
 fun HomeScreen(
-    onAnimeClick: (String) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -292,7 +293,16 @@ fun HomeScreen(
                                 ) {
                                     HomeCarousel(
                                         items = state.carousel,
-                                        onAnimeClick = onAnimeClick,
+                                        onAnimeClick = { carousel ->
+                                            onAnimeClick(
+                                                Anime(
+                                                    id = carousel.animeId,
+                                                    title = carousel.title,
+                                                    coverUrl = carousel.imageUrl,
+                                                    bannerUrl = carousel.imageUrl,
+                                                ),
+                                            )
+                                        },
                                         height = heroHeight,
                                         autoPlay = carouselVisible,
                                         showTitle = !state.hideCarouselTitle,

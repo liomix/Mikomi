@@ -48,6 +48,7 @@ import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
+import com.liomix.mikomi.core.componentpro.EnterCoverLayout
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
@@ -291,7 +292,8 @@ private fun AppNavigation(pageMotion: PageMotion) {
             active = { showBar || toast.isVisible },
             content = {
                 CompositionLocalProvider(LocalPageTransitionSettled provides pageSettled) {
-                    NavHost(
+                    EnterCoverLayout(modifier = Modifier.fillMaxSize()) {
+                        NavHost(
                         navController = navController,
                         startDestination = HomeRoute,
                         modifier = Modifier.fillMaxSize(),
@@ -301,7 +303,16 @@ private fun AppNavigation(pageMotion: PageMotion) {
                         popExitTransition = pageTransitions.popExit,
                     ) {
                         homeSection(
-                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                            onAnimeClick = { anime ->
+                                navController.navigate(
+                                    DetailRoute(
+                                        animeId = anime.id,
+                                        previewTitle = anime.title,
+                                        previewCoverUrl = anime.coverUrl,
+                                        previewBannerUrl = anime.bannerUrl,
+                                    ),
+                                )
+                            },
                             onPlayEpisode = { animeId, episodeId ->
                                 navController.navigate(PlayerRoute(animeId, episodeId))
                             },
@@ -348,6 +359,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
                         )
                         themeSection(onBack = backFrom(ThemeRoute))
                         homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
+                    }
                     }
                 }
             },

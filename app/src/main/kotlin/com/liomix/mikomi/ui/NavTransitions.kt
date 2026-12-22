@@ -11,17 +11,21 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Immutable
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.theme.Motion
+import com.liomix.mikomi.feature.detail.DetailRoute
+import com.liomix.mikomi.feature.home.HomeRoute
 
 /**
  * 页面转场的具名语义：按「从哪类页面到哪类页面」分流，不按某个具体页面写死。
  *
  * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入/推出；
  * - [Tab]：一级页之间（平级）—— 只交叉淡入淡出，不带方向位移；
+ * - [Cover]：首页 ⇄ 详情页 —— 入场封面自己飞，页面只交叉淡入淡出；
  * - [Fade]：设置里选了「淡入淡出」时，所有切换统一走纯淡入淡出。
  */
-private enum class PageTransitionKind { Push, Tab, Fade }
+private enum class PageTransitionKind { Push, Tab, Cover, Fade }
 
 /**
  * 默认页面转场系统：全 App 唯一一处配置（挂在 `NavHost` 上），页面自己不写任何转场。
@@ -42,7 +46,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Fade -> fadeIn(tween(durationMs, easing = easing))
+            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+                fadeIn(tween(durationMs, easing = easing))
             PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
                 slideInHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
         }
@@ -50,7 +55,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Fade -> fadeOut(tween(durationMs, easing = easing))
+            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+                fadeOut(tween(durationMs, easing = easing))
             PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
                 slideOutHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
         }
@@ -58,7 +64,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Fade -> fadeIn(tween(durationMs, easing = easing))
+            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+                fadeIn(tween(durationMs, easing = easing))
             PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
                 slideInHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
         }
@@ -66,7 +73,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Fade -> fadeOut(tween(durationMs, easing = easing))
+            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+                fadeOut(tween(durationMs, easing = easing))
             PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
                 slideOutHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
         }
@@ -74,8 +82,18 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.kindOf(): PageTransitionKind {
         if (pageMotion == PageMotion.Fade) return PageTransitionKind.Fade
+        if (isCoverPair()) return PageTransitionKind.Cover
         val bothTopLevel = initialState.destination.topLevelIndex() >= 0 &&
             targetState.destination.topLevelIndex() >= 0
         return if (bothTopLevel) PageTransitionKind.Tab else PageTransitionKind.Push
+    }
+
+    /** 首页 ⇄ 详情页：封面走共享元素自己飞，页面本身只交叉淡入淡出 */
+    private fun AnimatedContentTransitionScope<NavBackStackEntry>.isCoverPair(): Boolean {
+        val fromHome = initialState.destination.hasRoute<HomeRoute>()
+        val toHome = targetState.destination.hasRoute<HomeRoute>()
+        val fromDetail = initialState.destination.hasRoute<DetailRoute>()
+        val toDetail = targetState.destination.hasRoute<DetailRoute>()
+        return (fromHome && toDetail) || (fromDetail && toHome)
     }
 }

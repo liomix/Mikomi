@@ -39,9 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 
 /** 三个尺寸。高度与旧版同档（40dp），改档位只改这里 */
 object SearchBoxDefaults {

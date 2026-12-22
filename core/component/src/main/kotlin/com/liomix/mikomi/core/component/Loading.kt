@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 
 /** 加载动画的默认档位 */
 object LoadingDefaults {

@@ -22,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 
 /**

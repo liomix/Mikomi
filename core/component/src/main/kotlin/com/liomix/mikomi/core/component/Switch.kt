@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.roundToInt
 
 /** 胶囊开关的固定尺寸。造型靠「等宽 + 平移 + 裁切」成立，改大小请改这里，别在调用点缩放。 */

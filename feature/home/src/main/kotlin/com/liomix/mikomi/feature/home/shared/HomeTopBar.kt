@@ -27,10 +27,10 @@ import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.GlassDefaults
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.designsystem.colorOf
+import com.liomix.mikomi.core.theme.GlassDefaults
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.core.theme.colorOf
 
 /** 顶栏的固定尺寸。与搜索框同档，头像、搜索框、行高三者同值，不存在「视觉 40、占位 48」的差额 */
 object HomeTopBarDefaults {

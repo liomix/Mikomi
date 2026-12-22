@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 容器：一块玻璃面，圆角、内边距齐全，纵向堆放内容。

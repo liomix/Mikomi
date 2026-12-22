@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.designsystem
+package com.liomix.mikomi.core.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes

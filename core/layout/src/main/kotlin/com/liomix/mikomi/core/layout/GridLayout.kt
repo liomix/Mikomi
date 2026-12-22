@@ -9,7 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 网格布局：只管「网格怎么排」—— 列数、间距、内边距、滚动状态，以及把 [content] 交给

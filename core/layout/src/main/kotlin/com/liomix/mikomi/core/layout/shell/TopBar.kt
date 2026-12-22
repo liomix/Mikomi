@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 
 /** 常规顶栏的高度与槽位宽：槽位即使空着也占满宽度，标题才永远停在屏幕正中 */
 private val TopBarHeight: Dp = 56.dp

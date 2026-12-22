@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.Loading
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Carousel
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first

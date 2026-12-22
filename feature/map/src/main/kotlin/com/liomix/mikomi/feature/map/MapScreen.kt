@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.suppressBackdrop
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.map.data.MapCache
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 import com.liomix.mikomi.feature.map.data.MapSearchPayload

@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.sp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 一个 tab 只描述「长什么样」，不描述「去哪里」。

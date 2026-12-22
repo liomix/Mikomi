@@ -15,7 +15,7 @@ import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.component.R as ComponentR
-import com.liomix.mikomi.core.designsystem.IconSize
+import com.liomix.mikomi.core.theme.IconSize
 
 /**
  * 个人页顶栏：左上主题色板、右上设置齿轮。

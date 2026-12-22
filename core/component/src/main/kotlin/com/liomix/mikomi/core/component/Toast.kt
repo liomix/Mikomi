@@ -31,8 +31,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 import kotlinx.coroutines.delay
 
 /** 提示条的默认档位 */

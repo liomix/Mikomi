@@ -49,9 +49,9 @@ import com.liomix.mikomi.core.componentpro.DayNightSwitch
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
-import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.feedback.Motion
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassSpec
+import com.liomix.mikomi.core.theme.Motion
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
 import com.liomix.mikomi.core.layout.shell.bottomBarInset

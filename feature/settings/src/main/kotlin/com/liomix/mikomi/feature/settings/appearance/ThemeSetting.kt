@@ -52,9 +52,9 @@ import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.rememberLottieFrame
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
-import com.liomix.mikomi.core.designsystem.GlassSpec
-import com.liomix.mikomi.core.designsystem.Hue
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassSpec
+import com.liomix.mikomi.core.theme.Hue
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.MaxBlurRadius

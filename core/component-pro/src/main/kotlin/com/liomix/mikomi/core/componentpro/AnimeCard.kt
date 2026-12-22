@@ -30,7 +30,7 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonDirection
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
 import kotlinx.coroutines.flow.first
 

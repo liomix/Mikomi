@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 唯一的图标渲染入口：尺寸只从 IconSize 令牌取，颜色默认跟随当前内容色。

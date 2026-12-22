@@ -20,7 +20,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.liomix.mikomi.core.component.SearchBox
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 
 /** 搜索框占位：说清能搜什么，比一句「搜索」有用 */

@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.map.data.MapSearchHit
 
 /** 建议列表最多这么高：再多就把地图整个盖住了 */

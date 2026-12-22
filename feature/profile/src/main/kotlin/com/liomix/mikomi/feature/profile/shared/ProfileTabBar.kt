@@ -19,7 +19,7 @@ import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarState
 import com.liomix.mikomi.core.component.tabSwipe
-import com.liomix.mikomi.core.designsystem.GlassRole
+import com.liomix.mikomi.core.theme.GlassRole
 
 /** 个人页的两条标签 */
 internal val ProfileTabBarItems = listOf("历史", "收藏")

@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.designsystem.IconSize
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 设置页卡片：统一「蓝色标题 + 内容」的外壳，前进箭头可选、默认不显示。

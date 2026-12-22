@@ -1,12 +1,16 @@
-package com.liomix.mikomi.core.designsystem
+package com.liomix.mikomi.core.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.liomix.mikomi.core.model.DefaultAccentHue
+import com.liomix.mikomi.core.model.ThemeMode
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -37,8 +41,6 @@ object Hue {
         return List(steps + 1) { index -> oklch(0.78, 0.10, index * 360 / steps) }
     }
 }
-
-val LocalHue = staticCompositionLocalOf { Hue.Default }
 
 /**
  * `Color.kt` 的令牌组：`Theme.color.hue` / `Theme.color.accent`。
@@ -224,3 +226,89 @@ internal fun darkScheme(hue: Int): ColorScheme = darkColorScheme(
     errorContainer = ErrorContainerDark,
     onErrorContainer = OnErrorContainerDark,
 )
+
+// ============================================================
+// 层：跟着日/夜配色走的四块面底色
+// ============================================================
+
+/**
+ * 层的语义令牌：界面里每一块面先回答「垫在谁上面」，底色由所属层统一给出，
+ * 而不是每个组件各自去翻色板。
+ *
+ * | Token | 用途 | 典型组件 |
+ * |---|---|---|
+ * | `layer.base` | 页面底色 / 内容层 | BaseLayout、Surface、列表 |
+ * | `layer.card` | 卡片 / 容器层 | Container、Glass(Card) |
+ * | `layer.bar` | 导航栏层 | TopBar 毛玻璃、BottomNavigationBar |
+ * | `layer.overlay` | 浮层层 | Toast、SearchBox、搜索建议 |
+ *
+ * 与 `GlassRole` 分工：**层管底色取哪个槽位，玻璃管这块面有多透、糊不糊**。
+ * 两者不是一回事 —— 同一层上的玻璃可以调透明度，但不能自己换一层底色。
+ */
+@Immutable
+data class Layer(
+    /** `layer.base`：页面底色 / 内容层（BaseLayout、Surface、列表） */
+    val base: Color,
+    /** `layer.card`：卡片 / 容器层（Container、Glass(Card)） */
+    val card: Color,
+    /** `layer.bar`：导航栏层（顶栏毛玻璃、BottomNavigationBar） */
+    val bar: Color,
+    /** `layer.overlay`：浮层层（Toast、SearchBox、搜索建议） */
+    val overlay: Color,
+) {
+    companion object {
+        /** 层底色全部由当前配色方案派生：换主题/色相见 `Theme`，调用方不该各写一个色值 */
+        fun from(scheme: ColorScheme): Layer = Layer(
+            base = scheme.background,
+            card = scheme.surfaceContainer,
+            bar = scheme.surface,
+            overlay = scheme.surfaceContainerHigh,
+        )
+    }
+}
+
+// ============================================================
+// 日 / 夜的最终结果：配色方案 + 层底色 + 明暗标记 + 色相令牌
+// ============================================================
+
+/**
+ * 一次日/夜解析的全部产物：明暗标记、配色方案、层底色与色相令牌。
+ * `Theme` 只消费这一个对象，不自己判断系统明暗 —— 日/夜的决策点全在这个文件里。
+ */
+@Immutable
+internal class DayNightColors(
+    val isDark: Boolean,
+    val scheme: ColorScheme,
+    val layer: Layer,
+    val color: ColorTokens,
+)
+
+/** 把「跟随系统 / 浅色 / 深色」落成实际的一套日/夜配色，明暗或色相变化才重算 */
+@Composable
+internal fun rememberDayNightColors(themeMode: ThemeMode, hue: Int): DayNightColors {
+    val isDark = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    val accentHue = Hue.normalize(hue)
+    return remember(isDark, accentHue) {
+        val scheme = if (isDark) darkScheme(accentHue) else lightScheme(accentHue)
+        DayNightColors(
+            isDark = isDark,
+            scheme = scheme,
+            layer = Layer.from(scheme),
+            color = ColorTokens(accentHue),
+        )
+    }
+}
+
+internal val LocalDayNightColors = staticCompositionLocalOf {
+    val scheme = lightScheme(Hue.Default)
+    DayNightColors(
+        isDark = false,
+        scheme = scheme,
+        layer = Layer.from(scheme),
+        color = ColorTokens(Hue.Default),
+    )
+}

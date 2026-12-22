@@ -23,8 +23,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.designsystem.feedback.HapticToken
+import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.core.theme.HapticToken
 
 /** 下拉指示器的圆底直径：托得住 22dp 的环，又不至于像个按钮 */
 private val IndicatorSize = 44.dp

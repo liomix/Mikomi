@@ -24,14 +24,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.designsystem.GlassKind
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
-import com.liomix.mikomi.core.designsystem.colorOf
-import com.liomix.mikomi.core.designsystem.defaultKind
-import com.liomix.mikomi.core.designsystem.glassBorder
-import com.liomix.mikomi.core.designsystem.glassColor
-import com.liomix.mikomi.core.designsystem.glassSheen
+import com.liomix.mikomi.core.theme.GlassKind
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.core.theme.colorOf
+import com.liomix.mikomi.core.theme.defaultKind
+import com.liomix.mikomi.core.theme.glassBorder
+import com.liomix.mikomi.core.theme.glassColor
+import com.liomix.mikomi.core.theme.glassSheen
 
 /**
  * 玻璃自己的坐标。

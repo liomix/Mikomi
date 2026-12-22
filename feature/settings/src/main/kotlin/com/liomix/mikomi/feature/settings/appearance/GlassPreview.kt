@@ -18,8 +18,8 @@ import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.rememberBackdrop
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 
 /** 拖动哪一组参数就预览哪一块玻璃 */
 internal enum class GlassPreviewGroup {

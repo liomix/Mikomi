@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.BackdropHost
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.rememberBackdrop
-import com.liomix.mikomi.core.designsystem.GlassRole
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 
 /** 正文刚越过栏底后，顶栏玻璃渐显完的距离 */
 private val TopBarFadeDistance = 24.dp

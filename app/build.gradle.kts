@@ -37,7 +37,7 @@ dependencies {
     add("implementation", project(":feature:profile"))
     add("implementation", project(":feature:settings"))
 
-    add("implementation", project(":core:designsystem"))
+    add("implementation", project(":core:theme"))
     // 底栏、顶栏这类外壳在 layout/shell 里，组装层直接画，所以直接依赖 ④⑤ 层
     add("implementation", project(":core:layout"))
     // 底栏由组装层自己画，所以直接用到 ② 层的图标渲染组件

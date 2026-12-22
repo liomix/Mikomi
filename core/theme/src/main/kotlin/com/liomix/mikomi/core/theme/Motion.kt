@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.designsystem.feedback
+package com.liomix.mikomi.core.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing

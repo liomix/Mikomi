@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import com.liomix.mikomi.core.component.Avatar
 import com.liomix.mikomi.core.component.AvatarDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.feature.settings.shared.SettingPageCard

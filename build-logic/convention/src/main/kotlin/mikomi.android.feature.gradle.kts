@@ -10,7 +10,7 @@ val libs = extensions.getByType(VersionCatalogsExtension::class.java).named("lib
 dependencies {
     add("implementation", project(":core:common"))
     add("implementation", project(":core:model"))
-    // 一条依赖拿到整条 UI 链路：layout -> component-pro -> component -> designsystem
+    // 一条依赖拿到整条 UI 链路：layout -> component-pro -> component -> theme
     add("implementation", project(":core:layout"))
     add("implementation", project(":core:data"))
 

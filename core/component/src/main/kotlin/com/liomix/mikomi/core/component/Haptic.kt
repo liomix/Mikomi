@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.liomix.mikomi.core.designsystem.feedback.HapticToken
+import com.liomix.mikomi.core.theme.HapticToken
 
 /**
  * 震动令牌到平台反馈的映射：设计系统只存令牌，落地实现收在基本组件这一层，

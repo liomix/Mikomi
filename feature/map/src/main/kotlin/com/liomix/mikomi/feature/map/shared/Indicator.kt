@@ -14,8 +14,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
-import com.liomix.mikomi.core.designsystem.GlassKind
-import com.liomix.mikomi.core.designsystem.GlassRole
+import com.liomix.mikomi.core.theme.GlassKind
+import com.liomix.mikomi.core.theme.GlassRole
 
 /**
  * 薄片的不透明度。刻意比 `GlassRole.Overlay` 的浮层档低得多 ——

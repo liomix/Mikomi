@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.designsystem.feedback
+package com.liomix.mikomi.core.theme
 
 /**
  * 震动令牌：按「这次反馈想说什么」分档，而不是按力度分 ——

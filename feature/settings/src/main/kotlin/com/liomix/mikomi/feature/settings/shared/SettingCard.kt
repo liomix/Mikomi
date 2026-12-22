@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.liomix.mikomi.core.component.Container
-import com.liomix.mikomi.core.designsystem.Theme
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 设置项卡片：玻璃卡片 + 可选的「标题行（标题 / 小字说明 / 右侧控件）」+ 内容。

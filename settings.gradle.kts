@@ -45,7 +45,7 @@ include(":core:media")
 include(":core:data")
 
 // UI 链路：设计系统 → 基础组件 → 业务组件 → 页面骨架/版面
-include(":core:designsystem")
+include(":core:theme")
 include(":core:component")
 include(":core:component-pro")
 include(":core:layout")

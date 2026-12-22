@@ -1,43 +1,98 @@
 package com.liomix.mikomi.feature.detail
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.liomix.mikomi.core.theme.Theme
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.Button
+import com.liomix.mikomi.core.component.EmptyState
+import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.layout.BaseLayout
+import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.feature.detail.shared.AniSummary
+import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
+import com.liomix.mikomi.feature.detail.shared.DetailTab
+import com.liomix.mikomi.feature.detail.shared.DetailTabBar
 
 /**
- * 详情：最终页面本体，版面直接写在这里（不再有 `DetailContent` 中间层）。
+ * 详情页：自绘头部 + 标签栏 + 内容区。
  *
- * 现在仍是占位（标题 + 一段介绍）。回调参数属于导航契约的一部分，先保留签名；
- * 接数据时 `hiltViewModel()` 与 `collectAsStateWithLifecycle()` 也加在这个函数里。
+ * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
+ * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
+ * 加载时头部用同构骨架屏占位；各标签页内容与右侧悬浮按钮下一步接入。
  */
 @Composable
 fun DetailScreen(
     onBack: () -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: DetailViewModel = hiltViewModel(),
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val anime = state.anime
+    var selectedTab by rememberSaveable { mutableStateOf(DetailTab.Overview) }
+
     BaseLayout(
         modifier = modifier,
-        contentPadding = PaddingValues(Theme.spacing.xl),
-        verticalArrangement = Arrangement.Center,
+        underStatusBar = true,
+        contentPadding = PaddingValues(bottom = Theme.spacing.xl),
+        verticalArrangement = Arrangement.Top,
     ) {
-        Text(
-            text = "详情",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(Theme.spacing.md))
-        Text(
-            text = "单部作品的主页面：大图与封面、简介、评分和收藏按钮，下面是按话数排好的剧集列表，" +
-                "点任意一话直接开始播放。",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        when {
+            anime != null -> {
+                AniSummary(anime = anime)
+                DetailTabBar(
+                    selectedTab = selectedTab,
+                    onSelect = { selectedTab = it },
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = Theme.spacing.lg, end = Theme.spacing.lg, top = Theme.spacing.lg),
+                )
+            }
+
+            state.isLoading -> {
+                SkeletonGroup { AniSummarySkeleton() }
+                DetailTabBar(
+                    selectedTab = selectedTab,
+                    onSelect = { selectedTab = it },
+                )
+            }
+
+            else -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                    .padding(top = Theme.spacing.xxl),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyState(
+                    title = "加载失败",
+                    description = state.errorMessage ?: "无法加载番剧信息",
+                    action = {
+                        Button(
+                            text = "重试",
+                            onClick = viewModel::refresh,
+                        )
+                    },
+                )
+            }
+        }
     }
 }

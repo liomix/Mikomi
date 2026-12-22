@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
+import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
@@ -138,6 +139,7 @@ fun BottomNavigationBar(
                     tabs = items.map { it.label },
                     selectedIndex = selectedIndex,
                     onSelect = onSelect,
+                    style = TabBarStyle.Pill,
                     height = BottomNavigationBarDefaults.Height,
                     content = { index ->
                         Column(

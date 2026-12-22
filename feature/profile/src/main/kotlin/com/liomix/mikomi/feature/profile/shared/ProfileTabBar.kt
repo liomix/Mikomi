@@ -16,6 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
+import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarState
 import com.liomix.mikomi.core.component.tabSwipe
@@ -86,6 +87,7 @@ internal fun ProfileTabBar(
                 tabs = ProfileTabBarItems,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
+                style = TabBarStyle.Pill,
                 height = 50.dp,
                 cornerRadius = ProfileTabBarCornerRadius,
                 swipeEnabled = true,

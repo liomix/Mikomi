@@ -26,7 +26,7 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -120,6 +120,17 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "(`id` TEXT NOT NULL, `animeId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
                         "`imageUrl` TEXT NOT NULL, `sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
                 )
+            }
+        }
+
+        /**
+         * 5 → 6：为详情头部补充首播日期与站内排名两列。
+         * 只追加空列，不动已有 anime 行；详情首次打开时按 id 远程刷新回写。
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `anime` ADD COLUMN `airDate` TEXT")
+                db.execSQL("ALTER TABLE `anime` ADD COLUMN `rank` INTEGER")
             }
         }
     }

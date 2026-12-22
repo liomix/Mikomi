@@ -10,6 +10,10 @@ data class Anime(
     val synopsis: String? = null,
     val genres: List<String> = emptyList(),
     val status: AnimeStatus = AnimeStatus.Unknown,
+    /** 首播日期，`YYYY-MM-DD`；接口没给或非首播条目时为空，不拿年份冒充 */
+    val airDate: String? = null,
+    /** 站内排名，未上榜时为 null（接口 rank = 0 视为未上榜） */
+    val rank: Int? = null,
     val rating: Double? = null,
     val totalEpisodes: Int? = null,
     val releaseYear: Int? = null,

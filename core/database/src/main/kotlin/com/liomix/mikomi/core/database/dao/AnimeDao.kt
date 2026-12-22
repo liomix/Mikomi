@@ -19,6 +19,9 @@ interface AnimeDao {
     @Query("SELECT * FROM anime WHERE id = :id")
     fun observeById(id: String): Flow<AnimeEntity?>
 
+    @Query("SELECT * FROM anime WHERE id = :id")
+    suspend fun findById(id: String): AnimeEntity?
+
     @Query("SELECT * FROM anime WHERE title LIKE '%' || :query || '%'")
     fun search(query: String): Flow<List<AnimeEntity>>
 

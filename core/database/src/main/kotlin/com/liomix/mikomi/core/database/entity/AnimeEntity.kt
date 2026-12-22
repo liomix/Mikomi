@@ -19,4 +19,8 @@ data class AnimeEntity(
     val studio: String? = null,
     val isTrending: Boolean = false,
     val isFavorite: Boolean = false,
+    /** 首播日期，`YYYY-MM-DD`；详情头部摘要展示 */
+    val airDate: String? = null,
+    /** 站内排名；0/空表示未上榜 */
+    val rank: Int? = null,
 )

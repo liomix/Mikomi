@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.data.source.bangumi
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.network.bangumi.client.BangumiApi
 import com.liomix.mikomi.core.network.bangumi.client.BangumiTrendApi
 import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
@@ -28,6 +29,7 @@ data class HomeAnimePage(
  */
 class BangumiSource @Inject constructor(
     private val trendApi: BangumiTrendApi,
+    private val api: BangumiApi,
 ) {
 
     /**
@@ -56,6 +58,15 @@ class BangumiSource @Inject constructor(
                     (response.total > 0 && nextOffset >= response.total),
             )
         }
+
+    /**
+     * 详情摘要：Bangumi v0 `GET /v0/subjects/{subject_id}`。
+     *
+     * 只取页面头部要展示的字段（由 [toAnime] 统一投影），条目不存在等错误由 [safeApiCall] 翻成 Failure。
+     */
+    suspend fun getAnimeSummary(subjectId: Int): DataResult<Anime> =
+        safeApiCall { api.getSubject(subjectId) }
+            .map { it.toAnime() }
 
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2

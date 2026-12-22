@@ -1,10 +1,12 @@
 package com.liomix.mikomi.core.data.source.local
 
 import com.liomix.mikomi.core.data.source.local.mapper.toAnime
+import com.liomix.mikomi.core.data.source.local.mapper.toAnimeEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeOrNull
 import com.liomix.mikomi.core.data.source.local.mapper.toCarousel
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toHomeAniSectionEntity
+import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.map
 class MikomiLocalSource @Inject constructor(
     private val homeAniSectionDao: HomeAniSectionDao,
     private val carouselDao: CarouselDao,
+    private val animeDao: AnimeDao,
 ) {
 
     /** 首页动漫区快照：按展示顺序订阅当前已加载的番剧与末页状态（同一条查询） */
@@ -98,5 +101,27 @@ class MikomiLocalSource @Inject constructor(
     /** 整批替换首页轮播缓存 */
     suspend fun replaceCarousel(items: List<Carousel>) {
         carouselDao.replaceAll(items = items.map { it.toCarouselEntity() })
+    }
+
+    /** 订阅某部番剧的详情摘要缓存；本地还没写过时为 null */
+    fun observeAnimeSummary(animeId: String): Flow<Anime?> =
+        animeDao.observeById(animeId).map { it?.toAnime() }
+
+    /**
+     * 回写详情摘要：保留已有行的首页/收藏标记，字段完全一致时不写库，
+     * 避免 Room 白触发一轮页面重组。
+     */
+    suspend fun saveAnimeSummary(anime: Anime) {
+        val existing = animeDao.findById(anime.id)
+        val merged = anime.copy(isFavorite = existing?.isFavorite ?: anime.isFavorite)
+        if (existing?.toAnime() == merged) return
+        animeDao.upsertAll(
+            listOf(
+                merged.toAnimeEntity(
+                    isTrending = existing?.isTrending ?: false,
+                    isFavorite = merged.isFavorite,
+                ),
+            ),
+        )
     }
 }

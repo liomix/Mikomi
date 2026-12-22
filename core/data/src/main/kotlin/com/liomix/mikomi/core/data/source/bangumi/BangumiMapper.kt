@@ -28,6 +28,10 @@ fun SubjectDto.toAnime(): Anime {
         genres = (metaTags.ifEmpty { tags.map { it.name } }).distinct(),
         // Bangumi 条目接口没有「连载中 / 已完结」字段，这里如实标未知，不靠日期猜
         status = AnimeStatus.Unknown,
+        // 详情头部的首播日期用接口原始日期，不裁成只有年份
+        airDate = date?.takeIf { it.isNotBlank() },
+        // 未上榜 rank 为 0，映射回「无排名」
+        rank = rating.rank.takeIf { it > 0 },
         // 未评分条目 score 为 0，映射回「无评分」
         rating = rating.score.takeIf { it > 0.0 },
         totalEpisodes = totalEpisodes.takeIf { it > 0 },
@@ -52,6 +56,7 @@ fun TrendingSubjectInfoDto.toAnime(): Anime {
         bannerUrl = images.best.ifBlank { null },
         genres = metaTags.distinct(),
         status = AnimeStatus.Unknown,
+        rank = rating.rank.takeIf { it > 0 },
         rating = rating.score.takeIf { it > 0.0 },
     )
 }

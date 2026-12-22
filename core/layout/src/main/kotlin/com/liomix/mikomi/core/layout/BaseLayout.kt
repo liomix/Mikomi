@@ -68,6 +68,8 @@ private val OverscrollSlop = 1.dp
 fun BaseLayout(
     modifier: Modifier = Modifier,
     topBar: (@Composable () -> Unit)? = null,
+    /** 内容是否铺到状态栏后面：true 时顶部不再统一避让，由内容首块自己按状态栏让位；仅无 topBar 时有意义 */
+    underStatusBar: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = Theme.spacing.lg),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Theme.spacing.md),
     scrollable: Boolean = true,
@@ -86,7 +88,11 @@ fun BaseLayout(
                 verticalArrangement = verticalArrangement,
                 scrollable = scrollable,
                 scrollState = scrollState,
-                contentWindowInsets = WindowInsets.safeDrawing,
+                contentWindowInsets = if (underStatusBar) {
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                } else {
+                    WindowInsets.safeDrawing
+                },
                 content = content,
             )
         } else {

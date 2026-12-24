@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +32,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.rememberTabBarState
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
@@ -44,7 +42,6 @@ import com.liomix.mikomi.feature.profile.shared.ProfileOverlay
 import com.liomix.mikomi.feature.profile.util.OverlayDefaults
 import com.liomix.mikomi.feature.profile.shared.ProfileTabBar
 import com.liomix.mikomi.feature.profile.shared.ProfileTopBar
-import com.liomix.mikomi.feature.profile.shared.profileTabSwipe
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
@@ -87,8 +84,6 @@ fun ProfileScreen(
     val snapGate = remember { SnapGate() }
     val settleSpec = remember { tween<Float>(SettleMs, easing = SettleEasing) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
-    // 标签栏与内容区共用同一份胶囊位置：内容区左右滑时胶囊也跟手
-    val tabState = rememberTabBarState(selectedTab)
 
     // 停在两个锚点之间：甩动够快按方向走，慢速松手按当前拉过一半没有决定落点。
     // 只认速度会让头像已经进了挖孔、松手稍慢就被弹回展开，所以过一半就直接收起。
@@ -190,19 +185,9 @@ fun ProfileScreen(
                         .padding(bottom = bottomInset),
                 ) {
                     ProfileTabBar(
-                        state = tabState,
                         selectedIndex = selectedTab,
                         onSelect = { selectedTab = it },
-                    )
-                    Spacer(Modifier.height(Theme.spacing.md))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(contentHeight)
-                            .profileTabSwipe(
-                                state = tabState,
-                                selectedIndex = selectedTab,
-                            ) { selectedTab = it },
+                        contentModifier = Modifier.height(contentHeight),
                     ) {
                         when (selectedTab) {
                             0 -> HistoryContent(Modifier.fillMaxSize())

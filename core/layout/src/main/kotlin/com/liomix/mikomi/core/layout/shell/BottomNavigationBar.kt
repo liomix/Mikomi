@@ -4,13 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,11 +19,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
 
 /**
@@ -86,12 +81,13 @@ fun bottomBarInset(visible: Boolean): Dp =
     if (visible) BottomNavigationBarDefaults.ContentInset else 0.dp
 
 /**
- * 悬浮式底部导航：一条胶囊容器浮在内容上方，里面由 [TabBar] 承担选中与滑动。
+ * 悬浮式底部导航：一条胶囊容器浮在内容上方，容器与选中滑动都由 [TabBar]（`GlassPill`）承担，
+ * 玻璃栏体由样式自带，本组件只管定位、边距与让位。
  *
  * ## 为什么是悬浮的
  * 通栏底栏在圆角屏上会被切掉两个角，也永远压着内容；留出边距之后，容器自己成一个胶囊，
  * 里面那条指示胶囊才谈得上「四面等距」—— 距上、下、左、右都是 [TabBar] 的同一档内缩。
- * 容器圆角取 [CircleShape]（= 高度/2）而不是某个固定半径：内外两条边弧度一致，
+ * 容器圆角不另设，按 `height / 2` 取两端半圆而不是某个固定半径：内外两条边弧度一致，
  * 四角才不会出现宽窄不一的缝。
  *
  * ## 谁负责让位
@@ -125,44 +121,33 @@ fun BottomNavigationBar(
                 bottom = BottomNavigationBarDefaults.BottomMargin,
             ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BottomNavigationBarDefaults.Height),
-        ) {
-            Glass(
-                role = GlassRole.Bar,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                TabBar(
-                    tabs = items.map { it.label },
-                    selectedIndex = selectedIndex,
-                    onSelect = onSelect,
-                    style = TabBarStyle.Pill,
-                    height = BottomNavigationBarDefaults.Height,
-                    content = { index ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            // 图标与文字只差这一口气，再大就散了
-                            verticalArrangement = Arrangement.spacedBy(Theme.spacing.xxs),
-                        ) {
-                            MikomiIcon(
-                                source = items[index].icon,
-                                // 下面那行文字就是它的名字，图标再念一遍等于读两遍
-                                contentDescription = null,
-                            )
-                            Text(
-                                text = items[index].label,
-                                // 行高收到 14：labelMedium 的 16 是给多行正文留的行距，
-                                // 单行标签只会把字往下压 1dp、把内容撑宽 2dp
-                                style = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp),
-                                maxLines = 1,
-                            )
-                        }
-                    },
-                )
-            }
-        }
+        // GlassPill 自带毛玻璃栏体，底栏只负责定位与让位；栏的外形圆角取高度一半（两端半圆）
+        TabBar(
+            tabs = items.map { it.label },
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            style = TabBarStyle.GlassPill,
+            height = BottomNavigationBarDefaults.Height,
+            content = { index ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    // 图标与文字只差这一口气，再大就散了
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.xxs),
+                ) {
+                    MikomiIcon(
+                        source = items[index].icon,
+                        // 下面那行文字就是它的名字，图标再念一遍等于读两遍
+                        contentDescription = null,
+                    )
+                    Text(
+                        text = items[index].label,
+                        // 行高收到 14：labelMedium 的 16 是给多行正文留的行距，
+                        // 单行标签只会把字往下压 1dp、把内容撑宽 2dp
+                        style = MaterialTheme.typography.labelMedium.copy(lineHeight = 14.sp),
+                        maxLines = 1,
+                    )
+                }
+            },
+        )
     }
 }

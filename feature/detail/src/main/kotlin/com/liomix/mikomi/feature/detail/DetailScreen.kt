@@ -102,46 +102,45 @@ fun DetailScreen(
                     DetailTabBar(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
-                    )
-                    when (selectedTab) {
-                        DetailTab.Overview -> TabContentBox {
-                            val overviewError = state.errorMessage
-                            if (overviewError != null) {
-                                // 仅有入场预览（标题/封面）且基础数据拉取失败：头部保留，概览区给重试出口
-                                DetailErrorState(
-                                    message = overviewError,
-                                    onRetry = viewModel::refresh,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = Theme.spacing.xxl),
-                                )
-                            } else {
-                                DetailOverviewContent(
-                                    anime = anime,
-                                    isLoading = state.isFactsLoading,
-                                    enter = overviewEnter,
+                    ) {
+                        when (selectedTab) {
+                            DetailTab.Overview -> TabContentBox {
+                                val overviewError = state.errorMessage
+                                if (overviewError != null) {
+                                    // 仅有入场预览（标题/封面）且基础数据拉取失败：头部保留，概览区给重试出口
+                                    DetailErrorState(
+                                        message = overviewError,
+                                        onRetry = viewModel::refresh,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = Theme.spacing.xxl),
+                                    )
+                                } else {
+                                    DetailOverviewContent(
+                                        anime = anime,
+                                        isLoading = state.isFactsLoading,
+                                        enter = overviewEnter,
+                                    )
+                                }
+                            }
+                            DetailTab.Credits -> TabContentBox {
+                                DetailCreditsContent(
+                                    credits = state.credits,
+                                    isLoading = state.isCreditsLoading,
+                                    errorMessage = state.creditsError,
+                                    onRetry = viewModel::retryCredits,
+                                    onCreditClick = viewModel::openCreditDetail,
                                 )
                             }
-                        }
-                        DetailTab.Credits -> TabContentBox {
-                            DetailCreditsContent(
-                                credits = state.credits,
-                                isLoading = state.isCreditsLoading,
-                                errorMessage = state.creditsError,
-                                onRetry = viewModel::retryCredits,
-                                onCreditClick = viewModel::openCreditDetail,
+                            DetailTab.Comments -> DetailCommentContent(
+                                state = state.comments,
+                                onLoadMore = viewModel::loadMoreComments,
+                                onRetry = viewModel::retryComments,
+                                modifier = Modifier.fillMaxSize(),
+                                // 让位放进列表内容底部：视口铺到底，最后一条仍能滚到悬浮按钮上方
+                                bottomContentPadding = floatingClearance,
                             )
                         }
-                        DetailTab.Comments -> DetailCommentContent(
-                            state = state.comments,
-                            onLoadMore = viewModel::loadMoreComments,
-                            onRetry = viewModel::retryComments,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            // 让位放进列表内容底部：视口铺到底，最后一条仍能滚到悬浮按钮上方
-                            bottomContentPadding = floatingClearance,
-                        )
                     }
                 }
 
@@ -150,7 +149,7 @@ fun DetailScreen(
                     DetailTabBar(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
-                    )
+                    ) {}
                 }
 
                 else -> Box(

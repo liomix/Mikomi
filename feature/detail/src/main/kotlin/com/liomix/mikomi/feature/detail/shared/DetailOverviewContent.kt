@@ -100,13 +100,20 @@ private fun SynopsisSection(
         verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
     ) {
         SectionTitle(SynopsisTitle)
+        // 只在「有展开按钮」时才挂尺寸动画：首次测量补出按钮的那次高度变化与动画节点同帧出现，
+        // 按首帧直接落位、不播动画；之后用户点展开 / 收起才走 animateContentSize。
+        // 否则每次切回概览标签，简介补出按钮把下方的标签区顶下去，像标签区重播了一次入场
         Column(
-            modifier = Modifier.animateContentSize(
-                animationSpec = tween(
-                    durationMillis = Theme.motion.standardMs,
-                    easing = Theme.motion.enterEasing,
-                ),
-            ),
+            modifier = if (canExpand) {
+                Modifier.animateContentSize(
+                    animationSpec = tween(
+                        durationMillis = Theme.motion.standardMs,
+                        easing = Theme.motion.enterEasing,
+                    ),
+                )
+            } else {
+                Modifier
+            },
         ) {
             Text(
                 text = text ?: EmptySynopsis,

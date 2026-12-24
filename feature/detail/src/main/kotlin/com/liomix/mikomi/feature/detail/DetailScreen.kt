@@ -25,6 +25,7 @@ import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.feature.detail.shared.AniCommentContent
 import com.liomix.mikomi.feature.detail.shared.AniSummary
 import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
@@ -38,8 +39,9 @@ import com.liomix.mikomi.feature.detail.shared.OverviewContent
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
  * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
- * 加载时头部用同构骨架屏占位；概览与角色&主创已接入，评论与右侧悬浮按钮待接入。
+ * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入，右侧悬浮按钮待接入。
  * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailDrawer] 承接。
+ * 评论标签自带列表滚动：切到评论时整页关掉外层滚动、把剩余高度交给评论区，避免同向嵌套滚动。
  */
 @Composable
 fun DetailScreen(
@@ -52,9 +54,13 @@ fun DetailScreen(
     val anime = state.anime
     var selectedTab by rememberSaveable { mutableStateOf(DetailTab.Overview) }
 
-    // 主创懒加载：首次切到「角色&主创」才发请求
+    // 标签页懒加载：首次切到对应标签才发请求
     LaunchedEffect(selectedTab) {
-        if (selectedTab == DetailTab.Credits) viewModel.loadCredits()
+        when (selectedTab) {
+            DetailTab.Credits -> viewModel.loadCredits()
+            DetailTab.Comments -> viewModel.loadComments()
+            DetailTab.Overview -> Unit
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -63,6 +69,8 @@ fun DetailScreen(
             underStatusBar = true,
             contentPadding = PaddingValues(bottom = Theme.spacing.xl),
             verticalArrangement = Arrangement.Top,
+            // 评论标签自己用 LazyColumn 滚动：此时关掉外层滚动，避免同向嵌套抢手势
+            scrollable = selectedTab != DetailTab.Comments,
         ) {
             when {
                 anime != null -> {
@@ -74,25 +82,30 @@ fun DetailScreen(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = Theme.spacing.lg, end = Theme.spacing.lg, top = Theme.spacing.lg),
-                    ) {
-                        when (selectedTab) {
-                            DetailTab.Overview -> OverviewContent(
+                    when (selectedTab) {
+                        DetailTab.Overview -> TabContentBox {
+                            OverviewContent(
                                 anime = anime,
                                 isLoading = state.isFactsLoading,
                             )
-                            DetailTab.Credits -> CreditsContent(
+                        }
+                        DetailTab.Credits -> TabContentBox {
+                            CreditsContent(
                                 credits = state.credits,
                                 isLoading = state.isCreditsLoading,
                                 errorMessage = state.creditsError,
                                 onRetry = viewModel::retryCredits,
                                 onCreditClick = viewModel::openCreditDetail,
                             )
-                            DetailTab.Comments -> Unit
                         }
+                        DetailTab.Comments -> AniCommentContent(
+                            state = state.comments,
+                            onLoadMore = viewModel::loadMoreComments,
+                            onRetry = viewModel::retryComments,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
                     }
                 }
 
@@ -131,5 +144,21 @@ fun DetailScreen(
             onRetryDetail = viewModel::retryCreditDetail,
             onRetryComments = viewModel::retryCreditComments,
         )
+    }
+}
+
+/** 概览 / 角色&主创 两页的内容边距：左右页面槽 + 顶部与标签栏拉开一档 */
+@Composable
+private fun TabContentBox(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = Theme.spacing.lg,
+                end = Theme.spacing.lg,
+                top = Theme.spacing.lg,
+            ),
+    ) {
+        content()
     }
 }

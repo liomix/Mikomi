@@ -8,6 +8,7 @@ import com.liomix.mikomi.core.model.AnimeStatus
 import com.liomix.mikomi.core.network.bangumi.dto.CreditCommentDto
 import com.liomix.mikomi.core.network.bangumi.dto.CreditDetailDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectCommentDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
 import com.liomix.mikomi.core.network.bangumi.dto.StaffAssignmentDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectInfoDto
@@ -141,5 +142,25 @@ fun CreditCommentDto.toComment(): Comment? {
         content = content.orEmpty().trim(),
         createdAtSeconds = createdAt,
         replies = replies.mapNotNull { it.toComment() },
+    )
+}
+
+/**
+ * 番剧评论 → 领域 [Comment]：只保留有正文的评论（纯评分没有正文，当前评论区不展示评分），
+ * 时间取 `updatedAt`（Next 接口不返回 `createdAt`），头像取中档省流量。
+ */
+fun SubjectCommentDto.toComment(): Comment? {
+    val author = user ?: return null
+    val text = comment.orEmpty().trim()
+    if (text.isEmpty()) return null
+    val avatar = author.avatar
+    return Comment(
+        id = id.toString(),
+        authorName = author.nickname?.takeIf { it.isNotBlank() } ?: author.username.orEmpty(),
+        authorAvatarUrl = avatar?.medium?.takeIf { it.isNotBlank() }
+            ?: avatar?.best?.takeIf { it.isNotBlank() },
+        content = text,
+        createdAtSeconds = updatedAt.takeIf { it > 0L } ?: createdAt,
+        replies = emptyList(),
     )
 }

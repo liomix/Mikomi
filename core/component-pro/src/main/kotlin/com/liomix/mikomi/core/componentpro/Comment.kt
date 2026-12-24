@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +50,9 @@ private val ReplyAvatarSize = 28.dp
 /** 骨架占位条数：一屏大概能看到三四条，够撑住滚动前的版面 */
 private const val SkeletonRows = 4
 
+/** 翻页等待时底部补的骨架条数：两条就够撑住一行可见区域 */
+private const val FooterSkeletonRows = 2
+
 private const val LoadFailedTitle = "加载失败"
 private const val LoadFailedDefault = "请稍后重试"
 
@@ -65,6 +70,9 @@ private const val LoadFailedDefault = "请稍后重试"
  * @param errorMessage 加载失败原因；非 null 时显示失败与重试
  * @param onRetry 失败后的重试回调
  * @param emptyText 加载成功但列表为空时的提示
+ * @param hasMore 是否还有下一页：为 true 时列表底部拼两条骨架并在滚到底时触发 [onLoadMore]
+ * @param appendFailed 加载下一页是否失败：失败时底部显示重试，不自动继续拉取
+ * @param onLoadMore 滚到列表底部时触发加载下一页
  */
 @Composable
 fun CommentList(
@@ -74,6 +82,9 @@ fun CommentList(
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     emptyText: String = "暂无评论",
+    hasMore: Boolean = false,
+    appendFailed: Boolean = false,
+    onLoadMore: () -> Unit = {},
 ) {
     when {
         isLoading -> CommentListSkeleton(modifier = modifier)
@@ -110,6 +121,15 @@ fun CommentList(
                 key = { comment -> comment.id },
             ) { comment ->
                 Comment(comment = comment)
+            }
+            if (hasMore || appendFailed) {
+                item(key = "comment-footer") {
+                    CommentFooter(
+                        commentCount = comments.size,
+                        appendFailed = appendFailed,
+                        onLoadMore = onLoadMore,
+                    )
+                }
             }
         }
     }
@@ -257,11 +277,6 @@ private fun CommentTime(createdAtSeconds: Long) {
 /** 评论列表骨架：头像圆 + 昵称条 + 两行正文条 + 时间条，自套 [SkeletonGroup] 共用一拍扫光 */
 @Composable
 private fun CommentListSkeleton(modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    val bodyHeight = with(density) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
-    val timeHeight = with(density) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
-    val shapes = MaterialTheme.shapes
-
     SkeletonGroup {
         Column(
             modifier = modifier
@@ -274,44 +289,110 @@ private fun CommentListSkeleton(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
         ) {
             repeat(SkeletonRows) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-                ) {
-                    Skeleton(
-                        modifier = Modifier.size(CommentAvatarSize),
-                        shape = CircleShape,
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
-                    ) {
-                        Skeleton(
-                            modifier = Modifier
-                                .fillMaxWidth(0.36f)
-                                .height(bodyHeight),
-                            shape = shapes.extraSmall,
-                        )
-                        Skeleton(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(bodyHeight),
-                            shape = shapes.small,
-                        )
-                        Skeleton(
-                            modifier = Modifier
-                                .fillMaxWidth(0.68f)
-                                .height(bodyHeight),
-                            shape = shapes.small,
-                        )
-                        Skeleton(
-                            modifier = Modifier
-                                .fillMaxWidth(0.24f)
-                                .height(timeHeight),
-                            shape = shapes.extraSmall,
-                        )
-                    }
-                }
+                CommentSkeletonRow()
+            }
+        }
+    }
+}
+
+/** 单条评论的骨架行：列表整块骨架与翻页底部共用同一种形状 */
+@Composable
+private fun CommentSkeletonRow(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val bodyHeight = with(density) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+    val timeHeight = with(density) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    val shapes = MaterialTheme.shapes
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+    ) {
+        Skeleton(
+            modifier = Modifier.size(CommentAvatarSize),
+            shape = CircleShape,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+        ) {
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth(0.36f)
+                    .height(bodyHeight),
+                shape = shapes.extraSmall,
+            )
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(bodyHeight),
+                shape = shapes.small,
+            )
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .height(bodyHeight),
+                shape = shapes.small,
+            )
+            Skeleton(
+                modifier = Modifier
+                    .fillMaxWidth(0.24f)
+                    .height(timeHeight),
+                shape = shapes.extraSmall,
+            )
+        }
+    }
+}
+
+/**
+ * 列表底部：还有下一页时补两条同构骨架并自动触发翻页（滚到底即预取），
+ * 下一页失败时显示重试，不自动继续打接口。
+ */
+@Composable
+private fun CommentFooter(
+    commentCount: Int,
+    appendFailed: Boolean,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (appendFailed) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = Theme.spacing.lg),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "加载更多失败",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(Theme.spacing.xs))
+            Text(
+                text = "重试",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clickable(role = Role.Button, onClick = onLoadMore)
+                    .padding(horizontal = Theme.spacing.xs, vertical = Theme.spacing.xxs),
+            )
+        }
+        return
+    }
+    // 底部进入组合即预取下一屏；新一页追加后条数变化会再次触发，直到没有下一页
+    LaunchedEffect(commentCount) {
+        onLoadMore()
+    }
+    SkeletonGroup {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(top = Theme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
+        ) {
+            repeat(FooterSkeletonRows) {
+                CommentSkeletonRow()
             }
         }
     }

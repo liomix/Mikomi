@@ -21,8 +21,30 @@ data class DetailUiState(
     val creditsError: String? = null,
     /** 主创详情抽屉状态 */
     val creditDrawer: CreditDrawerUiState = CreditDrawerUiState(),
+    /** 评论标签页状态 */
+    val comments: AniCommentsUiState = AniCommentsUiState.Idle,
     val errorMessage: String? = null,
 )
+
+/** 详情页「评论」标签的加载状态：首屏一页，滚到底按页追加 */
+sealed interface AniCommentsUiState {
+    /** 还没进入过评论标签 */
+    data object Idle : AniCommentsUiState
+
+    /** 首屏加载中 */
+    data object Loading : AniCommentsUiState
+
+    data class Loaded(
+        val comments: List<Comment>,
+        val hasMore: Boolean,
+        /** 正在追加下一页 */
+        val appending: Boolean = false,
+        /** 追加下一页失败（底部显示重试，不动已加载内容） */
+        val appendFailed: Boolean = false,
+    ) : AniCommentsUiState
+
+    data class Error(val message: String) : AniCommentsUiState
+}
 
 /**
  * 主创详情抽屉：点击角色 / 主创卡片后从底边弹出，资料与吐槽各自加载、互不阻塞。

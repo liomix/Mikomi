@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
+import com.liomix.mikomi.core.data.repository.AniCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
 import com.liomix.mikomi.core.model.Anime
@@ -33,6 +34,7 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val detailAniSummaryRepository: DetailAniSummaryRepository,
     private val detailCreditsRepository: DetailCreditsRepository,
+    private val aniCommentRepository: AniCommentRepository,
 ) : ViewModel() {
 
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
@@ -62,17 +64,24 @@ class DetailViewModel @Inject constructor(
     private var creditDetailJob: Job? = null
     private var creditCommentsJob: Job? = null
 
-    /** 列表加载与抽屉状态合一路，再与其余四路组合：combine 最多直接接五路 */
-    private val creditsUi = combine(creditsLoad, creditDrawer) { load, drawer -> CreditsUi(load, drawer) }
+    /** 评论标签页：首次进入标签才加载首屏，之后按页追加；翻页游标只在 ViewModel 内部用 */
+    private val commentsState = MutableStateFlow<AniCommentsUiState>(AniCommentsUiState.Idle)
+    private var commentsJob: Job? = null
+    private var commentsNextOffset = 0
+
+    /** 角色列表 / 抽屉 / 评论三路先合一，再与摘要等合成：combine 最多直接接五路 */
+    private val tabsUi = combine(creditsLoad, creditDrawer, commentsState) { load, drawer, comments ->
+        TabsUi(load, drawer, comments)
+    }
 
     val uiState: StateFlow<DetailUiState> = combine(
         detailAniSummaryRepository.observeSummary(animeId),
         detailCreditsRepository.observeCredits(animeId),
-        creditsUi,
+        tabsUi,
         isLoading,
         errorMessage,
-    ) { anime, credits, creditsUi, loading, error ->
-        val creditLoad = creditsUi.load
+    ) { anime, credits, tabsUi, loading, error ->
+        val creditLoad = tabsUi.load
         val shown = anime ?: previewAnime
         val creditsError = (creditLoad as? CreditsLoad.Failed)?.message?.takeIf { credits.isEmpty }
         DetailUiState(
@@ -86,7 +95,8 @@ class DetailViewModel @Inject constructor(
                 creditsError == null &&
                 creditLoad != CreditsLoad.Loaded,
             creditsError = creditsError,
-            creditDrawer = creditsUi.drawer,
+            creditDrawer = tabsUi.drawer,
+            comments = tabsUi.comments,
             errorMessage = if (shown == null) error else null,
         )
     }.stateIn(
@@ -125,6 +135,67 @@ class DetailViewModel @Inject constructor(
             creditsLoad.value = when (val result = detailCreditsRepository.refreshCredits(animeId)) {
                 is DataResult.Success -> CreditsLoad.Loaded
                 is DataResult.Failure -> CreditsLoad.Failed(result.error.message ?: "加载失败")
+            }
+        }
+    }
+
+    /**
+     * 进入「评论」标签时触发首屏加载；已经请求过（成功或失败）就不再自动重拉，
+     * 失败重试由用户点重试按钮触发，原理同主创标签。
+     */
+    fun loadComments() {
+        if (commentsState.value != AniCommentsUiState.Idle) return
+        fetchCommentsPage(offset = 0)
+    }
+
+    /** 评论区首屏加载失败后的重试 */
+    fun retryComments() {
+        fetchCommentsPage(offset = 0)
+    }
+
+    /** 滚到评论区底部时追加下一页；已在追加或没有更多时忽略 */
+    fun loadMoreComments() {
+        val current = commentsState.value as? AniCommentsUiState.Loaded ?: return
+        if (!current.hasMore || current.appending) return
+        fetchCommentsPage(offset = commentsNextOffset)
+    }
+
+    /**
+     * 拉一页番剧评论：
+     * - 首屏：整块进 Loading，成功覆盖列表；
+     * - 追加：已加载页先标 appending（底部显示骨架），成功把新页接在后面；
+     * - 追加失败只标 appendFailed，保留已加载内容并让底部重试，不把整页拖成错误态。
+     */
+    private fun fetchCommentsPage(offset: Int) {
+        val current = commentsState.value
+        commentsState.value = if (offset > 0 && current is AniCommentsUiState.Loaded) {
+            current.copy(appending = true, appendFailed = false)
+        } else {
+            AniCommentsUiState.Loading
+        }
+        commentsJob?.cancel()
+        commentsJob = viewModelScope.launch {
+            when (val result = aniCommentRepository.getComments(animeId, offset)) {
+                is DataResult.Success -> {
+                    val page = result.value
+                    val existing = (commentsState.value as? AniCommentsUiState.Loaded)
+                        ?.comments
+                        .orEmpty()
+                    commentsNextOffset = page.nextOffset
+                    commentsState.value = AniCommentsUiState.Loaded(
+                        comments = if (offset == 0) page.comments else existing + page.comments,
+                        hasMore = !page.endReached,
+                    )
+                }
+
+                is DataResult.Failure -> {
+                    val loaded = commentsState.value as? AniCommentsUiState.Loaded
+                    commentsState.value = if (offset == 0 || loaded == null) {
+                        AniCommentsUiState.Error(result.error.message ?: "加载失败")
+                    } else {
+                        loaded.copy(appending = false, appendFailed = true)
+                    }
+                }
             }
         }
     }
@@ -242,8 +313,9 @@ private data class CreditTarget(
     val kind: CreditKind,
 )
 
-/** 列表加载进度与抽屉状态合并后的中间状态，用于少接一路 combine */
-private data class CreditsUi(
+/** 角色列表进度 / 抽屉 / 评论区三路合并后的中间状态，用于少接 combine 的路数 */
+private data class TabsUi(
     val load: CreditsLoad,
     val drawer: CreditDrawerUiState,
+    val comments: AniCommentsUiState,
 )

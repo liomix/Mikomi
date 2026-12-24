@@ -39,6 +39,13 @@ data class FetchedCredits(
     val staff: DataResult<List<AnimeCredit>>,
 )
 
+/** 一页番剧评论：已映射的评论 + 下一页偏移 + 是否到底 */
+data class AnimeCommentPage(
+    val comments: List<Comment>,
+    val nextOffset: Int,
+    val endReached: Boolean,
+)
+
 /**
  * Bangumi 数据源的统一出口：对外一律吐 `core:model` 的领域模型，不泄漏 DTO 与 Retrofit 类型。
  *
@@ -147,6 +154,29 @@ class BangumiSource @Inject constructor(
                 CreditKind.Staff -> trendApi.getPersonComments(creatorId)
             }
         }.map { list -> list.mapNotNull { it.toComment() } }
+
+    /**
+     * 番剧评论一页：Next `GET p1/subjects/{id}/comments`（分页）。
+     *
+     * 单页条数由调用方控制（上限 100）；`nextOffset` 按服务端原始条数推进，
+     * 过滤掉的空正文评论不影响游标。
+     */
+    suspend fun getAnimeComments(
+        subjectId: Int,
+        offset: Int,
+        limit: Int,
+    ): DataResult<AnimeCommentPage> =
+        safeApiCall { trendApi.getSubjectComments(subjectId, limit, offset) }
+            .map { response ->
+                val comments = response.data.mapNotNull { it.toComment() }
+                val nextOffset = offset + response.data.size
+                AnimeCommentPage(
+                    comments = comments,
+                    nextOffset = nextOffset,
+                    endReached = response.data.size < limit ||
+                        (response.total > 0 && nextOffset >= response.total),
+                )
+            }
 
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2

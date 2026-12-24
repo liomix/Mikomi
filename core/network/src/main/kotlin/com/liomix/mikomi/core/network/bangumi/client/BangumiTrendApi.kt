@@ -2,6 +2,7 @@ package com.liomix.mikomi.core.network.bangumi.client
 
 import com.liomix.mikomi.core.network.bangumi.dto.CreditCommentDto
 import com.liomix.mikomi.core.network.bangumi.dto.CreditDetailDto
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectCommentListDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectStaffListDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectsDto
 import retrofit2.http.GET
@@ -60,4 +61,16 @@ interface BangumiTrendApi {
     /** 人物的吐槽 `GET p1/persons/{id}/comments`（楼中楼，一次取全） */
     @GET("p1/persons/{creatorId}/comments")
     suspend fun getPersonComments(@Path("creatorId") creatorId: Int): List<CreditCommentDto>
+
+    /**
+     * 条目评论（番剧短评，平铺）`GET p1/subjects/{id}/comments`。
+     *
+     * 分页接口：单页上限 100，`total` 可能是上千；按 `offset` 翻页取。
+     */
+    @GET("p1/subjects/{subjectId}/comments")
+    suspend fun getSubjectComments(
+        @Path("subjectId") subjectId: Int,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): SubjectCommentListDto
 }

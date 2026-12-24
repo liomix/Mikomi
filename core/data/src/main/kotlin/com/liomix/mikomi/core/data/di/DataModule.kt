@@ -1,9 +1,11 @@
 package com.liomix.mikomi.core.data.di
 
+import com.liomix.mikomi.core.data.repository.AniCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
+import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailAniSummaryRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
@@ -17,6 +19,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindAniCommentRepository(
+        impl: AniCommentRepositoryImpl,
+    ): AniCommentRepository
 
     @Binds
     @Singleton

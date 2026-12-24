@@ -28,8 +28,8 @@ import com.liomix.mikomi.core.theme.Theme
 /**
  * 标签：全 App 唯一的标签入口，两种用途共用这一套外形与语义。
  *
- * - **展示标签**（不传 [onClick]）：只读的小胶囊，用于分类、属性这类不需要点的标注；
- *   底色 `surfaceVariant`、文字 `onSurfaceVariant`，内容紧凑。
+ * - **展示标签**（不传 [onClick]）：只读胶囊，用于分类、属性这类不需要点的标注；
+ *   底色 `surfaceVariant`、文字 `onSurfaceVariant`，字号用 `labelLarge`、内边距更宽松，读起来不费劲。
  * - **选择标签**（传 [onClick]）：可点选、有选中态（单选语义 `Role.RadioButton`，外层容器用
  *   `Modifier.selectableGroup()` 归组）；未选 `surfaceContainerHigh` + `onSurfaceVariant`，
  *   选中 `primaryContainer` + `onPrimaryContainer`，最小触控高度 48dp，可带前导图标。
@@ -90,8 +90,8 @@ fun Tag(
                 },
             )
             .padding(
-                horizontal = if (selectable) Theme.spacing.md else Theme.spacing.sm,
-                vertical = if (selectable) Theme.spacing.sm else Theme.spacing.xs,
+                horizontal = Theme.spacing.md,
+                vertical = Theme.spacing.sm,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -109,11 +109,7 @@ fun Tag(
             }
             Text(
                 text = text,
-                style = if (selectable) {
-                    MaterialTheme.typography.labelLarge
-                } else {
-                    MaterialTheme.typography.labelMedium
-                },
+                style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

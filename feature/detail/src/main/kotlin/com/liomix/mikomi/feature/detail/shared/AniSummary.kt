@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -258,7 +259,12 @@ private fun SummaryFactsSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** 一行事实：小字标签在上、加粗数值在下，三行共用同一套字阶与间距 */
+/**
+ * 一行事实：小字标签在上、加粗斜体数值在下，三行共用同一套字阶与间距。
+ *
+ * 数值用主题色（`Theme.color.accent`，随色相旋钮走的那一档装饰色）并做斜体强调，
+ * 在深色头图上比纯白正文更有层级；标签保持白字淡化，仍承担「这是什么字段」的说明。
+ */
 @Composable
 private fun SummaryFact(
     label: String,
@@ -278,7 +284,8 @@ private fun SummaryFact(
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            fontStyle = FontStyle.Italic,
+            color = Theme.color.accent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

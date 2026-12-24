@@ -71,6 +71,7 @@ internal fun OverviewContent(
 /**
  * 简介：默认最多四行，只有文本真的排不下时才出现「展开 / 收起」。
  *
+ * 数据层映射时已经提取过中文段落（见 `extractChineseSummary`），这里只判空；
  * 是否可展开由排版结果 `hasVisualOverflow` 判定，不按字数猜行数；
  * 展开/收起用 `animateContentSize` 平滑过渡高度，曲线与时长取 [Theme.motion]。
  */
@@ -225,7 +226,7 @@ private fun OverviewSkeleton(modifier: Modifier = Modifier) {
                         Skeleton(
                             modifier = Modifier
                                 .width(chipWidth)
-                                .height(Theme.spacing.xl),
+                                .height(Theme.spacing.xxl),
                             shape = shapes.small,
                         )
                     }

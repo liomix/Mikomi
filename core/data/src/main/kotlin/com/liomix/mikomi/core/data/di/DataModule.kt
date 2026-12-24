@@ -1,13 +1,13 @@
 package com.liomix.mikomi.core.data.di
 
-import com.liomix.mikomi.core.data.repository.AniCommentRepository
+import com.liomix.mikomi.core.data.repository.DetailCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
-import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
+import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
-import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.DetailCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
-import com.liomix.mikomi.core.data.repository.impl.DetailAniSummaryRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
 import dagger.Binds
@@ -22,15 +22,15 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindAniCommentRepository(
-        impl: AniCommentRepositoryImpl,
-    ): AniCommentRepository
+    abstract fun bindDetailCommentRepository(
+        impl: DetailCommentRepositoryImpl,
+    ): DetailCommentRepository
 
     @Binds
     @Singleton
-    abstract fun bindAniSummaryRepository(
-        impl: DetailAniSummaryRepositoryImpl,
-    ): DetailAniSummaryRepository
+    abstract fun bindDetailOverviewRepository(
+        impl: DetailOverviewRepositoryImpl,
+    ): DetailOverviewRepository
 
     @Binds
     @Singleton

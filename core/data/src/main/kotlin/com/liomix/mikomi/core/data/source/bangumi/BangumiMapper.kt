@@ -31,7 +31,7 @@ fun SubjectDto.toAnime(): Anime {
         coverUrl = images.common.ifBlank { images.best }.ifBlank { null },
         // 轮播整屏铺图要大图；五档全空时不给 URL，交组件走兜底图
         bannerUrl = images.best.ifBlank { null },
-        synopsis = summary.ifBlank { null },
+        synopsis = extractChineseSummary(summary),
         // 官方公共标签优先；没有时退回用户标签名，去重保序
         genres = (metaTags.ifEmpty { tags.map { it.name } }).distinct(),
         // Bangumi 条目接口没有「连载中 / 已完结」字段，这里如实标未知，不靠日期猜
@@ -164,3 +164,15 @@ fun SubjectCommentDto.toComment(): Comment? {
         replies = emptyList(),
     )
 }
+
+/**
+ * 只排除 `[简介原文]` 及其后面的日文原文，保留前面的中文简介。
+ *
+ * Bangumi 的 `summary` 常见形态是「中文简介 + `[简介原文]` + 日文原文」，
+ * 展示时整段只留标记之前的内容；截完为空就返回 `null`，让页面走「暂无简介」。
+ */
+internal fun extractChineseSummary(text: String): String? =
+    text.substringBefore(ORIGINAL_MARKER).trim().takeIf { it.isNotEmpty() }
+
+/** 原文标记：标记之后是日文原文，展示时整段不要。 */
+private const val ORIGINAL_MARKER = "[简介原文]"

@@ -123,8 +123,8 @@ class MikomiLocalSource @Inject constructor(
         )
     }
 
-    /** 订阅某部番剧的详情摘要缓存；本地还没写过时为 null */
-    fun observeAnimeSummary(animeId: String): Flow<Anime?> =
+    /** 订阅某部番剧的基础数据缓存（基础事实 / 简介 / 标签 / 收藏）；本地还没写过时为 null */
+    fun observeAnime(animeId: String): Flow<Anime?> =
         animeDao.observeById(animeId).map { it?.toAnime() }
 
     /**
@@ -148,10 +148,10 @@ class MikomiLocalSource @Inject constructor(
     }
 
     /**
-     * 回写详情摘要：保留已有行的首页/收藏标记，字段完全一致时不写库，
+     * 回写详情基础数据：保留已有行的首页/收藏标记，字段完全一致时不写库，
      * 避免 Room 白触发一轮页面重组。
      */
-    suspend fun saveAnimeSummary(anime: Anime) {
+    suspend fun saveAnime(anime: Anime) {
         val existing = animeDao.findById(anime.id)
         val merged = anime.copy(isFavorite = existing?.isFavorite ?: anime.isFavorite)
         if (existing?.toAnime() == merged) return

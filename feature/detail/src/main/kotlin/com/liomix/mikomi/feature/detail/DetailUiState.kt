@@ -11,7 +11,7 @@ data class DetailUiState(
     val anime: Anime? = null,
     val episodes: List<Episode> = emptyList(),
     val isLoading: Boolean = true,
-    /** 首播 / 排名 / 评分还在等摘要数据；封面与标题已由入场信息或旧缓存撑住 */
+    /** 基础数据（首播/排名/评分、简介/标签、收藏）还在等；封面与标题已由入场信息或旧缓存撑住 */
     val isFactsLoading: Boolean = false,
     /** 角色 & 主创；本地还没有缓存时两段都是空列表 */
     val credits: AnimeCredits = AnimeCredits(),

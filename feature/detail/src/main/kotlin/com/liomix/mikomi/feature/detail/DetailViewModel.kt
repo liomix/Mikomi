@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
-import com.liomix.mikomi.core.data.repository.AniCommentRepository
+import com.liomix.mikomi.core.data.repository.DetailCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
-import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
+import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.CreditKind
@@ -23,18 +23,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 详情页状态持有者：头部摘要（[DetailAniSummaryRepository]）与角色/主创（[DetailCreditsRepository]）。
+ * 详情页状态持有者：基础数据（[DetailOverviewRepository]：首播/排名/评分、简介/标签、收藏）
+ * 与角色/主创（[DetailCreditsRepository]）。
  *
  * 本地缓存是页面唯一数据源：订阅仓库的观察流立刻显示已有内容；
- * 摘要进页刷新一次；角色 & 主创在首次进入对应标签时懒加载，避免打开详情就多发两个请求。
+ * 基础数据进页刷新一次；角色 & 主创在首次进入对应标签时懒加载，避免打开详情就多发两个请求。
  * 刷新失败时没有缓存才进入错误态，有旧缓存则继续展示旧值，不因一次刷新失败清空页面。
  */
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val detailAniSummaryRepository: DetailAniSummaryRepository,
+    private val detailOverviewRepository: DetailOverviewRepository,
     private val detailCreditsRepository: DetailCreditsRepository,
-    private val aniCommentRepository: AniCommentRepository,
+    private val detailCommentRepository: DetailCommentRepository,
 ) : ViewModel() {
 
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
@@ -75,7 +76,7 @@ class DetailViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<DetailUiState> = combine(
-        detailAniSummaryRepository.observeSummary(animeId),
+        detailOverviewRepository.observeAnime(animeId),
         detailCreditsRepository.observeCredits(animeId),
         tabsUi,
         isLoading,
@@ -175,7 +176,7 @@ class DetailViewModel @Inject constructor(
         }
         commentsJob?.cancel()
         commentsJob = viewModelScope.launch {
-            when (val result = aniCommentRepository.getComments(animeId, offset)) {
+            when (val result = detailCommentRepository.getComments(animeId, offset)) {
                 is DataResult.Success -> {
                     val page = result.value
                     val existing = (commentsState.value as? AniCommentsUiState.Loaded)
@@ -276,15 +277,15 @@ class DetailViewModel @Inject constructor(
         if (creditTarget == target) creditDrawer.update(update)
     }
 
-    /** 收藏 / 取消收藏：只写本地标记，界面通过摘要流收到新值 */
+    /** 收藏 / 取消收藏：只写本地标记，界面通过基础数据流收到新值 */
     fun setFavorite(anime: Anime, favorite: Boolean) {
         viewModelScope.launch {
-            detailAniSummaryRepository.setFavorite(anime, favorite)
+            detailOverviewRepository.setFavorite(anime, favorite)
         }
     }
 
     /**
-     * 拉取最新摘要：同一时刻只跑一趟；不清空旧缓存，失败错误仅在无缓存时呈现。
+     * 拉取最新基础数据：同一时刻只跑一趟；不清空旧缓存，失败错误仅在无缓存时呈现。
      * 成功时保持等待 Room 观察流送回新值，不在返回结果与数据库回写之间闪一帧空内容。
      */
     fun refresh() {
@@ -292,7 +293,7 @@ class DetailViewModel @Inject constructor(
         refreshJob = viewModelScope.launch {
             isLoading.value = true
             errorMessage.value = null
-            when (val result = detailAniSummaryRepository.refreshSummary(animeId)) {
+            when (val result = detailOverviewRepository.refreshAnime(animeId)) {
                 is DataResult.Success -> Unit
                 is DataResult.Failure -> {
                     isLoading.value = false

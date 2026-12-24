@@ -89,7 +89,7 @@ class BangumiSource @Inject constructor(
      *
      * 只取页面头部要展示的字段（由 [toAnime] 统一投影），条目不存在等错误由 [safeApiCall] 翻成 Failure。
      */
-    suspend fun getAnimeSummary(subjectId: Int): DataResult<Anime> =
+    suspend fun getAnimeDetail(subjectId: Int): DataResult<Anime> =
         safeApiCall { api.getSubject(subjectId) }
             .map { it.toAnime() }
 

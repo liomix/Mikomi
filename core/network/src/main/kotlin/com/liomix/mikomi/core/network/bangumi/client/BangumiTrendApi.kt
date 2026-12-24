@@ -1,5 +1,7 @@
 package com.liomix.mikomi.core.network.bangumi.client
 
+import com.liomix.mikomi.core.network.bangumi.dto.CreditCommentDto
+import com.liomix.mikomi.core.network.bangumi.dto.CreditDetailDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectStaffListDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectsDto
 import retrofit2.http.GET
@@ -33,8 +35,29 @@ interface BangumiTrendApi {
     /**
      * 条目的制作人员 `GET p1/subjects/{subject_id}/staffs/persons`。
      *
-     * 与角色（v0）分开两个接口：这个来自 Next 域名，响应外包一层 `data`。
+     * 与角色（v0）分开两个接口：这个来自 Next 域名，响应外包一层 `data`，且是分页接口
+     * （不传 `limit` 只给 20 条，上限 100）。调用方要翻页拿全。
      */
     @GET("p1/subjects/{subjectId}/staffs/persons")
-    suspend fun getSubjectStaff(@Path("subjectId") subjectId: Int): SubjectStaffListDto
+    suspend fun getSubjectStaff(
+        @Path("subjectId") subjectId: Int,
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
+    ): SubjectStaffListDto
+
+    /** 角色详情 `GET p1/characters/{id}` */
+    @GET("p1/characters/{creatorId}")
+    suspend fun getCharacterDetail(@Path("creatorId") creatorId: Int): CreditDetailDto
+
+    /** 人物（制作人员）详情 `GET p1/persons/{id}` */
+    @GET("p1/persons/{creatorId}")
+    suspend fun getPersonDetail(@Path("creatorId") creatorId: Int): CreditDetailDto
+
+    /** 角色的吐槽 `GET p1/characters/{id}/comments`（楼中楼，一次取全） */
+    @GET("p1/characters/{creatorId}/comments")
+    suspend fun getCharacterComments(@Path("creatorId") creatorId: Int): List<CreditCommentDto>
+
+    /** 人物的吐槽 `GET p1/persons/{id}/comments`（楼中楼，一次取全） */
+    @GET("p1/persons/{creatorId}/comments")
+    suspend fun getPersonComments(@Path("creatorId") creatorId: Int): List<CreditCommentDto>
 }

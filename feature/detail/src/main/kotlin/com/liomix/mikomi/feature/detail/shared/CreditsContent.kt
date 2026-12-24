@@ -33,6 +33,7 @@ import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
+import com.liomix.mikomi.core.model.CreditKind
 import com.liomix.mikomi.core.theme.TagHue
 import com.liomix.mikomi.core.theme.Theme
 
@@ -64,12 +65,14 @@ private const val LoadFailedTitle = "加载失败"
  * 自己承接三态：加载中显示与真实卡片同构的骨架（不显示「暂无」冒充空数据）、
  * 加载失败给重试入口、加载完成各段为空时各自提示，一段空不挡另一段展示。
  *
- * 卡片只管展示：点击展开主创详情弹层暂未接入，这里不挂点击回调。
+ * 卡片可点击：点某张卡片时回调 [onCreditClick] 带上条目与它的类别（角色 / 主创），
+ * 由页面打开主创详情抽屉，内容区自己不持有弹层状态。
  *
  * @param credits 角色与主创数据；本地无缓存时两段都是空列表
  * @param isLoading 是否还在等首批主创数据（有旧缓存时为 false，直接展示旧值）
  * @param errorMessage 首批加载失败的原因；有缓存时调用方应传 null，不让旧缓存被错误态盖掉
  * @param onRetry 加载失败后的重试入口
+ * @param onCreditClick 点击某张角色 / 主创卡片
  */
 @Composable
 internal fun CreditsContent(
@@ -77,6 +80,7 @@ internal fun CreditsContent(
     isLoading: Boolean,
     errorMessage: String?,
     onRetry: () -> Unit,
+    onCreditClick: (credit: AnimeCredit, kind: CreditKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when {
@@ -107,12 +111,16 @@ internal fun CreditsContent(
             CreditSection(
                 title = CharactersTitle,
                 credits = credits.characters,
+                kind = CreditKind.Character,
                 emptyText = EmptyCharacters,
+                onCreditClick = onCreditClick,
             )
             CreditSection(
                 title = StaffTitle,
                 credits = credits.staff,
+                kind = CreditKind.Staff,
                 emptyText = EmptyStaff,
+                onCreditClick = onCreditClick,
             )
         }
     }
@@ -123,7 +131,9 @@ internal fun CreditsContent(
 private fun CreditSection(
     title: String,
     credits: List<AnimeCredit>,
+    kind: CreditKind,
     emptyText: String,
+    onCreditClick: (credit: AnimeCredit, kind: CreditKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -138,7 +148,10 @@ private fun CreditSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            CreditGrid(credits = credits)
+            CreditGrid(
+                credits = credits,
+                onCreditClick = { credit -> onCreditClick(credit, kind) },
+            )
         }
     }
 }
@@ -166,6 +179,7 @@ private fun SectionTitle(
 @Composable
 private fun CreditGrid(
     credits: List<AnimeCredit>,
+    onCreditClick: (AnimeCredit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -177,7 +191,10 @@ private fun CreditGrid(
             Column(verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm)) {
                 for (offset in 0 until CardsPerColumn) {
                     val credit = credits.getOrNull(start + offset) ?: break
-                    CreditCard(credit = credit)
+                    CreditCard(
+                        credit = credit,
+                        onClick = { onCreditClick(credit) },
+                    )
                 }
             }
         }
@@ -193,6 +210,7 @@ private fun CreditGrid(
 @Composable
 private fun CreditCard(
     credit: AnimeCredit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Container(
@@ -200,6 +218,7 @@ private fun CreditCard(
             .width(CreditCardWidth)
             .height(CreditCardHeight),
         contentPadding = PaddingValues(Theme.spacing.sm),
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -209,8 +228,9 @@ private fun CreditCard(
             Avatar(
                 model = credit.imageUrl,
                 size = CreditAvatarSize,
-                // 旁边的名字就是它的文字说明，读屏不重复念
+                // 旁边的文字就是它的说明，读屏不重复念
                 contentDescription = null,
+                skeleton = true,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -244,7 +264,7 @@ private fun CreditCard(
 
 /** 角色关系 / 制作职位的角标：小圆角底片放在名字右侧，配色按关键词取色相，未命中回退中性灰 */
 @Composable
-private fun CreditRoleBadge(
+internal fun CreditRoleBadge(
     role: String,
     modifier: Modifier = Modifier,
 ) {

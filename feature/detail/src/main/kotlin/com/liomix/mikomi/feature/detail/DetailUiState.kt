@@ -1,7 +1,10 @@
 package com.liomix.mikomi.feature.detail
 
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
+import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.Episode
 
 data class DetailUiState(
@@ -16,5 +19,46 @@ data class DetailUiState(
     val isCreditsLoading: Boolean = true,
     /** 角色 & 主创首次加载失败的原因；有旧缓存时为 null */
     val creditsError: String? = null,
+    /** 主创详情抽屉状态 */
+    val creditDrawer: CreditDrawerUiState = CreditDrawerUiState(),
     val errorMessage: String? = null,
 )
+
+/**
+ * 主创详情抽屉：点击角色 / 主创卡片后从底边弹出，资料与吐槽各自加载、互不阻塞。
+ *
+ * 关闭时不立刻清空数据：抽屉退场动画期间还要继续绘制上一次的内容，下次打开直接整体覆盖。
+ *
+ * @param visible 是否显示抽屉
+ * @param credit 被点击卡片上的已知信息：资料回来前先用它撑住头像与名字
+ * @param detail 人物资料（基本信息 / 简介）
+ * @param comments 吐槽
+ */
+data class CreditDrawerUiState(
+    val visible: Boolean = false,
+    val credit: AnimeCredit? = null,
+    val detail: CreditDetailUiState = CreditDetailUiState.Hidden,
+    val comments: CreditCommentsUiState = CreditCommentsUiState.Hidden,
+)
+
+/** 主创资料的加载状态 */
+sealed interface CreditDetailUiState {
+    data object Hidden : CreditDetailUiState
+
+    data object Loading : CreditDetailUiState
+
+    data class Loaded(val detail: CreditDetail) : CreditDetailUiState
+
+    data class Error(val message: String?) : CreditDetailUiState
+}
+
+/** 主创吐槽的加载状态 */
+sealed interface CreditCommentsUiState {
+    data object Hidden : CreditCommentsUiState
+
+    data object Loading : CreditCommentsUiState
+
+    data class Loaded(val comments: List<Comment>) : CreditCommentsUiState
+
+    data class Error(val message: String?) : CreditCommentsUiState
+}

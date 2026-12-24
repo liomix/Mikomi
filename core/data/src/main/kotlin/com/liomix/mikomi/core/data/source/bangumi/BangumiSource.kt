@@ -4,11 +4,16 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
+import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CreditDetail
+import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.network.bangumi.dto.StaffAssignmentDto
 import com.liomix.mikomi.core.network.bangumi.client.BangumiApi
 import com.liomix.mikomi.core.network.bangumi.client.BangumiTrendApi
 import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -84,6 +89,8 @@ class BangumiSource @Inject constructor(
     /**
      * 条目主创：角色（v0）与制作人员（Next）并行取，各自成功各自落库，
      * 一面失败不影响另一面照常返回。
+     *
+     * 制作人员接口按「任职记录」分页返回（默认 20 条），这里翻完全部页后按人 id 去重保留首次出现的职位。
      */
     suspend fun getAnimeCredits(subjectId: Int): FetchedCredits = coroutineScope {
         val characters = async {
@@ -91,8 +98,10 @@ class BangumiSource @Inject constructor(
                 .map { list -> list.map { it.toCredit() } }
         }
         val staff = async {
-            safeApiCall { trendApi.getSubjectStaff(subjectId) }
-                .map { response -> response.data.map { it.toCredit() } }
+            safeApiCall { fetchAllStaff(subjectId) }
+                .map { records ->
+                    records.mapNotNull { it.toCredit() }.distinctBy { it.id }
+                }
         }
         FetchedCredits(
             characters = characters.await(),
@@ -100,8 +109,50 @@ class BangumiSource @Inject constructor(
         )
     }
 
+    /**
+     * 拉某个条目的全部制作人员任职记录：先取第一页拿到 `total`，
+     * 剩下的页并行取（单页上限 [STAFF_PAGE_SIZE]），最后按自洽顺序拼回。
+     */
+    private suspend fun fetchAllStaff(subjectId: Int): List<StaffAssignmentDto> {
+        val first = trendApi.getSubjectStaff(subjectId, STAFF_PAGE_SIZE, 0)
+        val restOffsets = (STAFF_PAGE_SIZE until first.total step STAFF_PAGE_SIZE).toList()
+        val rest = coroutineScope {
+            restOffsets.map { offset ->
+                async { trendApi.getSubjectStaff(subjectId, STAFF_PAGE_SIZE, offset) }
+            }.awaitAll()
+        }
+        return (listOf(first) + rest).flatMap { it.data }
+    }
+
+    /**
+     * 主创详情：角色走 `/p1/characters/{id}`，制作人员走 `/p1/persons/{id}`，
+     * 两个接口返回同一种形状，映射成同一个 [CreditDetail]。
+     */
+    suspend fun getCreditDetail(creatorId: Int, kind: CreditKind): DataResult<CreditDetail> =
+        safeApiCall {
+            when (kind) {
+                CreditKind.Character -> trendApi.getCharacterDetail(creatorId)
+                CreditKind.Staff -> trendApi.getPersonDetail(creatorId)
+            }
+        }.map { it.toCreditDetail() }
+
+    /** 主创吐槽：角色与人物各一个接口，返回同一种楼中楼结构 */
+    suspend fun getCreditComments(
+        creatorId: Int,
+        kind: CreditKind,
+    ): DataResult<List<Comment>> =
+        safeApiCall {
+            when (kind) {
+                CreditKind.Character -> trendApi.getCharacterComments(creatorId)
+                CreditKind.Staff -> trendApi.getPersonComments(creatorId)
+            }
+        }.map { list -> list.mapNotNull { it.toComment() } }
+
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2
+
+        /** 制作人员接口单页上限：实测 limit 最大 100，再大返回 400 */
+        const val STAFF_PAGE_SIZE = 100
 
         /**
          * Next 趋势榜单页条数。

@@ -1,14 +1,22 @@
 package com.liomix.mikomi.core.component
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +26,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
 
@@ -67,7 +74,7 @@ fun Avatar(
         glassColor = glassColor,
         glassAlpha = glassAlpha,
     ) {
-        Image(
+        ComposeImage(
             painter = painter,
             contentDescription = contentDescription,
             modifier = Modifier.matchParentSize(),
@@ -88,6 +95,10 @@ fun Avatar(
  * @param fallback 图片未就绪时的兜底内容（首字、占位图标）；`null` 走默认头像
  * @param glassColor 毛玻璃底材覆写，`null` 时取 `Overlay` 层的底色
  * @param glassAlpha 毛玻璃染色不透明度覆写，`null` 时取 `Overlay` 档的透明度
+ * @param skeleton 是否用圆形骨架占位：为 true 时不画默认头像 / [fallback]，
+ *   骨架一直盖到图片加载成功才淡出；加载失败或没有地址则保持占位
+ * @param onLoadStateChange 加载状态变化回调；需要自定义占位逻辑的调用方用它，
+ *   不传时与原来的纯展示行为一致
  */
 @Composable
 fun Avatar(
@@ -99,7 +110,10 @@ fun Avatar(
     glass: Boolean = false,
     glassColor: (() -> Color)? = null,
     glassAlpha: (() -> Float)? = null,
+    skeleton: Boolean = false,
+    onLoadStateChange: ((ImageLoadState) -> Unit)? = null,
 ) {
+    var loaded by rememberSaveable(model) { mutableStateOf(false) }
     AvatarSurface(
         modifier = modifier,
         size = size,
@@ -107,23 +121,41 @@ fun Avatar(
         glassColor = glassColor,
         glassAlpha = glassAlpha,
     ) {
-        if (fallback != null) {
-            fallback()
-        } else {
-            Image(
-                painter = painterResource(R.drawable.avatar_default),
-                contentDescription = if (model == null) contentDescription else null,
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-            )
+        if (!skeleton) {
+            if (fallback != null) {
+                fallback()
+            } else {
+                ComposeImage(
+                    painter = painterResource(R.drawable.avatar_default),
+                    contentDescription = if (model == null) contentDescription else null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
         if (model != null) {
-            AsyncImage(
+            Image(
                 model = model,
-                contentDescription = contentDescription,
                 modifier = Modifier.matchParentSize(),
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
+                onLoadStateChange = { state ->
+                    if (state == ImageLoadState.Success) loaded = true
+                    onLoadStateChange?.invoke(state)
+                },
             )
+        }
+        if (skeleton) {
+            AnimatedVisibility(
+                visible = !loaded,
+                modifier = Modifier.matchParentSize(),
+                exit = fadeOut(tween(durationMillis = Theme.motion.quickMs)),
+            ) {
+                Skeleton(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = CircleShape,
+                )
+            }
         }
     }
 }

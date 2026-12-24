@@ -34,3 +34,23 @@ enum class CreditKind {
     Character,
     Staff,
 }
+
+
+/**
+ * 主创详情弹层里的资料：点开某张角色 / 主创卡片后展示。
+ *
+ * 角色与制作人员共用一个模型：弹层形态一样，区别只在数据来自哪个接口。
+ *
+ * @param name 原名（日文 / 英文）
+ * @param localizedName 中文名；与原名相同或没有时为空
+ * @param info 基本信息多行文本（生日、出身等）；没有时为空
+ * @param summary 简介；没有时为空
+ */
+data class CreditDetail(
+    val id: String,
+    val name: String,
+    val localizedName: String? = null,
+    val imageUrl: String? = null,
+    val info: String? = null,
+    val summary: String? = null,
+)

@@ -2,10 +2,14 @@ package com.liomix.mikomi.core.data.source.bangumi
 
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
+import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.AnimeStatus
+import com.liomix.mikomi.core.network.bangumi.dto.CreditCommentDto
+import com.liomix.mikomi.core.network.bangumi.dto.CreditDetailDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
-import com.liomix.mikomi.core.network.bangumi.dto.SubjectStaffDto
+import com.liomix.mikomi.core.network.bangumi.dto.StaffAssignmentDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectInfoDto
 
 /**
@@ -78,21 +82,64 @@ fun SubjectCharacterDto.toCredit(): AnimeCredit = AnimeCredit(
 )
 
 /**
- * 制作人员 → 领域主创：中文名优先作主名，原名与主名不同时作副行，
- * 职位取第一个（一条人员可能身兼多职，卡片角标只放一个）。
+ * 制作人员任职记录 → 领域主创：取记录里的 `staff` 作人名与头像，中文名优先作主名，
+ * 原名与主名不同时作副行，职位取第一个（一个人可能身兼多职，卡片角标只放一个）。
+ *
+ * id 缺失的脏数据丢弃：否则所有坏记录都会落到同一个 id 上被缓存主键合并成一条。
  */
-fun SubjectStaffDto.toCredit(): AnimeCredit {
-    val displayName = nameCn.orEmpty().trim()
-        .ifBlank { nameCnLegacy.orEmpty().trim() }
-        .ifBlank { name }
+fun StaffAssignmentDto.toCredit(): AnimeCredit? {
+    val person = staff
+    if (person.id <= 0) return null
+    val displayName = person.nameCn.orEmpty().trim()
+        .ifBlank { person.nameCnLegacy.orEmpty().trim() }
+        .ifBlank { person.name }
     val position = positions.firstOrNull()?.type
-        ?.let { type -> type.cn?.takeIf { it.isNotBlank() } ?: type.name.orEmpty() }
+        ?.let { type ->
+            type.cn?.takeIf { it.isNotBlank() }
+                ?: type.en?.takeIf { it.isNotBlank() }
+                ?: type.name.orEmpty()
+        }
         .orEmpty()
     return AnimeCredit(
-        id = id.toString(),
+        id = person.id.toString(),
         name = displayName,
-        subtitle = name.takeIf { it.isNotBlank() && it != displayName },
+        subtitle = person.name.takeIf { it.isNotBlank() && it != displayName },
         role = position,
+        imageUrl = person.images?.best?.takeIf { it.isNotBlank() },
+    )
+}
+
+/**
+ * 主创详情 → 领域模型：原名作主名，中文名与原名不同时保留为 [CreditDetail.localizedName]，
+ * 页面据此决定主副标题，不在这里扔信息。
+ */
+fun CreditDetailDto.toCreditDetail(): CreditDetail {
+    val chinese = nameCn.orEmpty().trim().ifBlank { nameCnLegacy.orEmpty().trim() }
+    val primaryName = name.ifBlank { chinese }
+    return CreditDetail(
+        id = id.toString(),
+        name = primaryName,
+        localizedName = chinese.takeIf { it.isNotBlank() && it != primaryName },
         imageUrl = images?.best?.takeIf { it.isNotBlank() },
+        info = info?.trim()?.takeIf { it.isNotBlank() },
+        summary = summary?.trim()?.takeIf { it.isNotBlank() },
+    )
+}
+
+/**
+ * 吐槽 → 领域模型：昵称优先作作者名（用户名多是登录名），头像取中档省流量，递归映射楼中楼。
+ * 没有作者信息的脏数据直接丢弃。
+ */
+fun CreditCommentDto.toComment(): Comment? {
+    val author = user ?: return null
+    val avatar = author.avatar
+    return Comment(
+        id = id.toString(),
+        authorName = author.nickname?.takeIf { it.isNotBlank() } ?: author.username.orEmpty(),
+        authorAvatarUrl = avatar?.medium?.takeIf { it.isNotBlank() }
+            ?: avatar?.best?.takeIf { it.isNotBlank() },
+        content = content.orEmpty().trim(),
+        createdAtSeconds = createdAt,
+        replies = replies.mapNotNull { it.toComment() },
     )
 }

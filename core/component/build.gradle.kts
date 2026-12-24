@@ -11,4 +11,6 @@ dependencies {
     add("implementation", libs.tabler.icons)
     // 矢量动画同理：资源在 src/main/res/raw，对外只暴露资源 id 与 LottieIcon
     add("implementation", libs.lottie.compose)
+    // 底部抽屉可见时消费系统返回键
+    add("implementation", libs.androidx.activity.compose)
 }

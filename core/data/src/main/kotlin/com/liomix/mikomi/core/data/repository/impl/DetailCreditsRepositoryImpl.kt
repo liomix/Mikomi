@@ -7,6 +7,8 @@ import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.source.bangumi.BangumiSource
 import com.liomix.mikomi.core.data.source.local.MikomiLocalSource
 import com.liomix.mikomi.core.model.AnimeCredits
+import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.CreditKind
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -61,4 +63,21 @@ class DetailCreditsRepositoryImpl @Inject constructor(
                 DataResult.Failure(firstFailure ?: AppError(ErrorKind.Unknown, "加载失败"))
             }
         }
+
+    override suspend fun getCreditDetail(creditId: String, kind: CreditKind): DataResult<CreditDetail> {
+        val creatorId = creditId.toIntOrNull() ?: return invalidCreditId(creditId)
+        return bangumiSource.getCreditDetail(creatorId, kind)
+    }
+
+    override suspend fun getCreditComments(
+        creditId: String,
+        kind: CreditKind,
+    ): DataResult<List<Comment>> {
+        val creatorId = creditId.toIntOrNull() ?: return invalidCreditId(creditId)
+        return bangumiSource.getCreditComments(creatorId, kind)
+    }
+
+    private fun invalidCreditId(creditId: String): DataResult.Failure = DataResult.Failure(
+        AppError(ErrorKind.NotFound, "无效的主创 id：$creditId"),
+    )
 }

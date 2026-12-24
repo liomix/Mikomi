@@ -8,6 +8,8 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimeCredit
+import com.liomix.mikomi.core.model.CreditKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -53,13 +56,23 @@ class DetailViewModel @Inject constructor(
     private val creditsLoad = MutableStateFlow<CreditsLoad>(CreditsLoad.Idle)
     private var creditsJob: Job? = null
 
+    /** 主创详情抽屉：当前点开的是哪张卡片（重试时需要重新带上它）以及并发请求 */
+    private val creditDrawer = MutableStateFlow(CreditDrawerUiState())
+    private var creditTarget: CreditTarget? = null
+    private var creditDetailJob: Job? = null
+    private var creditCommentsJob: Job? = null
+
+    /** 列表加载与抽屉状态合一路，再与其余四路组合：combine 最多直接接五路 */
+    private val creditsUi = combine(creditsLoad, creditDrawer) { load, drawer -> CreditsUi(load, drawer) }
+
     val uiState: StateFlow<DetailUiState> = combine(
         detailAniSummaryRepository.observeSummary(animeId),
         detailCreditsRepository.observeCredits(animeId),
-        creditsLoad,
+        creditsUi,
         isLoading,
         errorMessage,
-    ) { anime, credits, creditLoad, loading, error ->
+    ) { anime, credits, creditsUi, loading, error ->
+        val creditLoad = creditsUi.load
         val shown = anime ?: previewAnime
         val creditsError = (creditLoad as? CreditsLoad.Failed)?.message?.takeIf { credits.isEmpty }
         DetailUiState(
@@ -73,6 +86,7 @@ class DetailViewModel @Inject constructor(
                 creditsError == null &&
                 creditLoad != CreditsLoad.Loaded,
             creditsError = creditsError,
+            creditDrawer = creditsUi.drawer,
             errorMessage = if (shown == null) error else null,
         )
     }.stateIn(
@@ -116,6 +130,82 @@ class DetailViewModel @Inject constructor(
     }
 
     /**
+     * 点击角色 / 主创卡片：打开详情抽屉，并并行拉人物资料与吐槽。
+     *
+     * 先写入已知卡片信息并同时把两块置为 Loading，抽屉展开的第一帧就有头像与名字，
+     * 不会出现「先白一下再加载」；上一个抽屉的未完成请求立即取消。
+     */
+    fun openCreditDetail(credit: AnimeCredit, kind: CreditKind) {
+        creditDetailJob?.cancel()
+        creditCommentsJob?.cancel()
+        creditTarget = CreditTarget(credit, kind)
+        creditDrawer.value = CreditDrawerUiState(
+            visible = true,
+            credit = credit,
+            detail = CreditDetailUiState.Loading,
+            comments = CreditCommentsUiState.Loading,
+        )
+        loadCreditDetail()
+        loadCreditComments()
+    }
+
+    /** 收起主创详情抽屉：取消未完成请求，保留数据供退场动画继续绘制 */
+    fun dismissCreditDetail() {
+        creditDetailJob?.cancel()
+        creditCommentsJob?.cancel()
+        creditTarget = null
+        creditDrawer.update { it.copy(visible = false) }
+    }
+
+    /** 抽屉里人物资料加载失败后的重试 */
+    fun retryCreditDetail() {
+        loadCreditDetail()
+    }
+
+    /** 抽屉里吐槽加载失败后的重试 */
+    fun retryCreditComments() {
+        loadCreditComments()
+    }
+
+    private fun loadCreditDetail() {
+        val target = creditTarget ?: return
+        creditDetailJob?.cancel()
+        creditDrawer.update { it.copy(detail = CreditDetailUiState.Loading) }
+        creditDetailJob = viewModelScope.launch {
+            val state = when (
+                val result = detailCreditsRepository.getCreditDetail(target.credit.id, target.kind)
+            ) {
+                is DataResult.Success -> CreditDetailUiState.Loaded(result.value)
+                is DataResult.Failure -> CreditDetailUiState.Error(result.error.message)
+            }
+            updateDrawerIfCurrent(target) { it.copy(detail = state) }
+        }
+    }
+
+    private fun loadCreditComments() {
+        val target = creditTarget ?: return
+        creditCommentsJob?.cancel()
+        creditDrawer.update { it.copy(comments = CreditCommentsUiState.Loading) }
+        creditCommentsJob = viewModelScope.launch {
+            val state = when (
+                val result = detailCreditsRepository.getCreditComments(target.credit.id, target.kind)
+            ) {
+                is DataResult.Success -> CreditCommentsUiState.Loaded(result.value)
+                is DataResult.Failure -> CreditCommentsUiState.Error(result.error.message)
+            }
+            updateDrawerIfCurrent(target) { it.copy(comments = state) }
+        }
+    }
+
+    /** 只认当前点开的那张卡片：关闭或换了一张后，迟到的结果不许再写回抽屉 */
+    private fun updateDrawerIfCurrent(
+        target: CreditTarget,
+        update: (CreditDrawerUiState) -> CreditDrawerUiState,
+    ) {
+        if (creditTarget == target) creditDrawer.update(update)
+    }
+
+    /**
      * 拉取最新摘要：同一时刻只跑一趟；不清空旧缓存，失败错误仅在无缓存时呈现。
      * 成功时保持等待 Room 观察流送回新值，不在返回结果与数据库回写之间闪一帧空内容。
      */
@@ -145,3 +235,15 @@ private sealed interface CreditsLoad {
 
     data class Failed(val message: String) : CreditsLoad
 }
+
+/** 一次打开抽屉的目标：被点击的主创条目 + 类别（角色 / 制作人员决定走哪个接口） */
+private data class CreditTarget(
+    val credit: AnimeCredit,
+    val kind: CreditKind,
+)
+
+/** 列表加载进度与抽屉状态合并后的中间状态，用于少接一路 combine */
+private data class CreditsUi(
+    val load: CreditsLoad,
+    val drawer: CreditDrawerUiState,
+)

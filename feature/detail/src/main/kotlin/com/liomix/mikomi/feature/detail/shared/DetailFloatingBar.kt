@@ -19,8 +19,11 @@ import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
 
 /** 悬浮按钮组的固定规格：两个按钮等大、各自独立成圆 */
 internal object DetailFloatingBarDefaults {
@@ -50,6 +53,8 @@ internal object DetailFloatingBarDefaults {
  * - 取消收藏直接回到单色首帧，不倒放整套动画。
  * 视觉切换先于 Room 回写，点下去立刻有反馈；收藏落库后由外部状态校准。
  *
+ * 入场：整组随页面转场落定后错峰淡入上浮，收藏在上先出、播放在下后出，只播一次。
+ *
  * @param isFavorite 当前是否已收藏（来自本地缓存的行）
  * @param onFavoriteChange 收藏状态发生变化时回调目标状态（true = 收藏，false = 取消收藏）
  * @param onPlayClick 播放按钮点击
@@ -61,12 +66,24 @@ internal fun DetailFloatingBar(
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 悬浮栏只在 anime 就绪后才进组合，进组合即已就绪；页面转场未落定时由时钟自己等
+    val enter = rememberRegionEnter(
+        ready = true,
+        rhythm = Theme.motion.sectionEnter,
+    )
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(DetailFloatingBarDefaults.Gap),
     ) {
-        CollectButton(isFavorite = isFavorite, onFavoriteChange = onFavoriteChange)
-        PlayButton(onClick = onPlayClick)
+        CollectButton(
+            isFavorite = isFavorite,
+            onFavoriteChange = onFavoriteChange,
+            modifier = Modifier.staggeredReveal(index = 0, enter = enter),
+        )
+        PlayButton(
+            onClick = onPlayClick,
+            modifier = Modifier.staggeredReveal(index = 1, enter = enter),
+        )
     }
 }
 

@@ -37,6 +37,7 @@ import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -233,7 +234,12 @@ private fun AppNavigation(pageMotion: PageMotion) {
     // 页面转场统一在这里定：两档具名语义 + 当前页转场是否已落定（给页内区域入场让路）
     val motion = Theme.motion
     val pageTransitions = remember(motion, pageMotion) { PageTransitions(motion, pageMotion) }
-    val pageSettled = backStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+    // 转场落定 = 当前页生命周期到达 RESUMED。必须用 Compose 状态观察 lifecycle：
+    // 直接读 currentState 不会随转场结束触发重组，页内区域入场会一直等不到起播（内容停在首帧透明）
+    val pageSettled = backStackEntry?.let { entry ->
+        val state by entry.lifecycle.currentStateAsState()
+        state == Lifecycle.State.RESUMED
+    } ?: false
 
     // 详情 / 播放 / 设置是二级页，不显示底栏；巡礼页会自己进入沉浸，也把底栏收起来
     val topLevelIndex = currentDestination.topLevelIndex()

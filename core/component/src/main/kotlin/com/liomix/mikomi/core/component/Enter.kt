@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import com.liomix.mikomi.core.theme.EnterRhythm
 import com.liomix.mikomi.core.theme.Theme
 
 /**
@@ -32,31 +33,36 @@ val LocalPageTransitionSettled = staticCompositionLocalOf { true }
  * - 只播一次：`rememberSaveable` 记住已播过，分页追加、下拉刷新、返回、配置恢复都不重播；
  * - 进度 [progress] 是 0..1 的线性总进度，只在绘制阶段读（[staggeredReveal] 里换算每项进度），
  *   动画期间不重组、不重新布局；
- * - [finished] 播完后为 `true`，页面据此摘掉每项的入场图层，不让图层常驻；
+ * - [finished] 播完后为 `true`，[staggeredReveal] 据此摘掉每项的入场图层，不让图层常驻；
+ * - 节奏由创建时钟时选定的 [EnterRhythm] 决定，条目只跟着时钟走、不再各自算时长。
  * - 页面转场未落定时不起播（[LocalPageTransitionSettled]）。
  */
 @Stable
 class RegionEnter internal constructor(
     private val clock: Animatable<Float, AnimationVector1D>,
     private val played: State<Boolean>,
+    internal val rhythm: EnterRhythm,
 ) {
     /** 整组入场进度（0..1），供 [staggeredReveal] 在绘制阶段读取 */
     val progress: () -> Float = { clock.value }
 
-    /** 是否已经播完（含恢复时已完成）：播完后页面可摘掉逐项入场图层 */
+    /** 是否已经播完（含恢复时已完成）：播完后不再挂逐项入场图层 */
     val finished: Boolean get() = played.value
 }
 
 /**
- * 建一个区域入场时钟：整组总时长 = `enterWindowMs + enterMs`，线性推进；
- * 每项自身的延迟与曲线由 [staggeredReveal] 换算。
+ * 建一个区域入场时钟：整组总时长 = 节奏的 `windowMs + itemMs`，线性推进；
+ * 每项自身的延迟与曲线由 [staggeredReveal] 按同一份节奏换算。
  *
  * @param ready 区域内容是否已经就绪（首次有数据）
+ * @param rhythm 入场节奏：列表/网格项用默认的 `listEnter`，页面区块传 `sectionEnter`
  */
 @Composable
-fun rememberRegionEnter(ready: Boolean): RegionEnter {
-    val motion = Theme.motion
-    val totalMs = motion.enterWindowMs + motion.enterMs
+fun rememberRegionEnter(
+    ready: Boolean,
+    rhythm: EnterRhythm = Theme.motion.listEnter,
+): RegionEnter {
+    val totalMs = rhythm.windowMs + rhythm.itemMs
     val settled = LocalPageTransitionSettled.current
     val played = rememberSaveable { mutableStateOf(false) }
     val clock = remember { Animatable(if (played.value) 1f else 0f) }
@@ -66,38 +72,43 @@ fun rememberRegionEnter(ready: Boolean): RegionEnter {
         clock.animateTo(1f, tween(durationMillis = totalMs, easing = LinearEasing))
         played.value = true
     }
-    return remember(clock, played) { RegionEnter(clock, played) }
+    return remember(clock, played, rhythm) { RegionEnter(clock, played, rhythm) }
 }
 
 /**
- * 列表/网格项的顺序入场修饰符：淡入 + 轻微上浮（默认 12dp，取 `Theme.spacing.md`）。
+ * 区域入场的条目修饰符：淡入 + 上浮，延迟与时长全部取自区域时钟携带的 [EnterRhythm]。
  *
- * 整组共用同一个进度 [progress]（0..1，线性跑完整段总时长），每个条目按 [index] 错峰启动：
- * 相邻间隔 `Theme.motion.enterStaggerMs`，起始延迟封顶在 `Theme.motion.enterWindowMs`，
- * 单项自身用 `Theme.motion.enterMs` 与 `Theme.motion.enterEasing` 完成上浮淡入。
- * 总时长 = 窗口 + 单项时长；[progress] 已经在绘制阶段读取，这里在 `graphicsLayer`
- * 里再算本项进度，动画期间只更新图层属性，不触发重组、不触发重新布局。
+ * 整组共用同一个进度 [RegionEnter.progress]（0..1，线性跑完整段总时长），每个条目按 [index] 错峰启动：
+ * 相邻间隔 `rhythm.staggerMs`，起始延迟封顶在 `rhythm.windowMs`，
+ * 单项自身用 `rhythm.itemMs` 与 `rhythm.easing` 完成上浮淡入。进度在
+ * `graphicsLayer` 里读取，动画期间只更新图层属性，不触发重组、不触发重新布局。
  *
  * 单块区域（不分项）也能用：传 `index = 0` 即整块上浮淡入。
- * 传入的 [progress] 已经完成时（值为 1），本项直接是最终态，滑到就显示，不补播。
+ * 播完后（[RegionEnter.finished]）返回原修饰符，不再挂入场图层。
  *
  * @param index 本项在区域里的序号，决定错峰起点
- * @param progress 整组入场进度（0..1），必须从 0 线性走到 1
+ * @param enter 区域入场时钟，节奏与进度都跟着它走
  */
 @Composable
 fun Modifier.staggeredReveal(
     index: Int,
+    enter: RegionEnter,
+): Modifier = if (enter.finished) this else revealLayer(index, enter.rhythm, enter.progress)
+
+@Composable
+private fun Modifier.revealLayer(
+    index: Int,
+    rhythm: EnterRhythm,
     progress: () -> Float,
 ): Modifier {
-    val motion = Theme.motion
-    val shiftPx = with(LocalDensity.current) { Theme.spacing.md.toPx() }
-    val delayMs = (index.coerceAtLeast(0) * motion.enterStaggerMs).coerceAtMost(motion.enterWindowMs)
-    val totalMs = (motion.enterWindowMs + motion.enterMs).toFloat()
-    val enterMs = motion.enterMs.toFloat()
-    val easing = motion.enterEasing
+    val shiftPx = with(LocalDensity.current) { rhythm.shift.toPx() }
+    val delayMs = (index.coerceAtLeast(0) * rhythm.staggerMs).coerceAtMost(rhythm.windowMs)
+    val totalMs = (rhythm.windowMs + rhythm.itemMs).toFloat()
+    val itemMs = rhythm.itemMs.toFloat()
+    val easing = rhythm.easing
     return graphicsLayer {
         val elapsed = progress().coerceIn(0f, 1f) * totalMs
-        val local = ((elapsed - delayMs) / enterMs).coerceIn(0f, 1f)
+        val local = ((elapsed - delayMs) / itemMs).coerceIn(0f, 1f)
         val eased = easing.transform(local)
         alpha = eased
         translationY = (1f - eased) * shiftPx

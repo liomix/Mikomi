@@ -39,6 +39,8 @@ import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.rememberImagePainter
+import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.EnterCover
 import com.liomix.mikomi.core.componentpro.coverImageUrl
@@ -190,6 +192,11 @@ private fun SummaryBody(
     painter: Painter,
     modifier: Modifier = Modifier,
 ) {
+    // 三行事实首次就绪（骨架 → 事实）时按行错峰入场：只播一次，时钟挂在这块摘要上
+    val factsEnter = rememberRegionEnter(
+        ready = !isFactsLoading,
+        rhythm = Theme.motion.sectionEnter,
+    )
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
@@ -217,14 +224,17 @@ private fun SummaryBody(
                     value = anime.airDate?.takeIf { it.isNotBlank() }
                         ?: anime.releaseYear?.toString()
                         ?: MissingValue,
+                    modifier = Modifier.staggeredReveal(index = 0, enter = factsEnter),
                 )
                 SummaryFact(
                     label = AnnotatedString("排名"),
                     value = anime.rank?.takeIf { it > 0 }?.toString() ?: MissingValue,
+                    modifier = Modifier.staggeredReveal(index = 1, enter = factsEnter),
                 )
                 SummaryFact(
                     label = ratingLabel(count = anime.ratingCount),
                     value = anime.rating?.let { String.format(Locale.ROOT, "%.1f", it) } ?: MissingValue,
+                    modifier = Modifier.staggeredReveal(index = 2, enter = factsEnter),
                 )
             }
         }
@@ -299,7 +309,9 @@ private fun SummaryFact(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier,
+        // 铺满整列宽：入场淡入时节点会渲染进离屏图层、超出布局边界的像素会被裁，
+        // 斜体数值末尾向右探出的那一点必须落在图层边界内，所以不能用文字的紧边界当图层边界
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Theme.spacing.xxs),
     ) {
         Text(

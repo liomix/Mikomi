@@ -4,6 +4,30 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * 区域入场的节奏：一组内容首次就绪时逐项淡入上浮的完整参数。
+ *
+ * 同一条管线（`rememberRegionEnter` / `staggeredReveal`）按场景选具名节奏：
+ * 列表/网格里是很多小条目，要快而密；页面区块数量少、块面大，要一拍一拍更从容。
+ * 调用方只声明用哪一种节奏，不自己拼毫秒数、位移和曲线。
+ *
+ * @param itemMs 单项自身的入场时长
+ * @param staggerMs 相邻两项的错峰步长
+ * @param windowMs 错峰起始延迟的封顶窗口，不随条目数继续拉长
+ * @param shift 上浮位移
+ * @param easing 单项淡入与上浮共用的减速曲线
+ */
+@Immutable
+data class EnterRhythm(
+    val itemMs: Int,
+    val staggerMs: Int,
+    val windowMs: Int,
+    val shift: Dp,
+    val easing: Easing,
+)
 
 /**
  * 动效令牌：只放时长与曲线这些数值。
@@ -20,7 +44,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * ## 入场动效系统里的归口（只放跨页必须一致的值，组件特有规则留在组件里）
  * - 页面转场（`app` 导航层统一配置）：`standardMs` + `enterEasing`；
  * - 区域入场（页内内容块首次就绪，见 `core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
- *   `enterMs` / `enterStaggerMs` / `enterWindowMs` / `enterEasing`；
+ *   按场景选节奏变体，见 [listEnter] / [sectionEnter]；
  * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；
  * - 日夜擦除（独立特效）：`revealMs` / `revealEasing`。
  * 新场景出现第二次同类需求再提炼正式令牌，不为单个特例提前加值。
@@ -40,14 +64,31 @@ data class Motion(
     val quickMs: Int = 160,
     /** 默认过渡：页面内元素位移、尺寸变化 */
     val standardMs: Int = 240,
-    /** 列表入场：每一项从下方轻微上浮的时长 */
-    val enterMs: Int = 280,
-    /** 列表入场：相邻两项的错峰步长 */
-    val enterStaggerMs: Int = 32,
-    /** 列表入场：错峰起始延迟的封顶窗口，不随条目数继续拉长 */
-    val enterWindowMs: Int = 240,
-    /** 列表入场：上浮减速曲线（快起慢停） */
+    /** 通用进入曲线：页面转场、抽屉、共享元素、尺寸展开共用的减速曲线 */
     val enterEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
+    /**
+     * 列表 / 网格项的入场节奏：条目多，单项短、错峰密、上浮轻（同 `Theme.spacing.md`），
+     * 整组在 [EnterRhythm.windowMs] 内排完，不因条目多越拖越长。
+     */
+    val listEnter: EnterRhythm = EnterRhythm(
+        itemMs = 280,
+        staggerMs = 32,
+        windowMs = 240,
+        shift = 12.dp,
+        easing = enterEasing,
+    ),
+    /**
+     * 页面区块的入场节奏：块少而大（如详情页事实行 / 概览段 / 悬浮按钮组），
+     * 单项更长、错峰拉开一拍（64ms）、上浮更高一档（同 `Theme.spacing.lg`），
+     * 尾段换更柔的长减速曲线，大块面落得从容，不像小卡片那样快起快停。
+     */
+    val sectionEnter: EnterRhythm = EnterRhythm(
+        itemMs = 360,
+        staggerMs = 64,
+        windowMs = 192,
+        shift = 16.dp,
+        easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
+    ),
 ) {
     companion object {
         val Default = Motion()

@@ -25,9 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.liomix.mikomi.core.component.RegionEnter
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.Tag
+import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.theme.Theme
 
@@ -46,11 +48,13 @@ private const val EmptySynopsis = "暂无简介"
  *
  * @param anime 要展示的番剧
  * @param isLoading 摘要是否还在加载：为 true 时整段显示骨架，不把“暂无”当成真实空值
+ * @param enter 概览区入场时钟：由页面持有（切标签时内容区会重建，时钟不能跟着重建），两块内容按序错峰
  */
 @Composable
 internal fun DetailOverviewContent(
     anime: Anime,
     isLoading: Boolean,
+    enter: RegionEnter,
     modifier: Modifier = Modifier,
 ) {
     if (isLoading) {
@@ -61,9 +65,15 @@ internal fun DetailOverviewContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
     ) {
-        SynopsisSection(synopsis = anime.synopsis)
+        SynopsisSection(
+            synopsis = anime.synopsis,
+            modifier = Modifier.staggeredReveal(index = 0, enter = enter),
+        )
         if (anime.genres.isNotEmpty()) {
-            TagsSection(tags = anime.genres)
+            TagsSection(
+                tags = anime.genres,
+                modifier = Modifier.staggeredReveal(index = 1, enter = enter),
+            )
         }
     }
 }

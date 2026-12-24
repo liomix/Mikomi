@@ -325,17 +325,11 @@ fun HomeScreen(
                                 items = state.trending,
                                 onAnimeClick = onAnimeClick,
                                 cardModifier = { index ->
-                                    // 入场结束后摘掉 graphicsLayer：不让每张卡常驻一个图层节点
-                                    val reveal = if (gridEnter.finished) {
-                                        Modifier
-                                    } else {
-                                        Modifier.staggeredReveal(
-                                            index = index,
-                                            progress = gridEnter.progress,
-                                        )
-                                    }
-                                    // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸
-                                    reveal.onSizeChanged { posterWidthPx = it.width }
+                                    // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸；
+                                    // 入场播完后修饰符自动摘掉 graphicsLayer，不常驻图层节点
+                                    Modifier
+                                        .staggeredReveal(index = index, enter = gridEnter)
+                                        .onSizeChanged { posterWidthPx = it.width }
                                 },
                             )
                             if (state.isLoadingMore) {

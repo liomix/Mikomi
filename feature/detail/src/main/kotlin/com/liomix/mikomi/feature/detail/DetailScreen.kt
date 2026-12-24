@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.LocalToastState
+import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.DetailCommentContent
@@ -65,6 +66,11 @@ fun DetailScreen(
     // 评论标签是自带滚动的 LazyColumn：外层底部留白会把它的视口截短一截，
     // 改为不占外层 padding，让列表铺到屏幕底部，让位交给列表自己的 contentPadding
     val isCommentsTab = selectedTab == DetailTab.Comments
+    // 概览区入场时钟挂在页面这一层：切走标签时概览内容区会重建，时钟留在页面上才不会把「已播过」忘掉
+    val overviewEnter = rememberRegionEnter(
+        ready = anime != null && !state.isFactsLoading && state.errorMessage == null,
+        rhythm = Theme.motion.sectionEnter,
+    )
 
     // 标签页懒加载：首次切到对应标签才发请求
     LaunchedEffect(selectedTab) {
@@ -113,6 +119,7 @@ fun DetailScreen(
                                 DetailOverviewContent(
                                     anime = anime,
                                     isLoading = state.isFactsLoading,
+                                    enter = overviewEnter,
                                 )
                             }
                         }

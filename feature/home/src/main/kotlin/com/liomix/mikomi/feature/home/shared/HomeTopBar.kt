@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Avatar
+import com.liomix.mikomi.core.component.AvatarGlass
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
@@ -134,10 +135,8 @@ fun HomeTopBar(
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(enabled = controlsEnabled, role = Role.Button, onClick = onProfileClick),
-            glass = true,
             // 与搜索入口同一块会随 solid 过渡的材质：浮在图上白玻璃，压住正文后退回配色容器
-            glassColor = glassColor,
-            glassAlpha = glassAlpha,
+            glass = AvatarGlass.Dynamic(color = glassColor, alpha = glassAlpha),
         )
 
         Spacer(Modifier.width(Theme.spacing.md))

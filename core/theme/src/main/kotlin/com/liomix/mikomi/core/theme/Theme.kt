@@ -36,6 +36,7 @@ fun Theme(
         LocalGlass provides glass,
         LocalMotion provides motion,
         LocalElevation provides elevation,
+        LocalDimension provides Dimension.Default,
     ) {
         MaterialTheme(
             colorScheme = colors.scheme,
@@ -82,6 +83,10 @@ object Theme {
     /** 动效令牌：`Theme.motion.revealMs` / `.revealEasing` */
     val motion: Motion
         @Composable @ReadOnlyComposable get() = LocalMotion.current
+
+    /** 基础尺寸：`Theme.dimension.hairline` / `.minTouchTarget` */
+    val dimension: Dimension
+        @Composable @ReadOnlyComposable get() = LocalDimension.current
 
     /** 层令牌：各层底色，见 `Layer`（随日/夜翻转，来自 `Color.kt`） */
     val layer: Layer

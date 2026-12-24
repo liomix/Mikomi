@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
@@ -59,45 +60,25 @@ object SearchBoxDefaults {
 }
 
 /**
- * 搜索框：胶囊壳 + 放大镜 + 一行可编辑文本 + 尾部的清除键。
+ * 搜索框：胶囊壳 + 放大镜 + 单行输入 + 清除键，完整成品。
  *
- * 尺寸照旧版（高 40、`bodyMedium` 14sp、胶囊形），横向内边距与新项目的间距令牌对齐：
- * 左 12（`spacing.md`）、右 12；出现清除键时右侧收到 4（`spacing.xs`），否则按钮会顶到圆角上。
- *
- * ## 玻璃，但用 `Overlay` 档
- * 输入件要的是和别处同一套材质（半透底 + 微光 + 发丝边），但它不该跟着「卡片透明度」一起淡 ——
- * 卡片调到最透时，输入框整块消失不是输入框该有的行为。所以走
- * `Glass(role = GlassRole.Overlay)`：浮层档是常量、跟设置无关，轨道看起来仍是这个 App 的东西，
- * 而不是一块 M3 色板。
- *
- * ## 焦点
- * 获得焦点时边框换成品牌色。光标闪烁只说明「键盘开着」，边框说明「是哪一处在收字」——
- * 一屏有两个输入件时这点区别是必要的。
- *
- * 描边因此只有**一条**：聚焦时由我们自己画品牌色（`Glass(border = false)`），
- * 而不是在发丝边上再压一道 1dp —— 两条同位置的描边在圆角处会各留半个像素，看得出来。
- *
- * ## 键盘
- * 输入法动作固定是「搜索」，按下时先走默认行为（收键盘）再回调 [onSearch]：
- * 收键盘是搜索这个动作的一部分，让每个调用方各写一遍迟早会漏。
- *
- * ## 文本归调用方
- * 收 [TextFieldState] 而不是 `(value, onValueChange)`：文本是**页面级的输入态**，
- * 由页面 `rememberTextFieldState()` 持有，业务侧要看就用 `snapshotFlow { state.text }` 订阅。
- * 组件不在内部存副本，也就没有「外部值和输入框谁先到」的同步问题；
- * 清空、防抖、只取非空串都是页面的决定，组件只负责在按清除键时 `clearText()`。
+ * 玻璃走 `Overlay` 档（不随卡片透明度变淡）；聚焦时只画一条品牌色描边。
+ * 键盘动作固定为「搜索」；文本归调用方持有的 [TextFieldState]，组件不存副本。
  *
  * @param state 输入框状态，由调用方持有
- * @param placeholder 占位提示，单行省略；有内容时自动隐藏
- * @param onFocusChanged 焦点进出。页面靠它决定「要不要把建议面板摆出来」——
- *   输入框自己不会长出一个面板，那属于页面的事
- * @param onSearch 按下输入法「搜索」时回调；为 null 时只收键盘
+ * @param placeholder 占位提示
+ * @param width 输入框宽度；不传铺满，传了固定
+ * @param height 输入框高度，默认 [SearchBoxDefaults.Height]
+ * @param onFocusChanged 焦点进出回调
+ * @param onSearch 按下搜索时回调；为 null 时只收键盘
  */
 @Composable
 fun SearchBox(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "搜索",
+    width: Dp = Dp.Unspecified,
+    height: Dp = SearchBoxDefaults.Height,
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
 ) {
@@ -112,8 +93,8 @@ fun SearchBox(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(SearchBoxDefaults.Height)
+            .then(if (width == Dp.Unspecified) Modifier.fillMaxWidth() else Modifier.width(width))
+            .height(height)
             .clip(CircleShape),
     ) {
         Glass(
@@ -127,7 +108,7 @@ fun SearchBox(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .border(width = 1.dp, color = scheme.primary, shape = CircleShape),
+                    .border(width = Theme.dimension.hairline, color = scheme.primary, shape = CircleShape),
             )
         }
 

@@ -52,11 +52,13 @@ fun Loading(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            LottiePlayback(
+            LottieIcon(
                 resId = animationRes,
                 // 动画本身就是「正在加载」的语义，但读屏拿不到画面，得用文字交代
                 contentDescription = "加载中",
                 size = size,
+                tint = null,
+                playback = LottiePlayback.Play(),
             )
             if (text != null) {
                 Spacer(Modifier.height(Theme.spacing.sm))

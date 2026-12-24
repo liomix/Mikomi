@@ -18,36 +18,15 @@ import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
 
 /**
- * 容器：一块玻璃面，圆角、内边距齐全，纵向堆放内容。
+ * 容器：玻璃卡片，圆角、内边距齐全，纵向堆放内容；全 App 卡片底色的唯一入口。
+ * 玻璃走 `GlassRole.Card`（假玻璃、透明度跟设置走）；需要点击时传 [onClick]。
  *
- * 全 App 唯一允许「自己决定底色和圆角」的地方 —— 页面里想要一张卡就套它，
- * 而不是各自 `Surface(color = ..., shape = ...)` 重写一遍。底色是玻璃材质，
- * 透明度跟着设置走（`Theme.glass.cardAlpha`），换材质只改 `Glass` 一处。
+ * [contentPadding] 默认已含 `spacing.lg`，内容不要再加一圈；通栏内容传 `PaddingValues()`
+ * 并自行分段给内边距（圆角已裁好，水波纹自然跟着圆角）。
  *
- * 需要点击时传 [onClick]：走 `clickable`，ripple 裁在圆角里，角色与最小触控区都在。
- *
- * ## 内边距归谁管（**踩过一次，别再叠**）
- *
- * [contentPadding] 默认就给了 `spacing.lg`（16dp），**内容是「已经缩进过」的**。
- * 所以两种情况只有一种写法：
- *
- * - **默认**：内容直接放，不要再自己加横向内边距 —— 加了就是 16 + 16 = 32，
- *   标题和滑杆会比同屏另一张卡右移 16dp、窄 32dp，而且很难看出是哪边多给的。
- * - **要分段控制 / 要整行通栏**：把这里清成 `PaddingValues()`，内边距由各段自己给。
- *   通栏行（整行可点、水波纹要铺到卡片边缘）只能这么写：
- *
- * ```kotlin
- * Container(contentPadding = PaddingValues()) {
- *     Column(Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) { … } // 段落自己缩进
- *     Row(Modifier.fillMaxWidth().clickable { … }.padding(horizontal = spacing.lg)) // 通栏可点
- * }
- * ```
- *
- * 通栏行的圆角不用自己裁：`Container` 已经按 [shape] 剪过，水波纹到边上自然跟着圆角走。
- *
- * 卡片走 `GlassRole.Card`：假玻璃（不取景）、透明度跟设置走，可以一路透到 0。
- *
- * @param contentPadding 卡片给内容的内边距。子项要自己管内边距时必须传 `PaddingValues()`
+ * @param shape 容器圆角，默认 `MaterialTheme.shapes.large`
+ * @param contentPadding 卡片内容内边距
+ * @param onClick 可选点击回调
  */
 @Composable
 fun Container(

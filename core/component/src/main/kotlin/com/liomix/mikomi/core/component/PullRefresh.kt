@@ -38,26 +38,30 @@ private val RingStrokeWidth = 2.5.dp
 /** 拉到底（阈值）时的纵向拉伸幅度：4% 以内读不出海报变形，再大就明显了 */
 private const val PullStretchFactor = 0.04f
 
+/** 下拉刷新内容区作用域：与刷新容器共享下拉进度 */
+class PullRefreshScope internal constructor(
+    private val fraction: () -> Float,
+    boxScope: BoxScope,
+) : BoxScope by boxScope {
+    /** 把内容从顶部拉长（锚点固定顶部中点）；进度只在绘制阶段读，不触发重组 */
+    fun Modifier.pullStretch(): Modifier = graphicsLayer {
+        val pulled = fraction().coerceIn(0f, 1f)
+        scaleY = 1f + pulled * PullStretchFactor
+        transformOrigin = TransformOrigin(0.5f, 0f)
+    }
+}
+
 /**
- * 下拉刷新容器：统一的 Material3 下拉手势 + 自定义「纯进度环」指示器。
+ * 下拉刷新容器：统一的 Material3 下拉手势 + 纯进度环指示器。
  *
- * ## 为什么不用默认指示器
- * M3 默认是带箭头或箭头的圆形提示，读起来像「操作按钮 / 还能再拉」；
- * 这里只保留**纯进度环**：未达到阈值时弧长跟随下拉距离，刷新中切换为自转，
- * 不表达方向、也不罗列文案 —— 只说明「在拉」和「在刷」两件事。
+ * - [topInset] 让开状态栏等安全区，指示器会落在其下方再留一档；
+ * - 内容需要随下拉拉长时，在内容里挂 `Modifier.pullStretch()`；
+ * - 拉到阈值给一次轻震，松手触发刷新不再追加；
+ * - [isRefreshing] 由页面持有，容器不猜是否该转。
  *
- * ## 使用约定
- * - 指示器位置默认贴着顶部；[topInset] 给状态栏等安全区（如 `statusBarTop + spacing.xs`），
- *   指示器会落在安全区下方并再留 [Theme.spacing.sm]；
- * - 想把内容一起「顺着下拉拽长」，把同一个 [PullToRefreshState] 传给
- *   [pullStretch]：进度在绘制阶段读，不随手指位移重组列表；
- * - [isRefreshing] 只由调用方持有：页面自己维护在途状态，容器不猜是否该转；
- * - 拉到阈值（松手即刷）时给一次 [HapticToken.Tick] 轻震：这是「已经到位、可以松手」的跟手确认，
- *   只在此刻震一次，松手触发刷新不再追加第二次，避免连震成噪音。
- *
- * @param isRefreshing 是否正在刷新；true 时显示自转进度环
- * @param onRefresh 越过阈值松手时回调（由页面触发实际刷新）
- * @param state 下拉状态；页面需要联动内容拉伸时在外部 [rememberPullToRefreshState] 后传入
+ * @param isRefreshing 是否正在刷新
+ * @param onRefresh 越过阈值松手时回调
+ * @param state 下拉状态；页面需要额外联动时在外部传入
  * @param topInset 指示器距屏幕顶部的安全区高度
  * @param content 被下拉的页面内容
  */
@@ -69,7 +73,7 @@ fun PullRefresh(
     modifier: Modifier = Modifier,
     state: PullToRefreshState = rememberPullToRefreshState(),
     topInset: Dp = 0.dp,
-    content: @Composable BoxScope.() -> Unit,
+    content: @Composable PullRefreshScope.() -> Unit,
 ) {
     val haptic = rememberHaptic()
     // 阈值 = distanceFraction 到 1；derivedStateOf 把逐帧距离折成一次布尔翻转，只有「刚拉到位」才重组
@@ -96,7 +100,9 @@ fun PullRefresh(
                     .padding(top = topInset + Theme.spacing.sm),
             )
         },
-        content = content,
+        content = {
+            PullRefreshScope({ state.distanceFraction }, this).content()
+        },
     )
 }
 
@@ -149,18 +155,4 @@ private fun PullRefreshIndicator(
             }
         }
     }
-}
-
-/**
- * 下拉时把内容从顶部拉长（锚点固定在顶部中点），像「从上面拽住一块布」。
- *
- * 读值在 `graphicsLayer` 的绘制阶段进行：下拉时距离每帧变化，不会触发内容重组或列表重排。
- * 系数限制在 [PullStretchFactor]，只拽长 4%，避免海报出现肉眼可见的纵向变形。
- *
- * @param fraction 下拉进度（传 `state.distanceFraction`），内部自行裁剪到 0..1
- */
-fun Modifier.pullStretch(fraction: () -> Float): Modifier = graphicsLayer {
-    val pulled = fraction().coerceIn(0f, 1f)
-    scaleY = 1f + pulled * PullStretchFactor
-    transformOrigin = TransformOrigin(0.5f, 0f)
 }

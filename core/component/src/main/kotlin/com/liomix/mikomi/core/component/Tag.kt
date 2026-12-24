@@ -16,44 +16,47 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
+/** 标签的两种用途：只读展示，或可点选 */
+enum class TagStyle {
+    Display,
+    Selectable,
+}
+
 /**
- * 标签：全 App 唯一的标签入口，两种用途共用这一套外形与语义。
+ * 标签：全 App 唯一的标签入口，外形与语义由 [style] 显式选择。
+ * - [TagStyle.Display]：只读胶囊，`surfaceVariant` + `onSurfaceVariant`；
+ * - [TagStyle.Selectable]：可点选（`Role.RadioButton`），最小触控高度取主题下限，可带前导图标。
  *
- * - **展示标签**（不传 [onClick]）：只读胶囊，用于分类、属性这类不需要点的标注；
- *   底色 `surfaceVariant`、文字 `onSurfaceVariant`，字号用 `labelLarge`、内边距更宽松，读起来不费劲。
- * - **选择标签**（传 [onClick]）：可点选、有选中态（单选语义 `Role.RadioButton`，外层容器用
- *   `Modifier.selectableGroup()` 归组）；未选 `surfaceContainerHigh` + `onSurfaceVariant`，
- *   选中 `primaryContainer` + `onPrimaryContainer`，最小触控高度 48dp，可带前导图标。
- *
- * 状态切换颜色用 `quickMs` 过渡，和开关、选中态同一节奏。
- *
- * @param text 标签文字（单行，超长省略）
- * @param modifier 追加在外层
- * @param icon 可选前导图标：选择标签默认 20dp，展示标签 16dp
- * @param selected 是否选中（仅选择标签生效）
- * @param onClick 点击回调；为 null 时是只读展示标签，非 null 时可选择
+ * @param style 用途：展示或可点选；可点选时必须传 [onClick]
+ * @param icon 可选前导图标
+ * @param selected 是否选中（仅 [TagStyle.Selectable]）
+ * @param onClick 点击回调（仅 [TagStyle.Selectable]）
  */
 @Composable
 fun Tag(
     text: String,
     modifier: Modifier = Modifier,
+    style: TagStyle = TagStyle.Display,
     icon: ImageVector? = null,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val selectable = onClick != null
+    val selectable = style == TagStyle.Selectable
+    if (selectable) {
+        requireNotNull(onClick) { "TagStyle.Selectable 必须传 onClick" }
+    } else {
+        require(!selected && onClick == null) { "展示标签不接收 selected / onClick" }
+    }
+
     val scheme = MaterialTheme.colorScheme
     val shape = if (selectable) MaterialTheme.shapes.medium else MaterialTheme.shapes.small
-
     val background by animateColorAsState(
         targetValue = when {
             !selectable -> scheme.surfaceVariant
@@ -72,18 +75,21 @@ fun Tag(
         animationSpec = tween(Theme.motion.quickMs),
         label = "tag-content",
     )
+    val click = onClick ?: {}
 
     Box(
         modifier = modifier
-            .then(if (selectable) Modifier.heightIn(min = 48.dp) else Modifier)
+            .then(
+                if (selectable) Modifier.heightIn(min = Theme.dimension.minTouchTarget) else Modifier,
+            )
             .clip(shape)
             .background(background)
             .then(
-                if (onClick != null) {
+                if (selectable) {
                     Modifier.selectable(
                         selected = selected,
                         role = Role.RadioButton,
-                        onClick = onClick,
+                        onClick = click,
                     )
                 } else {
                     Modifier
@@ -97,7 +103,9 @@ fun Tag(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (selectable) Theme.spacing.sm else Theme.spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(
+                if (selectable) Theme.spacing.sm else Theme.spacing.xs,
+            ),
         ) {
             if (icon != null) {
                 MikomiIcon(

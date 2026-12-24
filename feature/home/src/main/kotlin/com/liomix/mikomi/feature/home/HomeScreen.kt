@@ -47,7 +47,6 @@ import com.liomix.mikomi.core.component.PullRefresh
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.prefetchImages
 import com.liomix.mikomi.core.component.rememberRegionEnter
-import com.liomix.mikomi.core.component.pullStretch
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.theme.Theme
@@ -258,6 +257,7 @@ fun HomeScreen(
                 topInset = chrome.top,
                 modifier = Modifier.fillMaxSize(),
             ) {
+                val stretchModifier = Modifier.pullStretch()
                 BlurredTopBar(
                     modifier = Modifier.fillMaxSize(),
                     // 模糊半径跟主题走：设置里的实时毛玻璃 · 磨砂强度
@@ -278,7 +278,7 @@ fun HomeScreen(
                         // 下拉时整列（轮播 / 操作栏 / 海报）一起从顶部被拽长；顶栏是浮层不参与
                         modifier = Modifier
                             .fillMaxSize()
-                            .pullStretch { pullState.distanceFraction },
+                            .then(stretchModifier),
                         state = gridState,
                         contentPadding = chrome.padding,
                     ) {

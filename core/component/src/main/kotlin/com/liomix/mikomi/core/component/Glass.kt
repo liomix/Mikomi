@@ -60,35 +60,21 @@ private class GlassPosition {
 }
 
 /**
- * 玻璃：整个 App 唯一的玻璃入口，真假毛玻璃都在这里画。
+ * 玻璃：全 App 唯一的玻璃入口，真假毛玻璃都在这里画。
  *
- * ## 两轴模型：归属 × 形态
- * - [role] 归属：`Card` / `Bar` / `Overlay`，决定底色取哪一层（`Theme.layer.colorOf`）、
- *   透明度跟哪份设置（`Theme.glass.alphaOf`）、以及默认走哪种形态；
- * - [kind] 形态：默认取 `role.defaultKind` —— 卡片 [GlassKind.Simulated]（模拟毛玻璃），
- *   栏与浮层 [GlassKind.Real]（实时毛玻璃）；需要特例（如地图指示器）时才显式指定。
+ * [role] 决定底色、透明度来源与默认形态（卡片模拟、栏与浮层实时取景）。
+ * 实时毛玻璃从背景源取景，无源或坐标未就绪时自动退回薄纱；模拟毛玻璃不取景，
+ * 用材质底色 × 不透明度合成。
  *
- * 实时毛玻璃从背景源（[BackdropHost] / [backdropSource]）里取自己背后那一段做模糊；
- * 没有源、在源内部、API < 31 或坐标未就绪时，自动退回薄纱或先整块不画，不需要调用方关心。
- * 模拟毛玻璃从不取景：用「材质底色 × 底色不透明度」打底，再叠提亮染色层，两层合成后的
- * 不透明度仍严格等于 [alpha]（透明度 0 = 完全不透明，100 = 完全透明）。
+ * 常驻玻璃只写 [role]；[color] / [alpha] / [strength] 覆写均按绘制阶段求值，
+ * 逐帧变化不会触发重组；[border] 控制是否画发丝边。
  *
- * 两种形态共享同一套染色、微光、发丝边参数（都在 designsystem：`glassColor` /
- * `glassSheen` / `glassBorder`）；这里只负责按令牌把它们画出来，不做策略判断。
- *
- * ## 参数
- * - 常驻玻璃只写 [role] 即可，底色、透明度、形态全由它和当前主题决定；
- * - [color] / [alpha] 覆写底色与染色不透明度（如地图指示器固定白、首页顶栏控件随滚动插值）：
- *   都按绘制阶段求值，逐帧变化时传 lambda，不触发重组；
- * - [strength] 整块强度（顶栏随滚动渐显），0 时整块不画，模糊与染色一起淡入淡出；
- * - [border] 是否画 1dp 发丝边。
- *
- * @param role 归属：决定底色、透明度来源与默认形态
- * @param kind 形态：实时取景模糊 / 模拟不取景；默认由 [role] 决定
- * @param simulatedTint 模拟毛玻璃底色策略：默认主题色控制，[SimulatedGlassTint.Inverse] 为日间黑底 / 夜间白底
- * @param color 底色覆写（动态 lambda），优先级高于 [simulatedTint] 与归属层
- * @param alpha 染色不透明度覆写（动态 lambda），`null` 时按归属取 `Theme.glass.alphaOf(role)`
- * @param strength 整块强度，绘制阶段读取；0 = 整块不画
+ * @param role 归属：决定底色、透明度与默认形态
+ * @param kind 形态：默认由 [role] 决定，特例才显式指定
+ * @param simulatedTint 模拟毛玻璃底色策略：默认主题色，[SimulatedGlassTint.Inverse] 反相黑白
+ * @param color 底色覆写（动态 lambda）
+ * @param alpha 染色不透明度覆写
+ * @param strength 整块强度，0 时整块不画
  */
 @Composable
 fun Glass(
@@ -105,6 +91,7 @@ fun Glass(
 ) {
     val scheme = MaterialTheme.colorScheme
     val glass = Theme.glass
+    val hairline = Theme.dimension.hairline
     val roleColor = Theme.layer.colorOf(role)
     // 显式 color 优先级最高；否则按令牌解析模拟毛玻璃底色（主题色控制 / 反相黑白）
     val tintedRoleColor = simulatedTint.surfaceColor(roleColor)
@@ -132,7 +119,7 @@ fun Glass(
             // 缓存只与尺寸/形状有关的绘制资源：描边路径、发丝线、淡出 Paint 每帧复用
             .drawWithCache {
                 val outline = shape.createOutline(size, layoutDirection, this)
-                val borderStroke = Stroke(width = 1.dp.toPx())
+                val borderStroke = Stroke(width = hairline.toPx())
                 val fadePaint = Paint()
                 onDrawBehind {
                     drawGlass(

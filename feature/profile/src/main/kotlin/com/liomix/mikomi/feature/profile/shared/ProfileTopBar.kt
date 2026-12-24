@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
@@ -45,11 +46,12 @@ fun ProfileTopBar(
         IconButton(onClick = onThemeClick) {
             // 进页面自动演一遍，播完停在末帧；点击只负责跳转，不重新触发播放。
             // 素材本身是彩色色板，不能用当前内容色单色化。
-            LottiePlayback(
+            LottieIcon(
                 resId = ComponentR.raw.setting_theme,
                 contentDescription = "主题",
                 size = IconSize.Large.dp,
-                iterations = 1,
+                tint = null,
+                playback = LottiePlayback.Play(iterations = 1),
             )
         }
         IconButton(onClick = onSettingsClick) {

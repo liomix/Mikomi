@@ -202,14 +202,14 @@ private fun ToastBubble(text: String, round: Int) {
             // 换 key 才能重演：退出动画还没走完时再 show 一次，旧内容还在组合里，
             // 不换 key 会接着上一轮的进度，看起来像「这次没动」
             key(round) {
-                LottiePlayback(
+                LottieIcon(
                     resId = R.raw.toast,
                     // 图标是语气，不是信息：这句话由旁边的文字说
                     contentDescription = null,
                     size = ToastDefaults.IconSize,
-                    iterations = 1,
                     // 图标永远用素材本来的颜色，不随日 / 夜主题反相单色化
                     tint = null,
+                    playback = LottiePlayback.Play(iterations = 1),
                 )
             }
             Spacer(Modifier.width(Theme.spacing.sm))

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -276,6 +277,7 @@ private fun TabBarLayout(
 
     val textStyle = MaterialTheme.typography.titleSmall
     val scheme = MaterialTheme.colorScheme
+    val hairline = Theme.dimension.hairline
     // 强调色从 primaryContainer 往 primary 加深，上限为主色
     val strongColor = lerp(
         scheme.primaryContainer,
@@ -329,7 +331,7 @@ private fun TabBarLayout(
                 modifier = Modifier
                     .matchParentSize()
                     .drawBehind {
-                        val stroke = 1.dp.toPx()
+                        val stroke = hairline.toPx()
                         val inset = stroke / 2f
                         val topLeft = Offset(inset, inset)
                         val frameSize = Size(size.width - stroke, size.height - stroke)

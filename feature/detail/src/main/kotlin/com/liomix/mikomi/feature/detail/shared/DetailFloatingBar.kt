@@ -124,11 +124,12 @@ private fun CollectButton(
         if (playing) {
             // 换 key 才会从头演：连续点收藏时上一轮还在末帧，不换 key 会接着停住不动
             key(playRound) {
-                LottiePlayback(
+                LottieIcon(
                     resId = ComponentR.raw.detail_collect,
                     contentDescription = null,
                     size = DetailFloatingBarDefaults.CollectIconSize,
-                    iterations = 1,
+                    tint = null,
+                    playback = LottiePlayback.Play(iterations = 1),
                 )
             }
         } else {
@@ -136,9 +137,9 @@ private fun CollectButton(
                 resId = ComponentR.raw.detail_collect,
                 contentDescription = null,
                 size = DetailFloatingBarDefaults.CollectIconSize,
-                progress = if (collected) 1f else 0f,
                 // 已收藏保留素材原色，未收藏跟随 IconButton 注入的主题色深色
                 tint = if (collected) null else LocalContentColor.current,
+                playback = LottiePlayback.Target(if (collected) 1f else 0f),
             )
         }
     }

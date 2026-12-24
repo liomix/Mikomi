@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,9 +71,6 @@ object BottomDrawerDefaults {
     /** 甩动关闭 / 换档的速度阈值（dp/s）：超过它按方向换档，不看当前离哪一档更近 */
     val FlingVelocity: Dp = 600.dp
 
-    /** 与 `shapes.extraLarge` 同一档（24dp）：只圆上沿，底部贴屏幕底边 */
-    val Shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-
     /** 宽屏（平板 / 横屏）上的最大宽度：再宽就不是抽屉而是一整页了 */
     val MaxWidth = 640.dp
 
@@ -87,61 +83,29 @@ object BottomDrawerDefaults {
 private const val SnapEpsilon = 0.005f
 
 /**
- * 底部抽屉：从底边升起、可拖拽的模态浮层。带压暗遮罩，支持点击遮罩、返回键、下拉关闭。
+ * 底部抽屉：从底边升起、可拖拽的模态浮层，带压暗遮罩，支持点击遮罩、返回键与下拉关闭。
+ * 放在页面根 `Box` 最上层，与页面内容并列；[visible] 由调用方受控，关闭意图经 [onDismissRequest] 回传。
  *
- * ## 状态与位置
- * 受控组件：[visible] 由调用方持有，关闭意图通过 [onDismissRequest] 回传，抽屉自己不藏状态。
- * 它是**覆盖层**：放在页面根 `Box` 的最上层，与页面内容并列，不参与页面排版
- * （父容器需要铺满屏幕，否则遮罩只能盖住父容器那一块）。
+ * 高度按父容器比例分档（默认 60% 停靠、最高 80%）；面板上纵向拖动 1:1 跟手，
+ * 过最高档加阻尼；松手按甩动速度或最近档位落位，低于最低档一半则关闭。
+ * 面板内滚动内容优先消费自身手势，指示条与空白区域可拖动抽屉。
  *
- * ```kotlin
- * Box(Modifier.fillMaxSize()) {
- *     PageContent()
- *     BottomDrawer(visible = drawerVisible, onDismissRequest = { drawerVisible = false }) {
- *         // 抽屉内容：已经是缩进过的，不要再加一圈横向 padding
- *     }
- * }
- * ```
- *
- * ## 分档吸附与手势
- * 高度按父容器比例分档（默认 [BottomDrawerDefaults.Detents]：60% 停靠、最高 80%）。
- * 在面板上纵向拖动时高度 1:1 跟手；拖过最高档后继续上拉按 [BottomDrawerDefaults.DampingResistance]
- * 做阻尼（最多再多露 [BottomDrawerDefaults.MaxOvershootFraction]），松手回弹到档位。
- * 松手时：
- * - 甩动速度足够大：按方向落到相邻一档（向下甩已在最低档则关闭）；
- * - 慢放：取最近的一档；已低过最低档一半（[BottomDrawerDefaults.DismissFraction]）则关闭；
- * - 被内容自身的滚动 / 横向滑动消费掉的手势不会抢给抽屉。
- *
- * 面板内的可滚动内容（`LazyColumn`、`verticalScroll`）优先消费自己的手势，
- * 顶部指示条与空白区域始终可以拖动抽屉。
- *
- * ## 动效
- * 面板高度用单一时钟（[Animatable]）驱动：入场从 0 展开到首档，退场收回 0 后卸载，
- * 时长与曲线取 `Theme.motion.standardMs` + `enterEasing`；遮罩透明度跟随同一进度，
- * 所以拖到一半时遮罩已经同步变淡，不会出现「面板走了遮罩还黑着」。
- * 高度变化走布局阶段（自写 layout 修饰符），拖动时不重组内容。
- *
- * ## 材质与安全区
- * 面板是哑光实底（`surfaceContainerLow`），不跟卡片 / 栏的透明度设置走 ——
- * 抽屉里常有列表与长文字，可读性优先；它浮在遮罩上，靠遮罩与圆角交代高度差，不画投影。
- * 面板底色铺到屏幕底边，内容按 `navigationBars` 内缩让位，手势条不会压住内容。
- *
- * ## 返回键
- * 只在可见时注册返回键处理（后注册者优先，确保盖过宿主与导航的返回处理），
- * 隐藏时立即注销；页面不需要再为它另写 `BackHandler`。
+ * 高度由单一时钟驱动（`standardMs` + `enterEasing`），遮罩跟随同一进度；
+ * 面板为哑光实底 `surfaceContainerLow`，不画投影；返回键只在可见时注册。
  *
  * @param visible 是否显示
- * @param onDismissRequest 点遮罩、按返回键或手势关闭时回调；由调用方把 [visible] 置 false
- * @param modifier 追加在最外层覆盖容器上
- * @param detents 吸附高度档位（父容器比例，0 < x ≤ 1，升序）；首档是打开时的默认高度，末档是上限
- * @param contentPadding 面板给内容的内边距；内容贴边（通栏列表）时传 `PaddingValues()`
- * @param content 抽屉内容；高度等于当前档位，内容超过时自行滚动
+ * @param onDismissRequest 关闭意图回调；由调用方把 [visible] 置 false
+ * @param shape 面板圆角，默认 `MaterialTheme.shapes.extraLarge`
+ * @param detents 吸附档位（父容器比例，0 < x ≤ 1，升序）；首档默认高度，末档上限
+ * @param contentPadding 面板给内容的内边距；通栏内容传 `PaddingValues()`
+ * @param content 抽屉内容；高度等于当前档位，超出自行滚动
  */
 @Composable
 fun BottomDrawer(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
     detents: List<Float> = BottomDrawerDefaults.Detents,
     contentPadding: PaddingValues = PaddingValues(
         start = Theme.spacing.lg,
@@ -225,7 +189,7 @@ fun BottomDrawer(
                 .widthIn(max = BottomDrawerDefaults.MaxWidth)
                 .fillMaxWidth()
                 .drawerHeight { heightFraction.value }
-                .clip(BottomDrawerDefaults.Shape)
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .draggable(
                     state = dragState,

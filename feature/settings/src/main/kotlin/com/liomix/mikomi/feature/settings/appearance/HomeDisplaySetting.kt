@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Switch
+import com.liomix.mikomi.core.component.SwitchHost
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
@@ -85,8 +86,7 @@ private fun SettingSwitchCard(
         trailing = {
             Switch(
                 checked = checked,
-                onCheckedChange = null,
-                interactionSource = interactionSource,
+                host = SwitchHost.InRow(interactionSource),
             )
         },
         modifier = modifier

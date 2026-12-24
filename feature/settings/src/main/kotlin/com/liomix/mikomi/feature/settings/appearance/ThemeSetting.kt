@@ -47,11 +47,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.LottieIconFrame
+import com.liomix.mikomi.core.component.LottieIcon
+import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.ProgressBar
 import com.liomix.mikomi.core.component.ProgressBarDefaults
+import com.liomix.mikomi.core.component.ProgressBarInteraction
+import com.liomix.mikomi.core.component.ProgressBarStyle
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.Tag
+import com.liomix.mikomi.core.component.TagStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.rememberLottieFrame
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
@@ -160,8 +164,7 @@ fun ThemeSetting(
                     vertical = Theme.spacing.md,
                 ),
             ) {
-                // 拖滑杆时每帧都会重组，色相环只算一次
-                val spectrum = remember { Brush.horizontalGradient(Hue.spectrum()) }
+                // 拖滑杆时每帧都会重组，色相环由组件内部只算一次
                 val goesDark = !themeMode.isDark()
                 val switcher = LocalDayNightSwitch.current
                 // 0 帧月亮、末帧太阳：帧状态由这一处驱动，内容里与遮罩上面两处共用同一个值
@@ -201,11 +204,13 @@ fun ThemeSetting(
                             // 滑杆的值域与色相的值域对齐（0..359 ↔ 0..1），两端都刚好落在头上：
                             // 用 360 当分母的话，存下来的 359 只能走到 99.7%，松手会往里缩一点点
                             progress = hueNow / Hue.Max.toFloat(),
-                            onProgressChange = { draftHue = it * Hue.Max },
-                            onProgressChangeFinished = {
-                                draftHue?.let { onHueChange(it.roundToInt().coerceIn(Hue.Min, Hue.Max)) }
-                            },
-                            brush = spectrum,
+                            interaction = ProgressBarInteraction.Slider(
+                                onProgressChange = { draftHue = it * Hue.Max },
+                                onProgressChangeFinished = {
+                                    draftHue?.let { onHueChange(it.roundToInt().coerceIn(Hue.Min, Hue.Max)) }
+                                },
+                            ),
+                            style = ProgressBarStyle.Spectrum,
                             height = ProgressBarDefaults.TallHeight,
                             contentDescription = "主题色相",
                         )
@@ -231,13 +236,13 @@ fun ThemeSetting(
                                         // 遮罩上面那个图标：读同一份帧状态，动画从第一帧就可见，
                                         // 颜色与内容里那个同源，所以第 0 帧与点击前逐像素一致
                                         icon = {
-                                            LottieIconFrame(
+                                            LottieIcon(
                                                 resId = R.raw.sun_moon,
-                                                frame = { frame.value },
                                                 contentDescription = null,
                                                 // 素材图形约占画布 82%：28dp 盒子 ≈ 23dp 可见（TG 用 dp(28)）
                                                 size = 28.dp,
                                                 tint = accent,
+                                                playback = LottiePlayback.Driven { frame.value },
                                             )
                                         },
                                     )
@@ -259,13 +264,13 @@ fun ThemeSetting(
                                     if (switcher?.iconHidden != true) drawContent()
                                 },
                         ) {
-                            LottieIconFrame(
+                            LottieIcon(
                                 resId = R.raw.sun_moon,
-                                frame = { frame.value },
                                 // 文字已经把「点了会怎样」说完了，图标是装饰，不念第二遍
                                 contentDescription = null,
                                 size = 28.dp,
                                 tint = accent,
+                                playback = LottiePlayback.Driven { frame.value },
                             )
                         }
                         Text(
@@ -293,6 +298,7 @@ fun ThemeSetting(
                         PageMotion.entries.forEach { motion ->
                             Tag(
                                 text = motion.label,
+                                style = TagStyle.Selectable,
                                 icon = motion.icon(),
                                 selected = pageMotion == motion,
                                 onClick = { onPageMotionChange(motion) },
@@ -443,8 +449,10 @@ private fun SliderRow(
         Spacer(Modifier.height(Theme.spacing.xs))
         ProgressBar(
             progress = draft.fraction,
-            onProgressChange = draft.onFractionChange,
-            onProgressChangeFinished = draft.onFractionChangeFinished,
+            interaction = ProgressBarInteraction.Slider(
+                onProgressChange = draft.onFractionChange,
+                onProgressChangeFinished = draft.onFractionChangeFinished,
+            ),
             contentDescription = label,
         )
     }

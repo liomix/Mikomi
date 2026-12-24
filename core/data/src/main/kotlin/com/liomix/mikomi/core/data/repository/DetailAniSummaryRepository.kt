@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
  * 本地库是单一事实源：页面只订阅 [observeSummary]，网络结果由 [refreshSummary] 回写 Room；
  * 已有缓存时先显示旧值，刷新成功再更新，失败保留缓存不清空。
  */
-interface AniSummaryRepository {
+interface DetailAniSummaryRepository {
 
     /** 订阅某部番剧的摘要；本地还没有缓存时先发 null */
     fun observeSummary(animeId: String): Flow<Anime?>

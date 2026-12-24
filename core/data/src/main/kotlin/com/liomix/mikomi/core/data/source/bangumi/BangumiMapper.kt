@@ -1,8 +1,11 @@
 package com.liomix.mikomi.core.data.source.bangumi
 
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeStatus
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectStaffDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectInfoDto
 
 /**
@@ -58,5 +61,38 @@ fun TrendingSubjectInfoDto.toAnime(): Anime {
         status = AnimeStatus.Unknown,
         rank = rating.rank.takeIf { it > 0 },
         rating = rating.score.takeIf { it > 0.0 },
+    )
+}
+
+/**
+ * 角色 → 领域主创：角色名作主名，第一位配音演员作副行，关系（主角 / 配角）作角标。
+ *
+ * 角色接口没有中文名，主名就用原名；多语种配音只取第一位，卡片一行只放得下一个名字。
+ */
+fun SubjectCharacterDto.toCredit(): AnimeCredit = AnimeCredit(
+    id = id.toString(),
+    name = name,
+    subtitle = actors.firstOrNull()?.name?.takeIf { it.isNotBlank() },
+    role = relation,
+    imageUrl = images?.best?.takeIf { it.isNotBlank() },
+)
+
+/**
+ * 制作人员 → 领域主创：中文名优先作主名，原名与主名不同时作副行，
+ * 职位取第一个（一条人员可能身兼多职，卡片角标只放一个）。
+ */
+fun SubjectStaffDto.toCredit(): AnimeCredit {
+    val displayName = nameCn.orEmpty().trim()
+        .ifBlank { nameCnLegacy.orEmpty().trim() }
+        .ifBlank { name }
+    val position = positions.firstOrNull()?.type
+        ?.let { type -> type.cn?.takeIf { it.isNotBlank() } ?: type.name.orEmpty() }
+        .orEmpty()
+    return AnimeCredit(
+        id = id.toString(),
+        name = displayName,
+        subtitle = name.takeIf { it.isNotBlank() && it != displayName },
+        role = position,
+        imageUrl = images?.best?.takeIf { it.isNotBlank() },
     )
 }

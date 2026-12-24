@@ -4,7 +4,7 @@ import com.liomix.mikomi.core.common.AppError
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.ErrorKind
 import com.liomix.mikomi.core.common.map
-import com.liomix.mikomi.core.data.repository.AniSummaryRepository
+import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
 import com.liomix.mikomi.core.data.source.bangumi.BangumiSource
 import com.liomix.mikomi.core.data.source.local.MikomiLocalSource
 import com.liomix.mikomi.core.model.Anime
@@ -21,10 +21,10 @@ import kotlinx.coroutines.sync.withLock
  * - 同一部番剧重复打开时先在页面显示旧缓存，网络回来只更新有变化的字段；
  *   失败保留旧缓存，不把详情页清空成错误页。
  */
-class AniSummaryRepositoryImpl @Inject constructor(
+class DetailAniSummaryRepositoryImpl @Inject constructor(
     private val bangumiSource: BangumiSource,
     private val localSource: MikomiLocalSource,
-) : AniSummaryRepository {
+) : DetailAniSummaryRepository {
 
     private val refreshMutex = Mutex()
 

@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.liomix.mikomi.core.database.MikomiDatabase
+import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
@@ -23,11 +24,21 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MikomiDatabase =
         Room.databaseBuilder(context, MikomiDatabase::class.java, "mikomi.db")
-            .addMigrations(MikomiDatabase.MIGRATION_1_2, MikomiDatabase.MIGRATION_2_3, MikomiDatabase.MIGRATION_3_4, MikomiDatabase.MIGRATION_4_5, MikomiDatabase.MIGRATION_5_6)
+            .addMigrations(
+                MikomiDatabase.MIGRATION_1_2,
+                MikomiDatabase.MIGRATION_2_3,
+                MikomiDatabase.MIGRATION_3_4,
+                MikomiDatabase.MIGRATION_4_5,
+                MikomiDatabase.MIGRATION_5_6,
+                MikomiDatabase.MIGRATION_6_7,
+            )
             .build()
 
     @Provides
     fun provideAnimeDao(database: MikomiDatabase): AnimeDao = database.animeDao()
+
+    @Provides
+    fun provideAnimeCreditsDao(database: MikomiDatabase): AnimeCreditsDao = database.animeCreditsDao()
 
     @Provides
     fun provideEpisodeDao(database: MikomiDatabase): EpisodeDao = database.episodeDao()

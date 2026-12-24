@@ -5,11 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.dao.WatchProgressDao
+import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
 import com.liomix.mikomi.core.database.entity.AnimeEntity
 import com.liomix.mikomi.core.database.entity.CarouselEntity
 import com.liomix.mikomi.core.database.entity.EpisodeEntity
@@ -20,18 +22,21 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
 @Database(
     entities = [
         AnimeEntity::class,
+        AnimeCreditsEntity::class,
         EpisodeEntity::class,
         WatchProgressEntity::class,
         HomeAniSectionEntity::class,
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class MikomiDatabase : RoomDatabase() {
     abstract fun animeDao(): AnimeDao
+
+    abstract fun animeCreditsDao(): AnimeCreditsDao
 
     abstract fun episodeDao(): EpisodeDao
 
@@ -131,6 +136,22 @@ abstract class MikomiDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `anime` ADD COLUMN `airDate` TEXT")
                 db.execSQL("ALTER TABLE `anime` ADD COLUMN `rank` INTEGER")
+            }
+        }
+
+        /**
+         * 6 → 7：新增番剧主创缓存表（角色 + 制作人员）。
+         * 只建新表；主创在首次进入「角色&主创」标签时远程拉取并回写。
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `anime_credit` " +
+                        "(`animeId` TEXT NOT NULL, `kind` TEXT NOT NULL, `id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `subtitle` TEXT, `role` TEXT NOT NULL, " +
+                        "`imageUrl` TEXT, `position` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`animeId`, `kind`, `id`))",
+                )
             }
         }
     }

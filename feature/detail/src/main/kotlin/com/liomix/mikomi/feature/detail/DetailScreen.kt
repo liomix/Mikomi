@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,7 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.AniSummary
 import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
+import com.liomix.mikomi.feature.detail.shared.CreditsContent
 import com.liomix.mikomi.feature.detail.shared.DetailTabBar
 import com.liomix.mikomi.feature.detail.shared.OverviewContent
 
@@ -34,7 +36,7 @@ import com.liomix.mikomi.feature.detail.shared.OverviewContent
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
  * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
- * 加载时头部用同构骨架屏占位；概览内容已接入，其余标签页与右侧悬浮按钮待接入。
+ * 加载时头部用同构骨架屏占位；概览与角色&主创已接入，评论与右侧悬浮按钮待接入。
  */
 @Composable
 fun DetailScreen(
@@ -46,6 +48,11 @@ fun DetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val anime = state.anime
     var selectedTab by rememberSaveable { mutableStateOf(DetailTab.Overview) }
+
+    // 主创懒加载：首次切到「角色&主创」才发请求
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == DetailTab.Credits) viewModel.loadCredits()
+    }
 
     BaseLayout(
         modifier = modifier,
@@ -73,7 +80,13 @@ fun DetailScreen(
                             anime = anime,
                             isLoading = state.isFactsLoading,
                         )
-                        else -> Unit
+                        DetailTab.Credits -> CreditsContent(
+                            credits = state.credits,
+                            isLoading = state.isCreditsLoading,
+                            errorMessage = state.creditsError,
+                            onRetry = viewModel::retryCredits,
+                        )
+                        DetailTab.Comments -> Unit
                     }
                 }
             }

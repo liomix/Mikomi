@@ -1,17 +1,23 @@
 package com.liomix.mikomi.core.data.source.local
 
 import com.liomix.mikomi.core.data.source.local.mapper.toAnime
+import com.liomix.mikomi.core.data.source.local.mapper.toAnimeCreditsEntity
+import com.liomix.mikomi.core.data.source.local.mapper.toAnimeCredits
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeOrNull
 import com.liomix.mikomi.core.data.source.local.mapper.toCarousel
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toHomeAniSectionEntity
+import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimeCredit
+import com.liomix.mikomi.core.model.AnimeCredits
 import com.liomix.mikomi.core.model.Carousel
+import com.liomix.mikomi.core.model.CreditKind
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,6 +34,7 @@ class MikomiLocalSource @Inject constructor(
     private val homeAniSectionDao: HomeAniSectionDao,
     private val carouselDao: CarouselDao,
     private val animeDao: AnimeDao,
+    private val animeCreditsDao: AnimeCreditsDao,
 ) {
 
     /** 首页动漫区快照：按展示顺序订阅当前已加载的番剧与末页状态（同一条查询） */
@@ -101,6 +108,19 @@ class MikomiLocalSource @Inject constructor(
     /** 整批替换首页轮播缓存 */
     suspend fun replaceCarousel(items: List<Carousel>) {
         carouselDao.replaceAll(items = items.map { it.toCarouselEntity() })
+    }
+
+    /** 订阅某部番剧的角色与主创；本地还没写过时两段都是空列表 */
+    fun observeCredits(animeId: String): Flow<AnimeCredits> =
+        animeCreditsDao.observeByAnime(animeId).map { rows -> rows.toAnimeCredits() }
+
+    /** 回写某一类别的全部主创（角色或制作人员），同类别整段替换 */
+    suspend fun saveCredits(animeId: String, kind: CreditKind, items: List<AnimeCredit>) {
+        animeCreditsDao.replaceKind(
+            animeId = animeId,
+            kind = kind.name,
+            items = items.mapIndexed { index, credit -> credit.toAnimeCreditsEntity(animeId, kind, index) },
+        )
     }
 
     /** 订阅某部番剧的详情摘要缓存；本地还没写过时为 null */

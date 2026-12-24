@@ -3,10 +3,13 @@ package com.liomix.mikomi.core.data.source.bangumi
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.network.bangumi.client.BangumiApi
 import com.liomix.mikomi.core.network.bangumi.client.BangumiTrendApi
 import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * 首页动漫区的一页数据。
@@ -19,6 +22,16 @@ data class HomeAnimePage(
     val items: List<Anime>,
     val nextOffset: Int,
     val endReached: Boolean,
+)
+
+/**
+ * 条目主创的两段请求结果：角色来自 v0、制作人员来自 Next，两边各自成败。
+ *
+ * 不合成一个结果：制作人员接口（Next 域名）挂了不该让已经拿到的角色一起丢掉。
+ */
+data class FetchedCredits(
+    val characters: DataResult<List<AnimeCredit>>,
+    val staff: DataResult<List<AnimeCredit>>,
 )
 
 /**
@@ -67,6 +80,25 @@ class BangumiSource @Inject constructor(
     suspend fun getAnimeSummary(subjectId: Int): DataResult<Anime> =
         safeApiCall { api.getSubject(subjectId) }
             .map { it.toAnime() }
+
+    /**
+     * 条目主创：角色（v0）与制作人员（Next）并行取，各自成功各自落库，
+     * 一面失败不影响另一面照常返回。
+     */
+    suspend fun getAnimeCredits(subjectId: Int): FetchedCredits = coroutineScope {
+        val characters = async {
+            safeApiCall { api.getSubjectCharacters(subjectId) }
+                .map { list -> list.map { it.toCredit() } }
+        }
+        val staff = async {
+            safeApiCall { trendApi.getSubjectStaff(subjectId) }
+                .map { response -> response.data.map { it.toCredit() } }
+        }
+        FetchedCredits(
+            characters = characters.await(),
+            staff = staff.await(),
+        )
+    }
 
     private companion object {
         const val SUBJECT_TYPE_ANIME = 2

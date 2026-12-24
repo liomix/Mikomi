@@ -1,9 +1,11 @@
 package com.liomix.mikomi.core.data.di
 
-import com.liomix.mikomi.core.data.repository.AniSummaryRepository
+import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
+import com.liomix.mikomi.core.data.repository.DetailAniSummaryRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
-import com.liomix.mikomi.core.data.repository.impl.AniSummaryRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.DetailAniSummaryRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
 import dagger.Binds
@@ -19,8 +21,14 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindAniSummaryRepository(
-        impl: AniSummaryRepositoryImpl,
-    ): AniSummaryRepository
+        impl: DetailAniSummaryRepositoryImpl,
+    ): DetailAniSummaryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDetailCreditsRepository(
+        impl: DetailCreditsRepositoryImpl,
+    ): DetailCreditsRepository
 
     @Binds
     @Singleton

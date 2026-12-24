@@ -43,15 +43,25 @@ object Hue {
 }
 
 /**
- * `Color.kt` 的令牌组：`Theme.color.hue` / `Theme.color.accent`。
+ * `Color.kt` 的令牌组：`Theme.color.hue` / `Theme.color.accent` / `Theme.color.tag(hue)`。
  *
- * 色相旋钮是 Color 文件唯一对外暴露的输入，品牌色的深浅与语义色都由它派生；
+ * 色相旋钮是品牌色族唯一对外暴露的输入，品牌色的深浅由它派生；
+ * 标签色板是另一套固定色值（不跟旋钮走），只随日/夜切换，
  * 算好一次存在对象里，同一次组合内多次读取不重算。
  */
 @Immutable
-class ColorTokens(hue: Int) {
+class ColorTokens(
+    hue: Int,
+    isDark: Boolean = false,
+) {
     val hue: Int = Hue.normalize(hue)
     val accent: Color = accentColor(this.hue)
+
+    /** 标签色板：日/夜各自一套固定色值，不跟色相旋钮走 */
+    private val tags: TagColors = if (isDark) TagNight else TagDay
+
+    /** 按色相取一枚标签的配色；「主角是红色」这类含义由调用方决定 */
+    fun tag(hue: TagHue): TagColor = tags[hue]
 }
 
 /**
@@ -120,6 +130,103 @@ private val ErrorContainerLight = oklch(0.93, 0.05, 25)
 private val ErrorContainerDark = oklch(0.36, 0.12, 25)
 private val OnErrorContainerLight = oklch(0.35, 0.13, 25)
 private val OnErrorContainerDark = oklch(0.93, 0.05, 25)
+
+// ============================================================
+// 标签色板：固定语义，不跟旋钮走
+// ============================================================
+
+/**
+ * 标签色相：只描述**颜色**，不描述**含义** —— 「主角」用哪个色相是业务知识，留在页面；
+ * 这里只负责「红色标签在日间 / 夜间长什么样」，同一组颜色可被关系、职位、状态等标签共用。
+ */
+enum class TagHue {
+    /** 红：第一主角 */
+    Red,
+
+    /** 蓝：第二主角 */
+    Blue,
+
+    /** 紫：客串等特殊关系 */
+    Violet,
+
+    /** 琥珀：原作 */
+    Amber,
+
+    /** 珊瑚：导演 */
+    Coral,
+
+    /** 青：系列构成 */
+    Teal,
+
+    /** 绿：角色设计 */
+    Green,
+
+    /** 品红：音乐 */
+    Magenta,
+
+    /** 中性：未命中任何关键词时的兜底 */
+    Neutral,
+}
+
+/** 一枚标签的配色（浅底 + 深字；夜间反转为深底 + 亮字），[content] 在 [container] 上不低于 4.5:1 */
+@Immutable
+data class TagColor(
+    val container: Color,
+    val content: Color,
+)
+
+/**
+ * 标签色板：一张「色相 → 配色」的表，而不是九个平铺字段 ——
+ * 加色相只改 [TagHue] 与日/夜两张表，[ColorTokens] 的签名不动。
+ */
+@Immutable
+class TagColors(
+    private val byHue: Map<TagHue, TagColor>,
+) {
+    init {
+        // 漏一个色相在解析主题时立刻暴露，而不是等用户翻到某个标签才越界
+        val missing = TagHue.entries.filterNot { byHue.containsKey(it) }
+        require(missing.isEmpty()) { "标签色板缺少色相：$missing" }
+    }
+
+    /** 表里一定有全部色相（构造时校验），所以不会抛 `NoSuchElementException` */
+    operator fun get(hue: TagHue): TagColor = byHue.getValue(hue)
+}
+
+/** 标签日间：浅底 + 深字，色值取自参考项目，全部 ≥ 4.5:1 */
+private val TagDay: TagColors = TagColors(
+    mapOf(
+        TagHue.Red to TagColor(Color(0xFFFFE0E0), Color(0xFFB3261E)),
+        TagHue.Blue to TagColor(Color(0xFFD6E4FF), Color(0xFF1A56C7)),
+        TagHue.Violet to TagColor(Color(0xFFE8DFFF), Color(0xFF5A2FA6)),
+        TagHue.Amber to TagColor(Color(0xFFFFE8C7), Color(0xFF8A4B00)),
+        TagHue.Coral to TagColor(Color(0xFFFFD9D2), Color(0xFFA52714)),
+        TagHue.Teal to TagColor(Color(0xFFD0F0E8), Color(0xFF0B6B5A)),
+        TagHue.Green to TagColor(Color(0xFFDDF2D2), Color(0xFF2E6B1E)),
+        TagHue.Magenta to TagColor(Color(0xFFF5DDF5), Color(0xFF7A2B7A)),
+        TagHue.Neutral to TagColor(Color(0xFFE8EAED), Color(0xFF4A5568)),
+    ),
+)
+
+/**
+ * 标签夜间：深底 + 亮字。
+ *
+ * 不是把日间色压暗 —— 浅底压在深色页面上是一块发光板，会盖过内容本身；
+ * 每个色相各自取同色相的深色容器 + 亮色文字，只靠色相区分，不靠亮度抢眼。
+ */
+private val TagNight: TagColors = TagColors(
+    mapOf(
+        TagHue.Red to TagColor(Color(0xFF4A2320), Color(0xFFFFB4AB)),
+        TagHue.Blue to TagColor(Color(0xFF1B3A5C), Color(0xFFA8C8FF)),
+        TagHue.Violet to TagColor(Color(0xFF33255C), Color(0xFFD0BCFF)),
+        TagHue.Amber to TagColor(Color(0xFF4A3210), Color(0xFFFFD79A)),
+        TagHue.Coral to TagColor(Color(0xFF4A2820), Color(0xFFFFB59E)),
+        TagHue.Teal to TagColor(Color(0xFF123C36), Color(0xFF8EE0D0)),
+        TagHue.Green to TagColor(Color(0xFF243C18), Color(0xFFB6E39A)),
+        TagHue.Magenta to TagColor(Color(0xFF42204A), Color(0xFFF0B6F5)),
+        TagHue.Neutral to TagColor(Color(0xFF2C2C31), Color(0xFFC7C7CC)),
+    ),
+)
 
 // ============================================================
 // 两套色板
@@ -298,7 +405,7 @@ internal fun rememberDayNightColors(themeMode: ThemeMode, hue: Int): DayNightCol
             isDark = isDark,
             scheme = scheme,
             layer = Layer.from(scheme),
-            color = ColorTokens(accentHue),
+            color = ColorTokens(accentHue, isDark),
         )
     }
 }

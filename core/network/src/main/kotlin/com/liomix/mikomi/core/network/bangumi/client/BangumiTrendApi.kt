@@ -1,7 +1,9 @@
 package com.liomix.mikomi.core.network.bangumi.client
 
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectStaffListDto
 import com.liomix.mikomi.core.network.bangumi.dto.TrendingSubjectsDto
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -27,4 +29,12 @@ interface BangumiTrendApi {
         @Query("limit") limit: Int,
         @Query("offset") offset: Int = 0,
     ): TrendingSubjectsDto
+
+    /**
+     * 条目的制作人员 `GET p1/subjects/{subject_id}/staffs/persons`。
+     *
+     * 与角色（v0）分开两个接口：这个来自 Next 域名，响应外包一层 `data`。
+     */
+    @GET("p1/subjects/{subjectId}/staffs/persons")
+    suspend fun getSubjectStaff(@Path("subjectId") subjectId: Int): SubjectStaffListDto
 }

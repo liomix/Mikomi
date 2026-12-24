@@ -4,6 +4,7 @@ import com.liomix.mikomi.core.network.bangumi.dto.CalendarDto
 import com.liomix.mikomi.core.network.bangumi.dto.EpisodeDto
 import com.liomix.mikomi.core.network.bangumi.dto.PagedEpisodeDto
 import com.liomix.mikomi.core.network.bangumi.dto.PagedSubjectDto
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectSearchDto
 import retrofit2.http.Body
@@ -67,6 +68,10 @@ interface BangumiApi {
         @Query("limit") limit: Int? = null,
         @Query("offset") offset: Int? = null,
     ): PagedEpisodeDto
+
+    /** 获取条目角色与配音 `GET /v0/subjects/{subject_id}/characters` */
+    @GET("v0/subjects/{subjectId}/characters")
+    suspend fun getSubjectCharacters(@Path("subjectId") subjectId: Int): List<SubjectCharacterDto>
 
     /** 获取单个章节详情 `GET /v0/episodes/{episode_id}` */
     @GET("v0/episodes/{episodeId}")

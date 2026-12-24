@@ -3,7 +3,7 @@ package com.liomix.mikomi.feature.detail.shared
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.liomix.mikomi.core.componentpro.CommentList
-import com.liomix.mikomi.feature.detail.AniCommentsUiState
+import com.liomix.mikomi.feature.detail.DetailCommentsUiState
 
 /**
  * 详情页「评论」标签的内容区：番剧短评列表，显示直接用 ③ 的 [CommentList]。
@@ -16,29 +16,29 @@ import com.liomix.mikomi.feature.detail.AniCommentsUiState
  * @param onRetry 首屏加载失败后的重试
  */
 @Composable
-internal fun AniCommentContent(
-    state: AniCommentsUiState,
+internal fun DetailCommentContent(
+    state: DetailCommentsUiState,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        AniCommentsUiState.Idle,
-        AniCommentsUiState.Loading,
+        DetailCommentsUiState.Idle,
+        DetailCommentsUiState.Loading,
         -> CommentList(
             comments = emptyList(),
             modifier = modifier,
             isLoading = true,
         )
 
-        is AniCommentsUiState.Error -> CommentList(
+        is DetailCommentsUiState.Error -> CommentList(
             comments = emptyList(),
             modifier = modifier,
             errorMessage = state.message,
             onRetry = onRetry,
         )
 
-        is AniCommentsUiState.Loaded -> CommentList(
+        is DetailCommentsUiState.Loaded -> CommentList(
             comments = state.comments,
             modifier = modifier,
             hasMore = state.hasMore,

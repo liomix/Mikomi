@@ -75,7 +75,7 @@ private const val LoadFailedTitle = "加载失败"
  * @param onCreditClick 点击某张角色 / 主创卡片
  */
 @Composable
-internal fun CreditsContent(
+internal fun DetailCreditsContent(
     credits: AnimeCredits,
     isLoading: Boolean,
     errorMessage: String?,

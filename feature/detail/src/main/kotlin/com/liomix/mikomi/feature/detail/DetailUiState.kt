@@ -22,17 +22,22 @@ data class DetailUiState(
     /** 主创详情抽屉状态 */
     val creditDrawer: CreditDrawerUiState = CreditDrawerUiState(),
     /** 评论标签页状态 */
-    val comments: AniCommentsUiState = AniCommentsUiState.Idle,
+    val comments: DetailCommentsUiState = DetailCommentsUiState.Idle,
+    /**
+     * 基础数据刷新失败的原因：只表示**没有本地缓存**时的失败。
+     * 有缓存时旧数据本身就是兜底，不在这里报错；
+     * 仅带入场预览数据（[anime] 非空但没有缓存）时也会给出，页面保留头部并在概览区显示重试。
+     */
     val errorMessage: String? = null,
 )
 
 /** 详情页「评论」标签的加载状态：首屏一页，滚到底按页追加 */
-sealed interface AniCommentsUiState {
+sealed interface DetailCommentsUiState {
     /** 还没进入过评论标签 */
-    data object Idle : AniCommentsUiState
+    data object Idle : DetailCommentsUiState
 
     /** 首屏加载中 */
-    data object Loading : AniCommentsUiState
+    data object Loading : DetailCommentsUiState
 
     data class Loaded(
         val comments: List<Comment>,
@@ -41,9 +46,9 @@ sealed interface AniCommentsUiState {
         val appending: Boolean = false,
         /** 追加下一页失败（底部显示重试，不动已加载内容） */
         val appendFailed: Boolean = false,
-    ) : AniCommentsUiState
+    ) : DetailCommentsUiState
 
-    data class Error(val message: String) : AniCommentsUiState
+    data class Error(val message: String) : DetailCommentsUiState
 }
 
 /**

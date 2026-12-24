@@ -56,8 +56,6 @@ private enum class CreditDrawerTab(val label: String) {
 private val PortraitWidth = 96.dp
 private val PortraitHeight = 144.dp
 
-private const val InfoTitle = "人物资料"
-private const val CommentsTitle = "吐槽箱"
 private const val BasicInfoLabel = "基本信息"
 private const val SummaryLabel = "简介"
 private const val EmptyBasicInfo = "暂无基本信息"
@@ -92,7 +90,7 @@ internal fun CreditDetailDrawer(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         // 标签栏与内容区各自控制边距：标签栏要通栏，内容按区块缩进
-        contentPadding = PaddingValues(0.dp),
+        contentPadding = PaddingValues(),
     ) {
         if (credit == null) return@BottomDrawer
         // 换一条主创时回到「人物资料」；同一条反复关闭再打开保留上次标签

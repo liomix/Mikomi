@@ -346,7 +346,6 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                 },
                             )
                             detailSection(
-                                onBack = backFrom(DetailRoute),
                                 onPlayEpisode = { animeId, episodeId ->
                                     navController.navigate(PlayerRoute(animeId, episodeId))
                                 },

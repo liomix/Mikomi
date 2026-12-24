@@ -48,7 +48,7 @@ private const val EmptySynopsis = "暂无简介"
  * @param isLoading 摘要是否还在加载：为 true 时整段显示骨架，不把“暂无”当成真实空值
  */
 @Composable
-internal fun OverviewContent(
+internal fun DetailOverviewContent(
     anime: Anime,
     isLoading: Boolean,
     modifier: Modifier = Modifier,

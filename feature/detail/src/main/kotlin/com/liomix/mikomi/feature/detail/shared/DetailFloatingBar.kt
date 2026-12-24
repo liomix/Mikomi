@@ -81,8 +81,12 @@ private fun CollectButton(
     var playRound by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
 
-    // 本地缓存回写（例如从首页带着已收藏状态进来、或外部同步）后与外部状态对齐
-    LaunchedEffect(isFavorite) { collected = isFavorite }
+    // 本地缓存回写（例如从首页带着已收藏状态进来、或外部同步）后与外部状态对齐；
+    // 外部变成未收藏时一并停掉播放态，避免停在彩色末帧
+    LaunchedEffect(isFavorite) {
+        collected = isFavorite
+        if (!isFavorite) playing = false
+    }
 
     IconButton(
         contentDescription = if (collected) "取消收藏" else "收藏",

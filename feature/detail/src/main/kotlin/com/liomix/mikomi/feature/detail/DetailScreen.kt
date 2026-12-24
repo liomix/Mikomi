@@ -27,22 +27,22 @@ import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
-import com.liomix.mikomi.feature.detail.shared.AniCommentContent
-import com.liomix.mikomi.feature.detail.shared.AniSummary
-import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
+import com.liomix.mikomi.feature.detail.shared.DetailCommentContent
+import com.liomix.mikomi.feature.detail.shared.DetailAniSummary
+import com.liomix.mikomi.feature.detail.shared.DetailAniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
 import com.liomix.mikomi.feature.detail.shared.CreditDetailDrawer
-import com.liomix.mikomi.feature.detail.shared.CreditsContent
+import com.liomix.mikomi.feature.detail.shared.DetailCreditsContent
 import com.liomix.mikomi.feature.detail.shared.DetailFloatingBar
 import com.liomix.mikomi.feature.detail.shared.DetailFloatingBarDefaults
 import com.liomix.mikomi.feature.detail.shared.DetailTabBar
-import com.liomix.mikomi.feature.detail.shared.OverviewContent
+import com.liomix.mikomi.feature.detail.shared.DetailOverviewContent
 
 /**
  * 详情页：自绘头部 + 标签栏 + 内容区。
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
- * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
+ * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [DetailAniSummary] 自己按状态栏让位。
  * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入。
  * 右下角悬浮栏 [DetailFloatingBar] 承接收藏 / 播放入口，收藏反馈由页面级 [Toast] 提示。
  * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailDrawer] 承接。
@@ -50,7 +50,6 @@ import com.liomix.mikomi.feature.detail.shared.OverviewContent
  */
 @Composable
 fun DetailScreen(
-    onBack: () -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
@@ -85,7 +84,7 @@ fun DetailScreen(
         ) {
             when {
                 anime != null -> {
-                    AniSummary(
+                    DetailAniSummary(
                         anime = anime,
                         isFactsLoading = state.isFactsLoading,
                     )
@@ -95,13 +94,25 @@ fun DetailScreen(
                     )
                     when (selectedTab) {
                         DetailTab.Overview -> TabContentBox {
-                            OverviewContent(
-                                anime = anime,
-                                isLoading = state.isFactsLoading,
-                            )
+                            val overviewError = state.errorMessage
+                            if (overviewError != null) {
+                                // 仅有入场预览（标题/封面）且基础数据拉取失败：头部保留，概览区给重试出口
+                                DetailErrorState(
+                                    message = overviewError,
+                                    onRetry = viewModel::refresh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = Theme.spacing.xxl),
+                                )
+                            } else {
+                                DetailOverviewContent(
+                                    anime = anime,
+                                    isLoading = state.isFactsLoading,
+                                )
+                            }
                         }
                         DetailTab.Credits -> TabContentBox {
-                            CreditsContent(
+                            DetailCreditsContent(
                                 credits = state.credits,
                                 isLoading = state.isCreditsLoading,
                                 errorMessage = state.creditsError,
@@ -109,7 +120,7 @@ fun DetailScreen(
                                 onCreditClick = viewModel::openCreditDetail,
                             )
                         }
-                        DetailTab.Comments -> AniCommentContent(
+                        DetailTab.Comments -> DetailCommentContent(
                             state = state.comments,
                             onLoadMore = viewModel::loadMoreComments,
                             onRetry = viewModel::retryComments,
@@ -123,7 +134,7 @@ fun DetailScreen(
                 }
 
                 state.isLoading -> {
-                    AniSummarySkeleton()
+                    DetailAniSummarySkeleton()
                     DetailTabBar(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },
@@ -137,15 +148,9 @@ fun DetailScreen(
                         .padding(top = Theme.spacing.xxl),
                     contentAlignment = Alignment.Center,
                 ) {
-                    EmptyState(
-                        title = "加载失败",
-                        description = state.errorMessage ?: "无法加载番剧信息",
-                        action = {
-                            Button(
-                                text = "重试",
-                                onClick = viewModel::refresh,
-                            )
-                        },
+                    DetailErrorState(
+                        message = state.errorMessage,
+                        onRetry = viewModel::refresh,
                     )
                 }
             }
@@ -172,7 +177,6 @@ fun DetailScreen(
             )
         }
 
-        // 收藏提示由宿主统一弹在屏幕底部（二级页默认高度），不再为悬浮按钮额外抬高
 
         CreditDetailDrawer(
             state = state.creditDrawer,
@@ -197,4 +201,24 @@ private fun TabContentBox(content: @Composable () -> Unit) {
     ) {
         content()
     }
+}
+
+/** 基础数据加载失败：结论 + 原因 + 重试按钮，整页与概览区共用同一套呈现 */
+@Composable
+private fun DetailErrorState(
+    message: String?,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    EmptyState(
+        title = "加载失败",
+        description = message ?: "无法加载番剧信息",
+        action = {
+            Button(
+                text = "重试",
+                onClick = onRetry,
+            )
+        },
+        modifier = modifier,
+    )
 }

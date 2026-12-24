@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
-import com.liomix.mikomi.core.data.repository.DetailCommentRepository
+import com.liomix.mikomi.core.data.repository.AniCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.model.Anime
@@ -35,7 +35,7 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val detailOverviewRepository: DetailOverviewRepository,
     private val detailCreditsRepository: DetailCreditsRepository,
-    private val detailCommentRepository: DetailCommentRepository,
+    private val aniCommentRepository: AniCommentRepository,
 ) : ViewModel() {
 
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
@@ -66,7 +66,7 @@ class DetailViewModel @Inject constructor(
     private var creditCommentsJob: Job? = null
 
     /** 评论标签页：首次进入标签才加载首屏，之后按页追加；翻页游标只在 ViewModel 内部用 */
-    private val commentsState = MutableStateFlow<AniCommentsUiState>(AniCommentsUiState.Idle)
+    private val commentsState = MutableStateFlow<DetailCommentsUiState>(DetailCommentsUiState.Idle)
     private var commentsJob: Job? = null
     private var commentsNextOffset = 0
 
@@ -98,7 +98,8 @@ class DetailViewModel @Inject constructor(
             creditsError = creditsError,
             creditDrawer = tabsUi.drawer,
             comments = tabsUi.comments,
-            errorMessage = if (shown == null) error else null,
+            // 只认「没有本地缓存」的失败：预览数据撑住头部时也要把失败原因交给概览区展示重试
+            errorMessage = if (anime == null) error else null,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -145,7 +146,7 @@ class DetailViewModel @Inject constructor(
      * 失败重试由用户点重试按钮触发，原理同主创标签。
      */
     fun loadComments() {
-        if (commentsState.value != AniCommentsUiState.Idle) return
+        if (commentsState.value != DetailCommentsUiState.Idle) return
         fetchCommentsPage(offset = 0)
     }
 
@@ -156,7 +157,7 @@ class DetailViewModel @Inject constructor(
 
     /** 滚到评论区底部时追加下一页；已在追加或没有更多时忽略 */
     fun loadMoreComments() {
-        val current = commentsState.value as? AniCommentsUiState.Loaded ?: return
+        val current = commentsState.value as? DetailCommentsUiState.Loaded ?: return
         if (!current.hasMore || current.appending) return
         fetchCommentsPage(offset = commentsNextOffset)
     }
@@ -169,30 +170,30 @@ class DetailViewModel @Inject constructor(
      */
     private fun fetchCommentsPage(offset: Int) {
         val current = commentsState.value
-        commentsState.value = if (offset > 0 && current is AniCommentsUiState.Loaded) {
+        commentsState.value = if (offset > 0 && current is DetailCommentsUiState.Loaded) {
             current.copy(appending = true, appendFailed = false)
         } else {
-            AniCommentsUiState.Loading
+            DetailCommentsUiState.Loading
         }
         commentsJob?.cancel()
         commentsJob = viewModelScope.launch {
-            when (val result = detailCommentRepository.getComments(animeId, offset)) {
+            when (val result = aniCommentRepository.getComments(animeId, offset)) {
                 is DataResult.Success -> {
                     val page = result.value
-                    val existing = (commentsState.value as? AniCommentsUiState.Loaded)
+                    val existing = (commentsState.value as? DetailCommentsUiState.Loaded)
                         ?.comments
                         .orEmpty()
                     commentsNextOffset = page.nextOffset
-                    commentsState.value = AniCommentsUiState.Loaded(
+                    commentsState.value = DetailCommentsUiState.Loaded(
                         comments = if (offset == 0) page.comments else existing + page.comments,
                         hasMore = !page.endReached,
                     )
                 }
 
                 is DataResult.Failure -> {
-                    val loaded = commentsState.value as? AniCommentsUiState.Loaded
+                    val loaded = commentsState.value as? DetailCommentsUiState.Loaded
                     commentsState.value = if (offset == 0 || loaded == null) {
-                        AniCommentsUiState.Error(result.error.message ?: "加载失败")
+                        DetailCommentsUiState.Error(result.error.message ?: "加载失败")
                     } else {
                         loaded.copy(appending = false, appendFailed = true)
                     }
@@ -294,7 +295,7 @@ class DetailViewModel @Inject constructor(
             isLoading.value = true
             errorMessage.value = null
             when (val result = detailOverviewRepository.refreshAnime(animeId)) {
-                is DataResult.Success -> Unit
+                is DataResult.Success -> isLoading.value = false
                 is DataResult.Failure -> {
                     isLoading.value = false
                     errorMessage.value = result.error.message ?: "加载失败"
@@ -325,5 +326,5 @@ private data class CreditTarget(
 private data class TabsUi(
     val load: CreditsLoad,
     val drawer: CreditDrawerUiState,
-    val comments: AniCommentsUiState,
+    val comments: DetailCommentsUiState,
 )

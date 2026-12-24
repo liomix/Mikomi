@@ -5,19 +5,19 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.ErrorKind
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.data.repository.CommentPage
-import com.liomix.mikomi.core.data.repository.DetailCommentRepository
+import com.liomix.mikomi.core.data.repository.AniCommentRepository
 import com.liomix.mikomi.core.data.source.bangumi.BangumiSource
 import javax.inject.Inject
 
 /**
- * 详情页动漫评论仓库实现：按页直取远端，不做本地缓存。
+ * 动漫评论仓库实现：按页直取远端，不做本地缓存。
  *
  * 评论随时会增删、总量可能上千，缓存全量既占空间又难保证新鲜；
- * 翻页游标与已加载页由 ViewModel 持有，失败时保持已加载内容并在底部重试。
+ * 翻页游标与已加载页由调用方 ViewModel 持有，失败时保持已加载内容并在底部重试。
  */
-class DetailCommentRepositoryImpl @Inject constructor(
+class AniCommentRepositoryImpl @Inject constructor(
     private val bangumiSource: BangumiSource,
-) : DetailCommentRepository {
+) : AniCommentRepository {
 
     override suspend fun getComments(
         animeId: String,

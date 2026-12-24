@@ -66,13 +66,12 @@ private const val HeaderSecondaryAlpha = 0.9f
  * @param anime 要展示的番剧；缺失字段（日期 / 排名 / 评分）显示 [MissingValue]
  */
 @Composable
-fun AniSummary(
+fun DetailAniSummary(
     anime: Anime,
     modifier: Modifier = Modifier,
     isFactsLoading: Boolean = false,
 ) {
     // 头图上是深纱 + 白字，状态栏图标进页临时换成白色（离页恢复）
-    // 头图是深纱 + 白字，状态栏图标进页临时换成浅色（离页恢复）
     StatusBarIcons(dark = false)
     val backdrop = anime.coverImageUrl
     // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
@@ -121,14 +120,14 @@ fun AniSummary(
 }
 
 /**
- * 头部加载骨架：与 [AniSummary] 同构 —— 同样的状态栏让位、内容边距、
+ * 头部加载骨架：与 [DetailAniSummary] 同构 —— 同样的状态栏让位、内容边距、
  * 标题行 / 封面比例 / 三行事实位置，数据到达后原地替换不跳动。
  *
  * 组件内部自套 [SkeletonGroup]：标题、封面、摘要共用一拍扫光；
  * 数据就绪后整块骨架卸载，扫光时钟也随之消失。
  */
 @Composable
-fun AniSummarySkeleton(modifier: Modifier = Modifier) {
+fun DetailAniSummarySkeleton(modifier: Modifier = Modifier) {
     val titleHeight = with(LocalDensity.current) {
         MaterialTheme.typography.headlineSmall.lineHeight.toDp()
     }

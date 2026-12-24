@@ -29,7 +29,7 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -152,6 +152,16 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "`imageUrl` TEXT, `position` INTEGER NOT NULL, " +
                         "PRIMARY KEY(`animeId`, `kind`, `id`))",
                 )
+            }
+        }
+
+        /**
+         * 7 → 8：anime 表追加评分人数列（详情头部「xxx 人评分」）。
+         * 只加空列；下次打开详情刷新时按远程结果回写。
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `anime` ADD COLUMN `ratingCount` INTEGER")
             }
         }
     }

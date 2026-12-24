@@ -14,6 +14,8 @@ data class AnimeEntity(
     val genres: List<String> = emptyList(),
     val status: String = "unknown",
     val rating: Double? = null,
+    /** 参与评分的人数；详情摘要「xxx 人评分」用 */
+    val ratingCount: Int? = null,
     val totalEpisodes: Int? = null,
     val releaseYear: Int? = null,
     val studio: String? = null,

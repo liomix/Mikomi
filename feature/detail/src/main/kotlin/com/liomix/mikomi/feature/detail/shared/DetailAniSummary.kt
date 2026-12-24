@@ -25,9 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.Skeleton
@@ -209,21 +213,45 @@ private fun SummaryBody(
                 verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
             ) {
                 SummaryFact(
-                    label = "首播",
+                    label = AnnotatedString("首播"),
                     value = anime.airDate?.takeIf { it.isNotBlank() }
                         ?: anime.releaseYear?.toString()
                         ?: MissingValue,
                 )
                 SummaryFact(
-                    label = "排名",
+                    label = AnnotatedString("排名"),
                     value = anime.rank?.takeIf { it > 0 }?.toString() ?: MissingValue,
                 )
                 SummaryFact(
-                    label = "评分",
+                    label = ratingLabel(count = anime.ratingCount),
                     value = anime.rating?.let { String.format(Locale.ROOT, "%.1f", it) } ?: MissingValue,
                 )
             }
         }
+    }
+}
+
+/**
+ * 「评分」标签改成「评分(xxx人评)」：人数是数字，用主题色 + 斜体强调；
+ * 括号和「评分」「人评」保持白字次要标签。
+ * 还没有人数（旧缓存、未评分）时退回普通「评分」，不显示「评分(0人评)」这种假信息。
+ */
+@Composable
+private fun ratingLabel(count: Int?): AnnotatedString {
+    val shown = count?.takeIf { it > 0 } ?: return AnnotatedString("评分")
+    val accent = Theme.color.accent
+    return buildAnnotatedString {
+        append("评分 (")
+        withStyle(
+            SpanStyle(
+                color = accent,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Bold,
+            ),
+        ) {
+            append(shown.toString())
+        }
+        append("人评)")
     }
 }
 
@@ -266,7 +294,7 @@ private fun SummaryFactsSkeleton(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun SummaryFact(
-    label: String,
+    label: AnnotatedString,
     value: String,
     modifier: Modifier = Modifier,
 ) {

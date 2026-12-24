@@ -42,6 +42,7 @@ fun SubjectDto.toAnime(): Anime {
         rank = rating.rank.takeIf { it > 0 },
         // 未评分条目 score 为 0，映射回「无评分」
         rating = rating.score.takeIf { it > 0.0 },
+        ratingCount = rating.total.takeIf { it > 0 },
         totalEpisodes = totalEpisodes.takeIf { it > 0 },
         releaseYear = date?.take(4)?.toIntOrNull(),
         studio = null,
@@ -66,6 +67,7 @@ fun TrendingSubjectInfoDto.toAnime(): Anime {
         status = AnimeStatus.Unknown,
         rank = rating.rank.takeIf { it > 0 },
         rating = rating.score.takeIf { it > 0.0 },
+        ratingCount = rating.total.takeIf { it > 0 },
     )
 }
 

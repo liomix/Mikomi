@@ -15,6 +15,8 @@ data class Anime(
     /** 站内排名，未上榜时为 null（接口 rank = 0 视为未上榜） */
     val rank: Int? = null,
     val rating: Double? = null,
+    /** 参与评分的人数；未评分/未知时为 null */
+    val ratingCount: Int? = null,
     val totalEpisodes: Int? = null,
     val releaseYear: Int? = null,
     val studio: String? = null,

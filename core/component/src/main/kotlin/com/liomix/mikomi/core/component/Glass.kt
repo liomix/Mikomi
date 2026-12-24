@@ -27,12 +27,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.SimulatedGlassTint
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.theme.colorOf
 import com.liomix.mikomi.core.theme.defaultKind
 import com.liomix.mikomi.core.theme.glassBorder
 import com.liomix.mikomi.core.theme.glassColor
 import com.liomix.mikomi.core.theme.glassSheen
+import com.liomix.mikomi.core.theme.surfaceColor
 
 /**
  * 顶部微光：从顶边向下渐隐的白光，强弱随染色变化。
@@ -83,7 +85,8 @@ private class GlassPosition {
  *
  * @param role 归属：决定底色、透明度来源与默认形态
  * @param kind 形态：实时取景模糊 / 模拟不取景；默认由 [role] 决定
- * @param color 底色覆写（动态 lambda），`null` 时按归属取层
+ * @param simulatedTint 模拟毛玻璃底色策略：默认主题色控制，[SimulatedGlassTint.Inverse] 为日间黑底 / 夜间白底
+ * @param color 底色覆写（动态 lambda），优先级高于 [simulatedTint] 与归属层
  * @param alpha 染色不透明度覆写（动态 lambda），`null` 时按归属取 `Theme.glass.alphaOf(role)`
  * @param strength 整块强度，绘制阶段读取；0 = 整块不画
  */
@@ -94,6 +97,7 @@ fun Glass(
     kind: GlassKind = role.defaultKind,
     shape: Shape = MaterialTheme.shapes.large,
     border: Boolean = true,
+    simulatedTint: SimulatedGlassTint = SimulatedGlassTint.Theme,
     color: (() -> Color)? = null,
     alpha: (() -> Float)? = null,
     strength: () -> Float = { 1f },
@@ -102,7 +106,9 @@ fun Glass(
     val scheme = MaterialTheme.colorScheme
     val glass = Theme.glass
     val roleColor = Theme.layer.colorOf(role)
-    val surfaceColor: () -> Color = color ?: { roleColor }
+    // 显式 color 优先级最高；否则按令牌解析模拟毛玻璃底色（主题色控制 / 反相黑白）
+    val tintedRoleColor = simulatedTint.surfaceColor(roleColor)
+    val surfaceColor: () -> Color = color ?: { tintedRoleColor }
     val roleAlpha = glass.alphaOf(role)
     val surfaceAlpha: () -> Float = alpha ?: { roleAlpha }
     // 只有实时毛玻璃才需要坐标与取景源；模拟毛玻璃从不取景

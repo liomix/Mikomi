@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -44,6 +45,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.liomix.mikomi.core.component.BackdropHost
 import com.liomix.mikomi.core.component.LocalPageTransitionSettled
+import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
@@ -276,6 +278,8 @@ private fun AppNavigation(pageMotion: PageMotion) {
     val activity = LocalActivity.current
     CompositionLocalProvider(
         LocalBottomBarInset provides bottomBarInset(showBar),
+        // 全局唯一的提示状态：一级 / 二级页都通过它说话，摆放与让位由这里的 Toast 统一决定
+        LocalToastState provides toast,
     ) {
         // 内容铺满整个窗口：状态栏、刘海、手势条由各页自己避让。
         //
@@ -421,14 +425,22 @@ private fun AppNavigation(pageMotion: PageMotion) {
                     )
                 }
 
-                // 退出提示浮在底栏**上方**：`LocalBottomBarInset` 就是「底栏占了多少」，
-                // 栏在时它让开，栏不在时它落回手势条上面 —— 不用这里再判断一次显隐
+                // 提示统一浮在屏幕底部，高度按页面层级分两档：
+                // - 一级页有底栏（`LocalBottomBarInset > 0`）：贴着底栏上沿再留一档小缝；
+                // - 二级页没有底栏（inset = 0）：落回手势条上方的默认位置，不被无关留白抬高
+                val hasBottomBar = LocalBottomBarInset.current > 0.dp
                 Toast(
                     state = toast,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = LocalBottomBarInset.current + Theme.spacing.md),
+                        .padding(
+                            bottom = if (hasBottomBar) {
+                                LocalBottomBarInset.current + Theme.spacing.xs
+                            } else {
+                                Theme.spacing.lg
+                            },
+                        ),
                 )
             },
         )

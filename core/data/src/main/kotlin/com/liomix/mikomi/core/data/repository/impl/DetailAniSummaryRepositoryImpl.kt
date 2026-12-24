@@ -42,4 +42,8 @@ class DetailAniSummaryRepositoryImpl @Inject constructor(
                 localSource.saveAnimeSummary(anime.copy(id = animeId))
             }
         }
+
+    override suspend fun setFavorite(anime: Anime, favorite: Boolean) {
+        localSource.setFavorite(anime, favorite)
+    }
 }

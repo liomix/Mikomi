@@ -1,7 +1,9 @@
 package com.liomix.mikomi.core.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -165,6 +167,39 @@ data class GlassSpec(
             simulatedScrimAlpha = simulatedScrim.coerceIn(0, 100) / 100f,
         )
     }
+}
+
+/**
+ * 模拟毛玻璃的底色策略（令牌）：
+ * - [Theme]：主题色控制 —— 底色取当前主题材质本色，随日/夜与色相走（默认）；
+ * - [Inverse]：反相黑白 —— 日间黑底、夜间白底，不跟主题色相与明暗底色走，
+ *   适合背后内容不可控、需要绝对对比的浮层（如 Toast）。
+ */
+enum class SimulatedGlassTint {
+    Theme,
+    Inverse,
+}
+
+/**
+ * 按令牌把「主题材质本色」解析成最终底色：
+ * 主题档原样返回；反相档忽略传入色，直接按当前明暗给绝对黑 / 白。
+ */
+@Composable
+@ReadOnlyComposable
+fun SimulatedGlassTint.surfaceColor(themeColor: Color): Color = when (this) {
+    SimulatedGlassTint.Theme -> themeColor
+    SimulatedGlassTint.Inverse -> if (Theme.isDark) Color.White else Color.Black
+}
+
+/**
+ * 与 [surfaceColor] 配套的内容色（文字 / 图标）：
+ * 主题档沿用调用方给的主题内容色；反相档日间白、夜间黑。
+ */
+@Composable
+@ReadOnlyComposable
+fun SimulatedGlassTint.contentColor(themeContent: Color): Color = when (this) {
+    SimulatedGlassTint.Theme -> themeContent
+    SimulatedGlassTint.Inverse -> if (Theme.isDark) Color.Black else Color.White
 }
 
 val LocalGlass = staticCompositionLocalOf { GlassSpec.Solid }

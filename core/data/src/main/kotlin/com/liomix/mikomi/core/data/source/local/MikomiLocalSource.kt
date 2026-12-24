@@ -128,6 +128,26 @@ class MikomiLocalSource @Inject constructor(
         animeDao.observeById(animeId).map { it?.toAnime() }
 
     /**
+     * 设置收藏标记：本地已有这一行就只改标记（保留首页推荐位等其它状态）；
+     * 还没有这一行时用传入的 [anime] 建行 —— 否则 `UPDATE` 落空，点了收藏界面却没变化。
+     */
+    suspend fun setFavorite(anime: Anime, favorite: Boolean) {
+        val existing = animeDao.findById(anime.id)
+        if (existing != null) {
+            animeDao.setFavorite(anime.id, favorite)
+        } else {
+            animeDao.upsertAll(
+                listOf(
+                    anime.copy(isFavorite = favorite).toAnimeEntity(
+                        isTrending = false,
+                        isFavorite = favorite,
+                    ),
+                ),
+            )
+        }
+    }
+
+    /**
      * 回写详情摘要：保留已有行的首页/收藏标记，字段完全一致时不写库，
      * 避免 Room 白触发一轮页面重组。
      */

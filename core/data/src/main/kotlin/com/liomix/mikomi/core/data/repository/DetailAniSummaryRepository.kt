@@ -20,4 +20,10 @@ interface DetailAniSummaryRepository {
      * 失败时保持原缓存不变，错误翻成 [DataResult.Failure] 交给页面决定是否提示。
      */
     suspend fun refreshSummary(animeId: String): DataResult<Unit>
+
+    /**
+     * 收藏 / 取消收藏：写本地标记，页面通过 [observeSummary] 收到新值。
+     * 本地还没有这一行时用传入的 [anime] 建行（由首页预览直接进详情也能收藏）。
+     */
+    suspend fun setFavorite(anime: Anime, favorite: Boolean)
 }

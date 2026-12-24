@@ -276,6 +276,13 @@ class DetailViewModel @Inject constructor(
         if (creditTarget == target) creditDrawer.update(update)
     }
 
+    /** 收藏 / 取消收藏：只写本地标记，界面通过摘要流收到新值 */
+    fun setFavorite(anime: Anime, favorite: Boolean) {
+        viewModelScope.launch {
+            detailAniSummaryRepository.setFavorite(anime, favorite)
+        }
+    }
+
     /**
      * 拉取最新摘要：同一时刻只跑一趟；不清空旧缓存，失败错误仅在无缓存时呈现。
      * 成功时保持等待 Room 观察流送回新值，不在返回结果与数据库回写之间闪一帧空内容。

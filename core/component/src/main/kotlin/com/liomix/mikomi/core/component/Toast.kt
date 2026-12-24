@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,8 +32,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.SimulatedGlassTint
 import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.core.theme.contentColor
 import kotlinx.coroutines.delay
 
 /** 提示条的默认档位 */
@@ -54,6 +58,12 @@ object ToastDefaults {
     /** 最宽 320dp：一句提示不该横贯整屏，也不该被压成一条竖排的字柱 */
     val MaxWidth = 320.dp
 
+    /**
+     * 模拟毛玻璃底色的不透明度：0.70，约等于在黑底上留 30% 背景色透出来。
+     * 参照图里那种「底色被压暗成同色系深一档」的观感：0.88 会接近纯黑，太死；
+     * 0.55 又太淡、背后细节会直接穿帮，0.70 是压暗但不发死的折中。
+     */
+    const val ContainerAlpha = 0.70f
 }
 
 /**
@@ -93,9 +103,18 @@ class ToastState internal constructor() {
     }
 }
 
-/** 记住一个 [ToastState]；页面持有它，[Toast] 渲染它 */
+/** 记住一个 [ToastState]；宿主持有它，[Toast] 渲染它 */
 @Composable
 fun rememberToastState(): ToastState = remember { ToastState() }
+
+/**
+ * 全局提示状态：由宿主在根布局用 `LocalToastState provides toast` 提供唯一一份，
+ * 页面只负责「说什么」（`LocalToastState.current.show("收藏成功")`），
+ * 「在哪弹、让开多高」统一由宿主按当前是一级页还是有底栏决定，页面不再各自摆一个 [Toast]。
+ *
+ * 没有宿主时（预览等）读取到的是一个静默的默认状态，show 了也不会弹，可安全调用。
+ */
+val LocalToastState = staticCompositionLocalOf { ToastState() }
 
 /**
  * 提示条：图标 + 一句话，浮在内容上方的临时反馈。
@@ -116,10 +135,11 @@ fun rememberToastState(): ToastState = remember { ToastState() }
  * ## 三件刻意不做的事
  * - **不管位置**：贴在底边还是居中，取决于这一页有没有底栏、有没有手势条，只有页面知道。
  *   组件只管自己的形状，位置一律由 `modifier` 决定。
- * - **跟设置脱钩**：提示是一层临时浮层，用户把卡片调透之后它不该跟着一起消失，
- *   所以用 `Glass(role = GlassRole.Overlay)` —— 浮层档是常量，跟两个透明度设置无关。
- *   可读性不靠反色、靠那个下界加投影：玻璃再透也压得住背后的海报。
- * - **不带投影**：它的高度差由玻璃和模糊交代，不需要影子。投影和淡入淡出天生打架
+ * - **反相模拟毛玻璃**：日间黑底白字、夜间白底黑字，经 [Glass] 的模拟毛玻璃形态（不取景、
+ *   不模糊，只做底色 + 提亮染色 + 顶部微光），不跟主题色相与实时模糊设置走 ——
+ *   提示是临时浮层，背后内容不可控，反相实色基调 + 高不透明度才能保证任何页面都一眼读清；
+ *   同时省掉每帧对背景取景模糊的开销。
+ * - **不带投影**：染色与微光本身就和页面底色分开，不需要影子。投影和淡入淡出天生打架
  *   （影子画在边界外，alpha 图层的边界就是那条边界），试过两轮都是在跟它较劲，索性不要。
  *
  * ## 为什么形态是状态
@@ -162,14 +182,21 @@ fun Toast(
 
 @Composable
 private fun ToastBubble(text: String, round: Int) {
+    // 底色走令牌的「反相」档：日间黑底、夜间白底；配套内容色反过来
+    val tint = SimulatedGlassTint.Inverse
+    val foreground = tint.contentColor(MaterialTheme.colorScheme.onSurface)
+
     Box(modifier = Modifier.widthIn(max = ToastDefaults.MaxWidth)) {
         Glass(
             role = GlassRole.Overlay,
+            kind = GlassKind.Simulated,
             shape = CircleShape,
+            simulatedTint = tint,
+            alpha = { ToastDefaults.ContainerAlpha },
             modifier = Modifier.matchParentSize(),
         )
         Row(
-            modifier = Modifier.padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+            modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 换 key 才能重演：退出动画还没走完时再 show 一次，旧内容还在组合里，
@@ -181,13 +208,15 @@ private fun ToastBubble(text: String, round: Int) {
                     contentDescription = null,
                     size = ToastDefaults.IconSize,
                     iterations = 1,
+                    // 图标永远用素材本来的颜色，不随日 / 夜主题反相单色化
+                    tint = null,
                 )
             }
-            Spacer(Modifier.width(Theme.spacing.md))
+            Spacer(Modifier.width(Theme.spacing.sm))
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = foreground,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )

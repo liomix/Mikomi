@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
+import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.AniCommentContent
@@ -31,6 +33,8 @@ import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
 import com.liomix.mikomi.feature.detail.shared.CreditDetailDrawer
 import com.liomix.mikomi.feature.detail.shared.CreditsContent
+import com.liomix.mikomi.feature.detail.shared.DetailFloatingBar
+import com.liomix.mikomi.feature.detail.shared.DetailFloatingBarDefaults
 import com.liomix.mikomi.feature.detail.shared.DetailTabBar
 import com.liomix.mikomi.feature.detail.shared.OverviewContent
 
@@ -39,7 +43,8 @@ import com.liomix.mikomi.feature.detail.shared.OverviewContent
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
  * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
- * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入，右侧悬浮按钮待接入。
+ * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入。
+ * 右下角悬浮栏 [DetailFloatingBar] 承接收藏 / 播放入口，收藏反馈由页面级 [Toast] 提示。
  * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailDrawer] 承接。
  * 评论标签自带列表滚动：切到评论时整页关掉外层滚动、把剩余高度交给评论区，避免同向嵌套滚动。
  */
@@ -53,6 +58,11 @@ fun DetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val anime = state.anime
     var selectedTab by rememberSaveable { mutableStateOf(DetailTab.Overview) }
+    val toast = LocalToastState.current
+    // 悬浮按钮组离底边的距离（比页边距再抬高一档，给手势条上方留出空间）
+    val floatingBottomMargin = Theme.spacing.xxl
+    // 页面内容 / 评论列表为整组悬浮按钮让出的高度：按钮组 + 离底距离 + 一档呼吸
+    val floatingClearance = DetailFloatingBarDefaults.TotalHeight + floatingBottomMargin + Theme.spacing.lg
 
     // 标签页懒加载：首次切到对应标签才发请求
     LaunchedEffect(selectedTab) {
@@ -67,7 +77,8 @@ fun DetailScreen(
         BaseLayout(
             modifier = Modifier.fillMaxSize(),
             underStatusBar = true,
-            contentPadding = PaddingValues(bottom = Theme.spacing.xl),
+            // 底部给悬浮栏让出高度：滚到末尾时最后一项不被按钮盖住
+            contentPadding = PaddingValues(bottom = floatingClearance),
             verticalArrangement = Arrangement.Top,
             // 评论标签自己用 LazyColumn 滚动：此时关掉外层滚动，避免同向嵌套抢手势
             scrollable = selectedTab != DetailTab.Comments,
@@ -104,7 +115,9 @@ fun DetailScreen(
                             onRetry = viewModel::retryComments,
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                // 评论列表自己滚动、不吃外层底部留白，这里补上悬浮按钮组的高度
+                                .padding(bottom = floatingClearance),
                         )
                     }
                 }
@@ -137,6 +150,29 @@ fun DetailScreen(
                 }
             }
         }
+
+        if (anime != null) {
+            DetailFloatingBar(
+                isFavorite = anime.isFavorite,
+                onFavoriteChange = { favorite ->
+                    viewModel.setFavorite(anime, favorite)
+                    toast.show(if (favorite) "收藏成功" else "已取消收藏")
+                },
+                onPlayClick = {
+                    // 剧集列表还没接入：先按首集进播放页，没有剧集时以空集 id 占位
+                    onPlayEpisode(anime.id, state.episodes.firstOrNull()?.id ?: "")
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                    .padding(
+                        end = Theme.spacing.lg,
+                        bottom = floatingBottomMargin,
+                    ),
+            )
+        }
+
+        // 收藏提示由宿主统一弹在屏幕底部（二级页默认高度），不再为悬浮按钮额外抬高
 
         CreditDetailDrawer(
             state = state.creditDrawer,

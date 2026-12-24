@@ -27,13 +27,14 @@ import com.liomix.mikomi.feature.detail.shared.AniSummary
 import com.liomix.mikomi.feature.detail.shared.AniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
 import com.liomix.mikomi.feature.detail.shared.DetailTabBar
+import com.liomix.mikomi.feature.detail.shared.OverviewContent
 
 /**
  * 详情页：自绘头部 + 标签栏 + 内容区。
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
  * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [AniSummary] 自己按状态栏让位。
- * 加载时头部用同构骨架屏占位；各标签页内容与右侧悬浮按钮下一步接入。
+ * 加载时头部用同构骨架屏占位；概览内容已接入，其余标签页与右侧悬浮按钮待接入。
  */
 @Composable
 fun DetailScreen(
@@ -66,7 +67,15 @@ fun DetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = Theme.spacing.lg, end = Theme.spacing.lg, top = Theme.spacing.lg),
-                )
+                ) {
+                    when (selectedTab) {
+                        DetailTab.Overview -> OverviewContent(
+                            anime = anime,
+                            isLoading = state.isFactsLoading,
+                        )
+                        else -> Unit
+                    }
+                }
             }
 
             state.isLoading -> {

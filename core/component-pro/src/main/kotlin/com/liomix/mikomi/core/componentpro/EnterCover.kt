@@ -102,7 +102,40 @@ fun EnterCover(
     anime: Anime,
     modifier: Modifier = Modifier,
     onLoadStateChange: ((ImageLoadState) -> Unit)? = null,
-    painter: Painter? = null,
+) {
+    EnterCoverFrame(anime = anime, modifier = modifier) {
+        Image(
+            model = anime.coverImageUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+            onLoadStateChange = onLoadStateChange,
+        )
+    }
+}
+
+/** 已持有同一份 [Painter]（如详情页封面与模糊背景共用一次加载）时的入口 */
+@Composable
+fun EnterCover(
+    anime: Anime,
+    modifier: Modifier = Modifier,
+    painter: Painter,
+) {
+    EnterCoverFrame(anime = anime, modifier = modifier) {
+        Image(
+            painter = painter,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun EnterCoverFrame(
+    anime: Anime,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
     val scope = LocalEnterCoverScope.current
@@ -113,22 +146,7 @@ fun EnterCover(
             .clip(shape)
             .background(Theme.layer.card),
     ) {
-        if (painter != null) {
-            Image(
-                painter = painter,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Image(
-                model = anime.coverImageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                onLoadStateChange = onLoadStateChange,
-            )
-        }
+        content()
     }
 }
 

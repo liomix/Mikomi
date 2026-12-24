@@ -294,72 +294,72 @@ private fun AppNavigation(pageMotion: PageMotion) {
                 CompositionLocalProvider(LocalPageTransitionSettled provides pageSettled) {
                     EnterCoverLayout(modifier = Modifier.fillMaxSize()) {
                         NavHost(
-                        navController = navController,
-                        startDestination = HomeRoute,
-                        modifier = Modifier.fillMaxSize(),
-                        enterTransition = pageTransitions.enter,
-                        exitTransition = pageTransitions.exit,
-                        popEnterTransition = pageTransitions.popEnter,
-                        popExitTransition = pageTransitions.popExit,
-                    ) {
-                        homeSection(
-                            onAnimeClick = { anime ->
-                                navController.navigate(
-                                    DetailRoute(
-                                        animeId = anime.id,
-                                        previewTitle = anime.title,
-                                        previewCoverUrl = anime.coverUrl,
-                                        previewBannerUrl = anime.bannerUrl,
-                                    ),
-                                )
-                            },
-                            onPlayEpisode = { animeId, episodeId ->
-                                navController.navigate(PlayerRoute(animeId, episodeId))
-                            },
-                            onProfileClick = {
-                                navController.navigate(ProfileRoute) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                        )
-                        mapSection(
-                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                            // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
-                            onImmersiveChange = { mapImmersive = it },
-                            barVisible = showBar,
-                            onRevealBar = { barPeek = true },
-                            onBackTakenChange = { mapTakesBack = it },
-                        )
-                        profileSection(
-                            onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
-                            onOpenTheme = {
-                                navController.navigate(ThemeRoute) { launchSingleTop = true }
-                            },
-                            onOpenSettings = {
-                                navController.navigate(SettingsRoute) { launchSingleTop = true }
-                            },
-                        )
-                        detailSection(
-                            onBack = backFrom(DetailRoute),
-                            onPlayEpisode = { animeId, episodeId ->
-                                navController.navigate(PlayerRoute(animeId, episodeId))
-                            },
-                        )
-                        playerSection(onBack = backFrom(PlayerRoute))
-                        settingsSection(
-                            onBack = backFrom(SettingsRoute),
-                            onOpenTheme = {
-                                navController.navigate(ThemeRoute) { launchSingleTop = true }
-                            },
-                            onOpenHomeDisplaySetting = {
-                                navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
-                            },
-                        )
-                        themeSection(onBack = backFrom(ThemeRoute))
-                        homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
-                    }
+                            navController = navController,
+                            startDestination = HomeRoute,
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = pageTransitions.enter,
+                            exitTransition = pageTransitions.exit,
+                            popEnterTransition = pageTransitions.popEnter,
+                            popExitTransition = pageTransitions.popExit,
+                        ) {
+                            homeSection(
+                                onAnimeClick = { anime ->
+                                    navController.navigate(
+                                        DetailRoute(
+                                            animeId = anime.id,
+                                            previewTitle = anime.title,
+                                            previewCoverUrl = anime.coverUrl,
+                                            previewBannerUrl = anime.bannerUrl,
+                                        ),
+                                    )
+                                },
+                                onPlayEpisode = { animeId, episodeId ->
+                                    navController.navigate(PlayerRoute(animeId, episodeId))
+                                },
+                                onProfileClick = {
+                                    navController.navigate(ProfileRoute) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                            )
+                            mapSection(
+                                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                                // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」
+                                onImmersiveChange = { mapImmersive = it },
+                                barVisible = showBar,
+                                onRevealBar = { barPeek = true },
+                                onBackTakenChange = { mapTakesBack = it },
+                            )
+                            profileSection(
+                                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                                onOpenTheme = {
+                                    navController.navigate(ThemeRoute) { launchSingleTop = true }
+                                },
+                                onOpenSettings = {
+                                    navController.navigate(SettingsRoute) { launchSingleTop = true }
+                                },
+                            )
+                            detailSection(
+                                onBack = backFrom(DetailRoute),
+                                onPlayEpisode = { animeId, episodeId ->
+                                    navController.navigate(PlayerRoute(animeId, episodeId))
+                                },
+                            )
+                            playerSection(onBack = backFrom(PlayerRoute))
+                            settingsSection(
+                                onBack = backFrom(SettingsRoute),
+                                onOpenTheme = {
+                                    navController.navigate(ThemeRoute) { launchSingleTop = true }
+                                },
+                                onOpenHomeDisplaySetting = {
+                                    navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
+                                },
+                            )
+                            themeSection(onBack = backFrom(ThemeRoute))
+                            homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
+                        }
                     }
                 }
             },

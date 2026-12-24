@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Avatar
 import com.liomix.mikomi.core.component.Button
@@ -73,6 +74,8 @@ private const val LoadFailedDefault = "请稍后重试"
  * @param hasMore 是否还有下一页：为 true 时列表底部拼两条骨架并在滚到底时触发 [onLoadMore]
  * @param appendFailed 加载下一页是否失败：失败时底部显示重试，不自动继续拉取
  * @param onLoadMore 滚到列表底部时触发加载下一页
+ * @param bottomContentPadding 列表内容底部留白：默认页面边距；页面底部有悬浮按钮等浮层时传更大的值，
+ *   让最后一条能滚到浮层上方，同时列表视口本身不必被压缩
  */
 @Composable
 fun CommentList(
@@ -85,6 +88,7 @@ fun CommentList(
     hasMore: Boolean = false,
     appendFailed: Boolean = false,
     onLoadMore: () -> Unit = {},
+    bottomContentPadding: Dp = Theme.spacing.lg,
 ) {
     when {
         isLoading -> CommentListSkeleton(modifier = modifier)
@@ -112,7 +116,7 @@ fun CommentList(
                 start = Theme.spacing.lg,
                 end = Theme.spacing.lg,
                 top = Theme.spacing.md,
-                bottom = Theme.spacing.lg,
+                bottom = bottomContentPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
         ) {

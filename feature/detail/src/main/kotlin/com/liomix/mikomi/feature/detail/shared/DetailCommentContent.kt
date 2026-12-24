@@ -2,8 +2,10 @@ package com.liomix.mikomi.feature.detail.shared
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import com.liomix.mikomi.core.componentpro.CommentList
 import com.liomix.mikomi.feature.detail.DetailCommentsUiState
+import com.liomix.mikomi.core.theme.Theme
 
 /**
  * 详情页「评论」标签的内容区：番剧短评列表，显示直接用 ③ 的 [CommentList]。
@@ -14,6 +16,7 @@ import com.liomix.mikomi.feature.detail.DetailCommentsUiState
  * @param state 评论区加载状态
  * @param onLoadMore 滚动到底触发下一页
  * @param onRetry 首屏加载失败后的重试
+ * @param bottomContentPadding 列表内容底部留白：详情页有右下角悬浮按钮，传入让位高度
  */
 @Composable
 internal fun DetailCommentContent(
@@ -21,6 +24,7 @@ internal fun DetailCommentContent(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = Theme.spacing.lg,
 ) {
     when (state) {
         DetailCommentsUiState.Idle,
@@ -44,6 +48,7 @@ internal fun DetailCommentContent(
             hasMore = state.hasMore,
             appendFailed = state.appendFailed,
             onLoadMore = onLoadMore,
+            bottomContentPadding = bottomContentPadding,
         )
     }
 }

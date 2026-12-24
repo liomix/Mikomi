@@ -60,8 +60,11 @@ fun DetailScreen(
     val toast = LocalToastState.current
     // 悬浮按钮组离底边的距离（比页边距再抬高一档，给手势条上方留出空间）
     val floatingBottomMargin = Theme.spacing.xxl
-    // 页面内容 / 评论列表为整组悬浮按钮让出的高度：按钮组 + 离底距离 + 一档呼吸
+    // 页面内容为整组悬浮按钮让出的高度：按钮组 + 离底距离 + 一档呼吸
     val floatingClearance = DetailFloatingBarDefaults.TotalHeight + floatingBottomMargin + Theme.spacing.lg
+    // 评论标签是自带滚动的 LazyColumn：外层底部留白会把它的视口截短一截，
+    // 改为不占外层 padding，让列表铺到屏幕底部，让位交给列表自己的 contentPadding
+    val isCommentsTab = selectedTab == DetailTab.Comments
 
     // 标签页懒加载：首次切到对应标签才发请求
     LaunchedEffect(selectedTab) {
@@ -76,8 +79,10 @@ fun DetailScreen(
         BaseLayout(
             modifier = Modifier.fillMaxSize(),
             underStatusBar = true,
-            // 底部给悬浮栏让出高度：滚到末尾时最后一项不被按钮盖住
-            contentPadding = PaddingValues(bottom = floatingClearance),
+            // 底部给悬浮按钮让出高度：滚到末尾时最后一项不被按钮盖住；评论列表例外，见上面注释
+            contentPadding = PaddingValues(
+                bottom = if (isCommentsTab) Theme.spacing.none else floatingClearance,
+            ),
             verticalArrangement = Arrangement.Top,
             // 评论标签自己用 LazyColumn 滚动：此时关掉外层滚动，避免同向嵌套抢手势
             scrollable = selectedTab != DetailTab.Comments,
@@ -126,9 +131,9 @@ fun DetailScreen(
                             onRetry = viewModel::retryComments,
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth()
-                                // 评论列表自己滚动、不吃外层底部留白，这里补上悬浮按钮组的高度
-                                .padding(bottom = floatingClearance),
+                                .fillMaxWidth(),
+                            // 让位放进列表内容底部：视口铺到底，最后一条仍能滚到悬浮按钮上方
+                            bottomContentPadding = floatingClearance,
                         )
                     }
                 }

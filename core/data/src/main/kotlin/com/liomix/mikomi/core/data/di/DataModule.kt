@@ -5,11 +5,15 @@ import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
+import com.liomix.mikomi.core.data.repository.VideoSourceRepository
+import com.liomix.mikomi.core.data.repository.VideoStreamRepository
 import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.VideoSourceRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.VideoStreamRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -49,4 +53,16 @@ abstract class DataModule {
     abstract fun bindHomeCarouselRepository(
         impl: HomeCarouselRepositoryImpl,
     ): HomeCarouselRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVideoSourceRepository(
+        impl: VideoSourceRepositoryImpl,
+    ): VideoSourceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVideoStreamRepository(
+        impl: VideoStreamRepositoryImpl,
+    ): com.liomix.mikomi.core.data.repository.VideoStreamRepository
 }

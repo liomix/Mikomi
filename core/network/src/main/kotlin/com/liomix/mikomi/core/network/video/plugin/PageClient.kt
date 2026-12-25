@@ -103,6 +103,9 @@ class PageClient(baseClient: OkHttpClient) {
         }
     }
 
+    /** 当前会话里对 [url] 有效的 `Cookie` 头；WebView 嗅探候选没带 Cookie 时作兜底 */
+    fun sessionCookieFor(url: String): String? = cookieJar.headerFor(url)
+
     /** 会话 Cookie 合入请求头：同名键先移除，避免与调用方传入的 Cookie 重复 */
     private fun Map<String, String>.withSessionCookie(url: String): Map<String, String> {
         val cookie = cookieJar.headerFor(url) ?: return this

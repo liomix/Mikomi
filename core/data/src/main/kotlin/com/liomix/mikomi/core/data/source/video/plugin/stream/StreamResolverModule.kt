@@ -1,0 +1,27 @@
+package com.liomix.mikomi.core.data.source.video.plugin.stream
+
+import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.Dm84StreamResolver
+import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.SefunStreamResolver
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+
+/** 把内置站点 resolver 收集进 [StreamResolverRegistry]；新增站点在这里加一行绑定 */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class StreamResolverModule {
+
+    @Binds
+    @IntoSet
+    abstract fun bindDm84(impl: Dm84StreamResolver): StreamResolver
+
+    @Binds
+    @IntoSet
+    abstract fun bindSefun(impl: SefunStreamResolver): StreamResolver
+
+    @Binds
+    @IntoSet
+    abstract fun bindGeneric(impl: GenericStreamResolver): StreamResolver
+}

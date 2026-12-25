@@ -10,8 +10,11 @@ enum class VideoFailureReason {
     /** 规则本身不能用：JSON 坏了、缺字段、XPath 写错 */
     RuleBroken,
 
-    /** 规则声明的 engineId 没有对应的内置出流器 */
+    /** 规则声明的 engineId 或 API 源没有对应的内置实现 */
     UnsupportedEngine,
+
+    /** 按 sourceId 找不到已安装的源（已被删除或从未存在） */
+    SourceNotFound,
 
     /** 连不上：DNS、超时、被墙、TLS 失败 */
     NetworkError,

@@ -1,0 +1,137 @@
+package com.liomix.mikomi.core.network.video.plugin
+
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * 页面 `fetchPage` 收到非 2xx 状态码时抛出。数据层据此把失败归为 HttpError 而不是 NetworkError。
+ */
+class HttpStatusException(
+    val statusCode: Int,
+    val url: String,
+) : IOException("HTTP $statusCode: $url")
+
+/**
+ * 插件源的原始 HTTP 入口：抓页面与探流共用同一份会话 Cookie，其余什么都不决定。
+ *
+ * 两条路各用一个派生客户端（共享连接池与 CookieJar）：
+ * - 抓页 callTimeout 15s：站点多在墙外，默认超时叠上重定向能拖到半分钟；
+ * - 探流 callTimeout 10s：只为看一眼响应头与开头 2KB，不该让出流卡在慢 CDN 上。
+ *
+ * 请求头完全由调用方传入（PlaybackHeaders 唯一构造点），这里不补 UA / Referer / Accept；
+ * 只有探流会临时加 Range（416 时去掉 Range 重试一次），它不进返回的 requestHeaders。
+ */
+class PageClient(baseClient: OkHttpClient) {
+
+    private val cookieJar = PageCookieJar()
+
+    private val pageClient: OkHttpClient = baseClient.newBuilder()
+        .callTimeout(PAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .cookieJar(cookieJar)
+        .build()
+
+    private val probeClient: OkHttpClient = baseClient.newBuilder()
+        .callTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .cookieJar(cookieJar)
+        .build()
+
+    /**
+     * 抓一个页面，返回响应体字符串；非 2xx 抛 [HttpStatusException]，网络错误抛 [IOException]。
+     */
+    suspend fun fetchPage(request: PageRequest): String = withContext(Dispatchers.IO) {
+        val httpRequest = Request.Builder()
+            .url(request.url)
+            .apply { request.headers.forEach { (name, value) -> header(name, value) } }
+            .get()
+            .build()
+        pageClient.newCall(httpRequest).execute().use { response ->
+            if (!response.isSuccessful) throw HttpStatusException(response.code, request.url)
+            response.body.string()
+        }
+    }
+
+    /**
+     * 探一次流地址：带 `Range` 只读开头 2KB，不为了验证下载整部片子。
+     *
+     * 部分服务器不认 Range 返回 416：去掉 Range 重试一次，仍由调用方按状态码判定；
+     * 其余状态码原样返回（200 / 206 视为成功）。网络错误抛 [IOException]。
+     *
+     * @param url 流地址
+     * @param headers 基础请求头（UA / Referer 等）；会话 Cookie 会自动合入
+     */
+    suspend fun probeStream(url: String, headers: Map<String, String>): StreamProbeResult =
+        withContext(Dispatchers.IO) {
+            val effectiveHeaders = headers.withSessionCookie(url)
+            val first = executeProbe(url, effectiveHeaders, includeRange = true)
+            if (first.statusCode == HTTP_RANGE_NOT_SATISFIABLE) {
+                executeProbe(url, effectiveHeaders, includeRange = false)
+            } else {
+                first
+            }
+        }
+
+    private fun executeProbe(
+        url: String,
+        headers: Map<String, String>,
+        includeRange: Boolean,
+    ): StreamProbeResult {
+        val httpRequest = Request.Builder()
+            .url(url)
+            .apply {
+                headers.forEach { (name, value) -> header(name, value) }
+                if (includeRange) header("Range", "bytes=0-${PROBE_BYTES - 1}")
+            }
+            .get()
+            .build()
+        probeClient.newCall(httpRequest).execute().use { response ->
+            val sample = if (response.isSuccessful) readHead(response.body.byteStream()) else ""
+            return StreamProbeResult(
+                statusCode = response.code,
+                contentType = response.header("Content-Type"),
+                sample = sample,
+                requestHeaders = headers,
+            )
+        }
+    }
+
+    /** 会话 Cookie 合入请求头：同名键先移除，避免与调用方传入的 Cookie 重复 */
+    private fun Map<String, String>.withSessionCookie(url: String): Map<String, String> {
+        val cookie = cookieJar.headerFor(url) ?: return this
+        return buildMap {
+            forEach { (name, value) ->
+                if (!name.equals("Cookie", ignoreCase = true)) put(name, value)
+            }
+            put("Cookie", cookie)
+        }
+    }
+
+    /** 读响应体开头固定字节数；服务器不支持 Range 时会一直读，所以自己封顶 */
+    private fun readHead(input: InputStream): String {
+        val buffer = ByteArray(PROBE_BYTES)
+        var total = 0
+        input.use { stream ->
+            while (total < buffer.size) {
+                val read = stream.read(buffer, total, buffer.size - total)
+                if (read <= 0) break
+                total += read
+            }
+        }
+        return String(buffer, 0, total, Charsets.ISO_8859_1)
+    }
+
+    private companion object {
+        const val PAGE_TIMEOUT_SECONDS = 15L
+        const val PROBE_TIMEOUT_SECONDS = 10L
+        const val PROBE_BYTES = 2048
+        const val HTTP_RANGE_NOT_SATISFIABLE = 416
+    }
+}

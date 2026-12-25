@@ -11,6 +11,7 @@ import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.dao.WatchProgressDao
+import com.liomix.mikomi.core.database.dao.VideoSourceDao
 import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
 import com.liomix.mikomi.core.database.entity.AnimeEntity
 import com.liomix.mikomi.core.database.entity.CarouselEntity
@@ -18,6 +19,7 @@ import com.liomix.mikomi.core.database.entity.EpisodeEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
 import com.liomix.mikomi.core.database.entity.WatchProgressEntity
+import com.liomix.mikomi.core.database.entity.VideoSourceEntity
 
 @Database(
     entities = [
@@ -28,8 +30,9 @@ import com.liomix.mikomi.core.database.entity.WatchProgressEntity
         HomeAniSectionEntity::class,
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
+        VideoSourceEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -45,6 +48,8 @@ abstract class MikomiDatabase : RoomDatabase() {
     abstract fun homeAniSectionDao(): HomeAniSectionDao
 
     abstract fun carouselDao(): CarouselDao
+
+    abstract fun videoSourceDao(): VideoSourceDao
 
     companion object {
         /**
@@ -162,6 +167,23 @@ abstract class MikomiDatabase : RoomDatabase() {
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `anime` ADD COLUMN `ratingCount` INTEGER")
+            }
+        }
+
+        /**
+         * 8 → 9：新增已安装视频源表。
+         * 只建新表；首次启动由数据层从随包 assets 播种，旧数据不受影响。
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `video_source` " +
+                        "(`id` TEXT NOT NULL, `kind` TEXT NOT NULL DEFAULT 'Plugin', " +
+                        "`name` TEXT NOT NULL, `engineId` TEXT NOT NULL, " +
+                        "`version` INTEGER NOT NULL, `baseUrl` TEXT NOT NULL, `json` TEXT NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                        "`builtIn` INTEGER NOT NULL, `edited` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
             }
         }
     }

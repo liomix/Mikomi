@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -90,6 +91,16 @@ class PlaybackController internal constructor(context: Context) {
     internal val exoPlayer: ExoPlayer = ExoPlayer.Builder(appContext)
         // 走系统音频焦点：别的应用在放音乐时让路，本机拿到焦点后再出声
         .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    MIN_BUFFER_MS,
+                    MAX_BUFFER_MS,
+                    BUFFER_FOR_PLAYBACK_MS,
+                    BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                )
+                .build(),
+        )
         .build()
 
     private val _state = MutableStateFlow(PlaybackState())
@@ -276,6 +287,16 @@ class PlaybackController internal constructor(context: Context) {
 
         /** 流地址普遍在墙外，给 20 秒；再久用户也在等首帧，不如早点报错。 */
         private const val STREAM_TIMEOUT_MS = 20_000
+
+        /**
+         * 缓冲水位：Media3 默认 min = max = 50s，长番里进度条上的已缓冲段只有约 3%，
+         * 播放时它跟着滑块一起走、暂停后也已经顶满不再变化，看起来像“没动”。
+         * 放宽到最低 20s、最多预取 3 分钟：进度条能明显看到缓冲越走越远，暂停也会继续缓冲。
+         */
+        private const val MIN_BUFFER_MS = 20_000
+        private const val MAX_BUFFER_MS = 180_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 1_000
+        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
 
         private const val EVENT_BUFFER_CAPACITY = 4
     }

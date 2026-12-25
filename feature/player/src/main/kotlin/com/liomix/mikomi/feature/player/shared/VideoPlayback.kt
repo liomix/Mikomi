@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -587,8 +588,9 @@ private fun PlaybackSeekBar(
             cap = StrokeCap.Round,
         )
         if (bufferedX > thumbX) {
+            // 已缓冲段比主色浅一档（向白混合），纯半透明主色在黑色画面上会暗得几乎看不见
             drawLine(
-                color = activeColor.copy(alpha = 0.38f),
+                color = lerp(activeColor, Color.White, 0.45f),
                 start = Offset(thumbX, centerY),
                 end = Offset(bufferedX, centerY),
                 strokeWidth = SeekBarTrackHeight.toPx(),

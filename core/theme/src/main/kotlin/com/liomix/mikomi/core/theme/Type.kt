@@ -30,3 +30,17 @@ internal val defaultTypography = Typography().run {
         ),
     )
 }
+
+/**
+ * 画面上的主标题（全屏播放顶栏番名）：19sp / 25sp 行高 / SemiBold。
+ *
+ * Material 字阶在 titleMedium（16）与 titleLarge（22）之间没有 19 这一档，
+ * 横屏顶栏定稿字号就是 19sp —— 作为正式令牌固定，不在使用处临时 copy。
+ */
+val MediaTitleStyle = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 19.sp,
+    lineHeight = 25.sp,
+    letterSpacing = 0.sp,
+)

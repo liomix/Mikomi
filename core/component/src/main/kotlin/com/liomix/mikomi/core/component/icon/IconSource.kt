@@ -9,15 +9,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import io.github.lyxnx.compose.ui.tablericons.TablerIcons
-import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
+import io.github.lyxnx.compose.ui.tablericons.outline.AdjustmentsHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.ArrowsSort
+import io.github.lyxnx.compose.ui.tablericons.outline.AspectRatio
 import io.github.lyxnx.compose.ui.tablericons.outline.BlendMode
+import io.github.lyxnx.compose.ui.tablericons.outline.CameraStar
+import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
 import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
 import io.github.lyxnx.compose.ui.tablericons.outline.DotsVertical
+import io.github.lyxnx.compose.ui.tablericons.outline.Gauge
+import io.github.lyxnx.compose.ui.tablericons.outline.LayoutGrid
+import io.github.lyxnx.compose.ui.tablericons.outline.Lock
+import io.github.lyxnx.compose.ui.tablericons.outline.LockOpen
 import io.github.lyxnx.compose.ui.tablericons.outline.Maximize
 import io.github.lyxnx.compose.ui.tablericons.outline.Minimize
+import io.github.lyxnx.compose.ui.tablericons.outline.PlayerTrackNext
+import io.github.lyxnx.compose.ui.tablericons.outline.PlayerTrackPrev
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPause as FilledPlayerPause
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPlay as FilledPlayerPlay
 import io.github.lyxnx.compose.ui.tablericons.outline.CirclePlay
@@ -105,6 +114,18 @@ object IconSource {
     val Pause: ImageVector by lazy { TablerIcons.Filled.FilledPlayerPause }
     val Fullscreen: ImageVector by lazy { TablerIcons.Outline.Maximize }
     val ExitFullscreen: ImageVector by lazy { TablerIcons.Outline.Minimize }
+
+    // 全屏播放控件：上一集 / 下一集 / 截屏 / 锁定 / 倍速 / 填充 / 选集 / 弹幕设置
+    val PreviousEpisode: ImageVector by lazy { TablerIcons.Outline.PlayerTrackPrev }
+    val NextEpisode: ImageVector by lazy { TablerIcons.Outline.PlayerTrackNext }
+    /** 截屏：相机 + 星（camera-star） */
+    val Screenshot: ImageVector by lazy { TablerIcons.Outline.CameraStar }
+    val Lock: ImageVector by lazy { TablerIcons.Outline.Lock }
+    val Unlock: ImageVector by lazy { TablerIcons.Outline.LockOpen }
+    val Speed: ImageVector by lazy { TablerIcons.Outline.Gauge }
+    val Fill: ImageVector by lazy { TablerIcons.Outline.AspectRatio }
+    val Episodes: ImageVector by lazy { TablerIcons.Outline.LayoutGrid }
+    val DanmakuSettings: ImageVector by lazy { TablerIcons.Outline.AdjustmentsHorizontal }
 
     // ---- 弹幕图标（来源：参考项目 Dart-Mikomi 的 danmaku_{on,off}.svg，非 Material/Tabler）----
     // 几何按原 svg 的 pathData 直搬；双路径必须用 EvenOdd 才能挖出气泡里的小字，别改成 NonZero。

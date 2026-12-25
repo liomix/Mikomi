@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,34 +18,49 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.theme.GlassKind
+import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
-/** 标签的两种用途：只读展示，或可点选 */
+/**
+ * 标签的三种形态：
+ * - [Display]：只读展示；
+ * - [Selectable]：可点选；
+ * - [Glass]：压在视频 / 图片上的模拟毛玻璃只读标签（固定深色玻璃底 + 白色内容）。
+ */
 enum class TagStyle {
     Display,
     Selectable,
+    Glass,
 }
+
+/** 玻璃标签的底色：压在不透控的画面（视频 / 封面）上，固定黑玻璃，不随日 / 夜翻转 */
+private val GlassTagColor: () -> Color = { Color.Black }
 
 /**
  * 标签：全 App 唯一的标签入口，外形与语义由 [style] 显式选择。
  * - [TagStyle.Display]：只读胶囊，`surfaceVariant` + `onSurfaceVariant`；可只给图标（如弹幕胶囊）；
- * - [TagStyle.Selectable]：可点选（`Role.RadioButton`），最小触控高度取主题下限，可带前导图标。
+ * - [TagStyle.Selectable]：可点选（`Role.RadioButton`），最小触控高度取主题下限，可带前导图标；
+ * - [TagStyle.Glass]：只读、圆形模拟毛玻璃胶囊，复用 [Glass] 的浮层档（恒定透明度，不跟设置）：
+ *   底色固定黑、内容固定白，不随日 / 夜主题翻转 —— 它压在视频 / 图片上，对比度不能看主题脸色；
+ *   行为同样由调用方通过 modifier 显式附加（如无波纹点击），默认按最小触控尺寸（24 图标 + 四边 md）。
  *
  * 需要在胶囊内给某一段文字单独上色时，用接收 [AnnotatedString] 的重载。
  *
  * @param text 标签文字；只放图标时可不传（此时 [icon] 必传）
- * @param style 用途：展示或可点选；可点选时必须传 [onClick]
+ * @param style 形态：展示 / 可点选 / 模拟毛玻璃；可点选时必须传 [onClick]
  * @param icon 可选前导图标
- * @param iconSize 图标档位；不传按语义取默认（展示 Small / 可点选 Medium），纯图标胶囊可显式放大
+ * @param iconSize 图标档位；不传按形态取默认（展示 Small / 可点选 Medium / 毛玻璃 Large）
  * @param iconModifier 图标的额外修饰（如旋转动画）：只作用于图标本身，不带着胶囊一起转
- * @param contentPadding 胶囊内边距；不传用默认（横向 md / 纵向 sm），紧凑图标胶囊可显式收窄
+ * @param contentPadding 胶囊内边距；不传用默认（展示与可点选为横向 md / 纵向 sm，毛玻璃为四边 md）
  * @param selected 是否选中（仅 [TagStyle.Selectable]）
  * @param onClick 点击回调（仅 [TagStyle.Selectable]）
  */
@@ -113,6 +129,7 @@ private fun TagContent(
 ) {
     require(label != null || icon != null) { "Tag 至少要有文字或图标" }
     val selectable = style == TagStyle.Selectable
+    val glass = style == TagStyle.Glass
     if (selectable) {
         requireNotNull(onClick) { "TagStyle.Selectable 必须传 onClick" }
     } else {
@@ -120,9 +137,14 @@ private fun TagContent(
     }
 
     val scheme = MaterialTheme.colorScheme
-    val shape = if (selectable) MaterialTheme.shapes.medium else MaterialTheme.shapes.small
+    val shape = when (style) {
+        TagStyle.Selectable -> MaterialTheme.shapes.medium
+        TagStyle.Display -> MaterialTheme.shapes.small
+        TagStyle.Glass -> CircleShape
+    }
     val background by animateColorAsState(
         targetValue = when {
+            glass -> Color.Transparent
             !selectable -> scheme.surfaceVariant
             selected -> scheme.primaryContainer
             else -> scheme.surfaceContainerHigh
@@ -131,27 +153,38 @@ private fun TagContent(
         label = "tag-background",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selectable && selected) {
-            scheme.onPrimaryContainer
-        } else {
-            scheme.onSurfaceVariant
+        targetValue = when {
+            glass -> Color.White
+            selectable && selected -> scheme.onPrimaryContainer
+            else -> scheme.onSurfaceVariant
         },
         animationSpec = tween(Theme.motion.quickMs),
         label = "tag-content",
     )
-    val padding = contentPadding ?: PaddingValues(
-        horizontal = Theme.spacing.md,
-        vertical = Theme.spacing.sm,
-    )
+    val padding = contentPadding ?: if (glass) {
+        PaddingValues(Theme.spacing.md)
+    } else {
+        PaddingValues(
+            horizontal = Theme.spacing.md,
+            vertical = Theme.spacing.sm,
+        )
+    }
     val click = onClick ?: {}
 
     Box(
         modifier = modifier
             .then(
-                if (selectable) Modifier.heightIn(min = Theme.dimension.minTouchTarget) else Modifier,
+                if (selectable || glass) Modifier.heightIn(min = Theme.dimension.minTouchTarget) else Modifier,
             )
-            .clip(shape)
-            .background(background)
+            .then(
+                if (glass) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(background)
+                },
+            )
             .then(
                 if (selectable) {
                     Modifier.selectable(
@@ -162,11 +195,21 @@ private fun TagContent(
                 } else {
                     Modifier
                 },
-            )
-            .padding(padding),
+            ),
         contentAlignment = Alignment.Center,
     ) {
+        if (glass) {
+            // 唯一玻璃入口画的模拟毛玻璃：浮层档恒定透明度，底色与内容在 Tag 层固定
+            Glass(
+                role = GlassRole.Overlay,
+                kind = GlassKind.Simulated,
+                shape = shape,
+                color = GlassTagColor,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         Row(
+            modifier = Modifier.padding(padding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(
                 if (selectable) Theme.spacing.sm else Theme.spacing.xs,
@@ -177,7 +220,11 @@ private fun TagContent(
                     source = icon,
                     contentDescription = null,
                     modifier = iconModifier,
-                    size = iconSize ?: if (selectable) IconSize.Medium else IconSize.Small,
+                    size = iconSize ?: when (style) {
+                        TagStyle.Selectable -> IconSize.Medium
+                        TagStyle.Display -> IconSize.Small
+                        TagStyle.Glass -> IconSize.Large
+                    },
                     tint = contentColor,
                 )
             }

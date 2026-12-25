@@ -292,12 +292,27 @@ class PlayerViewModel @Inject constructor(
 
     /** 点某一集：切高亮并把这一集的地址交给出流 */
     fun onEpisodeClick(episode: EpisodeItem) {
+        playEpisodeAt(episode.number)
+    }
+
+    /** 全屏「上一集」：首集时不在范围里，直接忽略 */
+    fun onPreviousEpisode() {
+        playEpisodeAt(currentEpisodeNumber - 1)
+    }
+
+    /** 全屏「下一集」：末集时不在范围里，直接忽略 */
+    fun onNextEpisode() {
+        playEpisodeAt(currentEpisodeNumber + 1)
+    }
+
+    /** 切到指定集号并出流：集号越界忽略，切集从 0 重新开始（不继承上一集的续播位置） */
+    private fun playEpisodeAt(episodeNumber: Int) {
         val line = currentLine ?: return
-        val target = line.episodes.firstOrNull { it.url == episode.id } ?: return
-        currentEpisodeNumber = episode.number
+        val target = line.episodes.getOrNull(episodeNumber - 1) ?: return
+        currentEpisodeNumber = episodeNumber
         pendingStartPositionMs = 0L
         _uiState.update {
-            it.copy(selectedEpisodeId = episode.id, currentEpisodeNumber = episode.number)
+            it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
         }
         playEpisode(target.url, line.name)
     }

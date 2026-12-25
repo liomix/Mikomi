@@ -19,7 +19,13 @@ data class DetailRoute(
 )
 
 fun NavGraphBuilder.detailSection(
-    onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
+    onPlayEpisode: (
+        animeId: String,
+        episodeId: String,
+        episodeNumber: Int,
+        sourceId: String,
+        lineName: String,
+    ) -> Unit,
 ) {
     composable<DetailRoute> {
         EnterCoverHost(animatedVisibilityScope = this) {

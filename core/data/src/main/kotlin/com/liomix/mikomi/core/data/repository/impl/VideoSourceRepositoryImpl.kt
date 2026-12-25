@@ -15,6 +15,7 @@ import com.liomix.mikomi.core.model.video.VideoSource
 import com.liomix.mikomi.core.model.video.VideoSourceException
 import com.liomix.mikomi.core.model.video.VideoSourceKind
 import javax.inject.Inject
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -30,6 +31,9 @@ class VideoSourceRepositoryImpl @Inject constructor(
     private val hintCache: StreamHintCache,
 ) : VideoSourceRepository {
 
+    /** 探源结果的会话内缓存：详情抽屉探测一次，播放页复用；源集合变化时清空 */
+    private val probeCache = ConcurrentHashMap<String, List<SourceProbe>>()
+
     override fun observeSources(): Flow<List<VideoSource>> = store.observeSources()
 
     override suspend fun search(sourceId: String, keyword: String): List<VideoSearchHit> {
@@ -42,14 +46,20 @@ class VideoSourceRepositoryImpl @Inject constructor(
         return gatewayOf(source).episodes(source, detailUrl)
     }
 
-    override suspend fun probe(keyword: String): List<SourceProbe> = coroutineScope {
-        val sources = store.allSources().filter { it.enabled }
-        val limiter = Semaphore(3)
-        sources.map { source ->
-            async {
-                limiter.withPermit { gatewayOf(source).probe(source, keyword) }
-            }
-        }.awaitAll()
+    override suspend fun probe(keyword: String, forceRefresh: Boolean): List<SourceProbe> {
+        val key = keyword.trim().lowercase()
+        if (!forceRefresh) probeCache[key]?.let { return it }
+        val result = coroutineScope {
+            val sources = store.allSources().filter { it.enabled }
+            val limiter = Semaphore(3)
+            sources.map { source ->
+                async {
+                    limiter.withPermit { gatewayOf(source).probe(source, keyword) }
+                }
+            }.awaitAll()
+        }
+        probeCache[key] = result
+        return result
     }
 
     override suspend fun probe(sourceId: String, keyword: String): SourceProbe {
@@ -60,15 +70,18 @@ class VideoSourceRepositoryImpl @Inject constructor(
     override suspend fun setEnabled(sourceId: String, enabled: Boolean) {
         store.setEnabled(sourceId, enabled)
         invalidateCaches(sourceId)
+        probeCache.clear()
     }
 
     override suspend fun delete(sourceId: String) {
         store.delete(sourceId)
         invalidateCaches(sourceId)
+        probeCache.clear()
     }
 
     override suspend fun reorder(sourceIds: List<String>) {
         store.reorder(sourceIds)
+        probeCache.clear()
     }
 
     private suspend fun requireSource(sourceId: String): VideoSource =

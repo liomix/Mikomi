@@ -5,14 +5,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
+import com.liomix.mikomi.core.componentpro.PlaybackPickerState
+import com.liomix.mikomi.core.componentpro.withProbes
 import com.liomix.mikomi.core.data.repository.AniCommentRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
+import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.model.video.SourceProbe
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +41,7 @@ class DetailViewModel @Inject constructor(
     private val detailOverviewRepository: DetailOverviewRepository,
     private val detailCreditsRepository: DetailCreditsRepository,
     private val aniCommentRepository: AniCommentRepository,
+    private val videoSourceRepository: VideoSourceRepository,
 ) : ViewModel() {
 
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
@@ -70,9 +76,14 @@ class DetailViewModel @Inject constructor(
     private var commentsJob: Job? = null
     private var commentsNextOffset = 0
 
+    /** 播放选择抽屉：点播放才探源；探源失败只在抽屉里呈现，不影响详情其他内容 */
+    private val playbackPicker = MutableStateFlow(PlaybackPickerState())
+    private var probeJob: Job? = null
+
     /** 角色列表 / 抽屉 / 评论三路先合一，再与摘要等合成：combine 最多直接接五路 */
-    private val tabsUi = combine(creditsLoad, creditDrawer, commentsState) { load, drawer, comments ->
-        TabsUi(load, drawer, comments)
+    private val tabsUi = combine(creditsLoad, creditDrawer, commentsState, playbackPicker) {
+            load, drawer, comments, picker ->
+        TabsUi(load, drawer, comments, picker)
     }
 
     val uiState: StateFlow<DetailUiState> = combine(
@@ -98,6 +109,7 @@ class DetailViewModel @Inject constructor(
             creditsError = creditsError,
             creditDrawer = tabsUi.drawer,
             comments = tabsUi.comments,
+            playbackPicker = tabsUi.playbackPicker,
             // 只认「没有本地缓存」的失败：预览数据撑住头部时也要把失败原因交给概览区展示重试
             errorMessage = if (anime == null) error else null,
         )
@@ -278,6 +290,64 @@ class DetailViewModel @Inject constructor(
         if (creditTarget == target) creditDrawer.update(update)
     }
 
+    /** 点播放：打开选择抽屉并探测全部启用源（结果有会话缓存，切回来不重复打网络） */
+    fun openPlaybackPicker() {
+        val anime = uiState.value.anime ?: return
+        if (playbackPicker.value.visible) return
+        playbackPicker.update { it.copy(visible = true, errorMessage = null) }
+        probeSources(anime.keyword(), forceRefresh = false)
+    }
+
+    fun dismissPlaybackPicker() {
+        probeJob?.cancel()
+        playbackPicker.update { it.copy(visible = false, isLoading = false) }
+    }
+
+    fun selectPlaybackSource(sourceId: String) {
+        playbackPicker.update { current ->
+            val source = current.probes
+                .filterIsInstance<SourceProbe.Ready>()
+                .firstOrNull { it.sourceId == sourceId } ?: return@update current
+            current.copy(
+                selectedSourceId = sourceId,
+                selectedLineName = source.lines.firstOrNull()?.name,
+            )
+        }
+    }
+
+    fun selectPlaybackLine(sourceId: String, lineName: String) {
+        playbackPicker.update { current ->
+            val source = current.probes
+                .filterIsInstance<SourceProbe.Ready>()
+                .firstOrNull { it.sourceId == sourceId } ?: return@update current
+            if (source.lines.none { it.name == lineName }) return@update current
+            current.copy(selectedSourceId = sourceId, selectedLineName = lineName)
+        }
+    }
+
+    fun retryPlaybackPicker() {
+        val anime = uiState.value.anime ?: return
+        probeSources(anime.keyword(), forceRefresh = true)
+    }
+
+    private fun probeSources(keyword: String, forceRefresh: Boolean) {
+        if (keyword.isBlank()) return
+        if (probeJob?.isActive == true) return
+        playbackPicker.update { it.copy(isLoading = true, errorMessage = null) }
+        probeJob = viewModelScope.launch {
+            try {
+                val probes = videoSourceRepository.probe(keyword, forceRefresh)
+                playbackPicker.update { current -> current.withProbes(probes) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                playbackPicker.update {
+                    it.copy(isLoading = false, errorMessage = e.message ?: "探测失败")
+                }
+            }
+        }
+    }
+
     /** 收藏 / 取消收藏：只写本地标记，界面通过基础数据流收到新值 */
     fun setFavorite(anime: Anime, favorite: Boolean) {
         viewModelScope.launch {
@@ -322,9 +392,13 @@ private data class CreditTarget(
     val kind: CreditKind,
 )
 
-/** 角色列表进度 / 抽屉 / 评论区三路合并后的中间状态，用于少接 combine 的路数 */
+/** 角色列表进度 / 抽屉 / 评论区 / 播放选择抽屉合并后的中间状态，用于少接 combine 的路数 */
 private data class TabsUi(
     val load: CreditsLoad,
     val drawer: CreditDrawerUiState,
     val comments: DetailCommentsUiState,
+    val playbackPicker: PlaybackPickerState,
 )
+
+/** 探源用番名：优先展示名，空时回退原名 */
+private fun Anime.keyword(): String = title.ifBlank { originalTitle.orEmpty() }

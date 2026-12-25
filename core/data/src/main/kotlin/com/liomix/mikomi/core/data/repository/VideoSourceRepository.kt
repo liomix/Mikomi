@@ -22,8 +22,11 @@ interface VideoSourceRepository {
     /** 取一部片的线路；没有剧集时抛 VideoSourceException(NoEpisodes) */
     suspend fun episodes(sourceId: String, detailUrl: String): List<VideoLine>
 
-    /** 并发探测全部启用源（限流），结果顺序与已安装顺序一致 */
-    suspend fun probe(keyword: String): List<SourceProbe>
+    /**
+     * 并发探测全部启用源（限流），结果顺序与已安装顺序一致。
+     * 结果按归一化关键词做会话内缓存：详情抽屉探完，播放页直接复用；重试传 [forceRefresh] = true。
+     */
+    suspend fun probe(keyword: String, forceRefresh: Boolean = false): List<SourceProbe>
 
     /** 探测单个指定源 */
     suspend fun probe(sourceId: String, keyword: String): SourceProbe

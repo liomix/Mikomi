@@ -1,5 +1,6 @@
 package com.liomix.mikomi.feature.player
 
+import com.liomix.mikomi.core.componentpro.PlaybackPickerState
 import com.liomix.mikomi.feature.player.shared.PlayerTab
 
 /**
@@ -19,6 +20,14 @@ data class PlayerUiState(
     val episodes: List<EpisodeItem> = emptyList(),
     val selectedEpisodeId: String? = null,
     val order: EpisodeOrder = EpisodeOrder.Ascending,
+    /** 当前正在播 / 选中的集号（1 起）：换源后仍用它定位同一集 */
+    val currentEpisodeNumber: Int = 1,
+    /** 网页换源抽屉（与详情页共用同一份 PlaybackPickerState / 组件） */
+    val playbackPicker: PlaybackPickerState = PlaybackPickerState(),
+    /** 正在出流 / 探测播放地址（用于禁用重复点击与提示） */
+    val isResolving: Boolean = false,
+    /** 一次性的播放失败提示；页面展示后调 onPlaybackErrorShown 清掉 */
+    val playbackError: String? = null,
 )
 
 /** 选集排序方向：正序（集号小在前）或倒序 */

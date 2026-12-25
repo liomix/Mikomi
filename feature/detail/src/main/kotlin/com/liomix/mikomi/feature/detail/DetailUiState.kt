@@ -1,5 +1,6 @@
 package com.liomix.mikomi.feature.detail
 
+import com.liomix.mikomi.core.componentpro.PlaybackPickerState
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
@@ -10,6 +11,8 @@ import com.liomix.mikomi.core.model.Episode
 data class DetailUiState(
     val anime: Anime? = null,
     val episodes: List<Episode> = emptyList(),
+    /** 播放选择抽屉（详情页点播放 / 选源 / 选线路） */
+    val playbackPicker: PlaybackPickerState = PlaybackPickerState(),
     val isLoading: Boolean = true,
     /** 基础数据（首播/排名/评分、简介/标签、收藏）还在等；封面与标题已由入场信息或旧缓存撑住 */
     val isFactsLoading: Boolean = false,

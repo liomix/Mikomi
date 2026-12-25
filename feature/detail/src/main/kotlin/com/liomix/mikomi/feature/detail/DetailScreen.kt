@@ -27,6 +27,7 @@ import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.DetailCommentContent
@@ -52,7 +53,13 @@ import com.liomix.mikomi.feature.detail.shared.DetailOverviewContent
  */
 @Composable
 fun DetailScreen(
-    onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
+    onPlayEpisode: (
+        animeId: String,
+        episodeId: String,
+        episodeNumber: Int,
+        sourceId: String,
+        lineName: String,
+    ) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
@@ -176,10 +183,8 @@ fun DetailScreen(
                     viewModel.setFavorite(anime, favorite)
                     toast.show(if (favorite) "收藏成功" else "已取消收藏")
                 },
-                onPlayClick = {
-                    // 剧集列表还没接入：先按首集进播放页，没有剧集时以空集 id 占位
-                    onPlayEpisode(anime.id, state.episodes.firstOrNull()?.id ?: "")
-                },
+                // 点播放：先弹底部抽屉选源 / 线路，确认后再进播放页
+                onPlayClick = viewModel::openPlaybackPicker,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
@@ -197,6 +202,33 @@ fun DetailScreen(
             onRetryDetail = viewModel::retryCreditDetail,
             onRetryComments = viewModel::retryCreditComments,
         )
+
+        val picker = state.playbackPicker
+        if (anime != null) {
+            PlaybackSourceSheet(
+                state = picker,
+                episodeLabel = "第 ${state.episodes.firstOrNull()?.number ?: 1} 集",
+                onDismissRequest = viewModel::dismissPlaybackPicker,
+                onSelectSource = viewModel::selectPlaybackSource,
+                onSelectLine = viewModel::selectPlaybackLine,
+                onConfirm = {
+                    val sourceId = picker.selectedSourceId
+                    val lineName = picker.selectedLineName
+                    if (sourceId != null && lineName != null) {
+                        val episode = state.episodes.firstOrNull()
+                        viewModel.dismissPlaybackPicker()
+                        onPlayEpisode(
+                            anime.id,
+                            episode?.id.orEmpty(),
+                            episode?.number ?: 1,
+                            sourceId,
+                            lineName,
+                        )
+                    }
+                },
+                onRetry = viewModel::retryPlaybackPicker,
+            )
+        }
     }
 }
 

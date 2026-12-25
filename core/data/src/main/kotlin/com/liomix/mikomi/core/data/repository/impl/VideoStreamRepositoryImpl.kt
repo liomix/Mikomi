@@ -9,6 +9,7 @@ import com.liomix.mikomi.core.data.source.video.api.ApiSourceGateway
 import com.liomix.mikomi.core.data.source.video.plugin.PluginSourceGateway
 import com.liomix.mikomi.core.data.source.video.plugin.local.VideoSourceStore
 import com.liomix.mikomi.core.data.source.video.shared.StreamValidator
+import com.liomix.mikomi.core.data.source.video.shared.VideoStreamSniffer
 import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.core.model.video.VideoFailureReason
 import com.liomix.mikomi.core.model.video.VideoSource
@@ -77,6 +78,9 @@ private class PluginSniffSession(
 
     private val mutex = Mutex()
     private var accepted = false
+
+    override fun mayBeStream(url: String, headers: Map<String, String>): Boolean =
+        VideoStreamSniffer.looksLikeVideo(url, headers)
 
     override suspend fun onCandidate(pageUrl: String, candidate: StreamCandidate): VideoStream? {
         if (pageUrl != this.pageUrl) return null

@@ -35,7 +35,7 @@ class SefunStreamResolver @Inject constructor() : StreamResolver {
         if (decoded == null) {
             steps += PlanStep(STEP_ENCRYPTED_CONFIG, PlanStepResult.Skipped, 0L)
         } else {
-            val stream = tryDecoded(decoded, pages)
+            val stream = tryDecoded(decoded, request.episodeUrl, pages)
             steps += PlanStep(
                 name = STEP_ENCRYPTED_CONFIG,
                 result = if (stream != null) PlanStepResult.Matched else PlanStepResult.Missed,
@@ -71,11 +71,15 @@ class SefunStreamResolver @Inject constructor() : StreamResolver {
     }
 
     /** 解出的地址：先当媒体流探；探不动就当下一跳页面再翻静态候选 */
-    private suspend fun tryDecoded(decoded: String, pages: PageSession): VideoStream? {
+    private suspend fun tryDecoded(
+        decoded: String,
+        episodeUrl: String,
+        pages: PageSession,
+    ): VideoStream? {
         if (!VideoStreamSniffer.isStaticAsset(decoded) && !VideoStreamSniffer.isAd(decoded)) {
-            probeOrNull(pages, decoded, pages.rule.baseUrl)?.let { return it }
+            probeOrNull(pages, decoded, episodeUrl)?.let { return it }
         }
-        val nextHtml = runCatching { pages.html(decoded, decoded) }.getOrNull() ?: return null
+        val nextHtml = runCatching { pages.html(decoded, episodeUrl) }.getOrNull() ?: return null
         val candidates = mutableListOf<Pair<String, String>>(decoded to nextHtml)
 
         val frameUrl = HtmlCandidates.iframeIn(nextHtml, decoded)

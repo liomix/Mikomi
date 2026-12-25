@@ -17,6 +17,9 @@ interface SniffSession {
     /** 正在嗅探的播放页地址 */
     val pageUrl: String
 
+    /** 网络层预筛：明显不是视频的请求（图片 / 脚本等）不往上报，避免每个零件都走一次校验 */
+    fun mayBeStream(url: String, headers: Map<String, String>): Boolean
+
     /**
      * WebView 上报一条原始候选。
      *

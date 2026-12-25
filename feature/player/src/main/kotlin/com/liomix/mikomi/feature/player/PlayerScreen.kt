@@ -9,14 +9,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
+import com.liomix.mikomi.core.model.video.CandidateOrigin
+import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.feature.player.shared.PlayerEpisodeContent
 import com.liomix.mikomi.feature.player.shared.PlayerTab
 import com.liomix.mikomi.feature.player.shared.PlayerTabBar
+import com.liomix.mikomi.feature.player.shared.PlayerWebView
 import com.liomix.mikomi.feature.player.shared.VideoPlayback
 
 /**
@@ -53,7 +57,42 @@ fun PlayerScreen(
                 onBack = onBack,
                 onMoreClick = {},
                 onToggleFullscreen = {},
+                isResolving = state.phase is PlayerPhase.Resolving || state.phase is PlayerPhase.Starting,
                 modifier = Modifier.fillMaxWidth(),
+                contentOverlay = {
+                    val phase = state.phase
+                    if (phase is PlayerPhase.Resolving) {
+                        key(phase.pageUrl, phase.userAgent) {
+                            PlayerWebView(
+                                pageUrl = phase.pageUrl,
+                                userAgent = phase.userAgent,
+                                isNetworkCandidate = viewModel::isNetworkCandidate,
+                                onNetworkCandidate = { url, headers, cookie ->
+                                    viewModel.onWebCandidate(
+                                        phase.pageUrl,
+                                        StreamCandidate(
+                                            url = url,
+                                            headers = headers,
+                                            cookie = cookie,
+                                            origin = CandidateOrigin.Network,
+                                        ),
+                                    )
+                                },
+                                onPageCandidate = { url, cookie ->
+                                    viewModel.onWebCandidate(
+                                        phase.pageUrl,
+                                        StreamCandidate(
+                                            url = url,
+                                            cookie = cookie,
+                                            origin = CandidateOrigin.Page,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                },
             )
             PlayerTabBar(
                 selectedTab = state.selectedTab,

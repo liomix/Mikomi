@@ -28,7 +28,23 @@ data class PlayerUiState(
     val isResolving: Boolean = false,
     /** 一次性的播放失败提示；页面展示后调 onPlaybackErrorShown 清掉 */
     val playbackError: String? = null,
+    /** 播放阶段：决定是否挂隐藏 WebView 与解析遮罩 */
+    val phase: PlayerPhase = PlayerPhase.Idle,
 )
+
+/** 播放阶段：嗅探中、等首帧、播放中分开，遮罩只在 Resolving / Starting 期间显示 */
+sealed interface PlayerPhase {
+
+    data object Idle : PlayerPhase
+
+    /** 隐藏 WebView 加载播放页，等站点播放器自己发流请求 */
+    data class Resolving(val pageUrl: String, val userAgent: String) : PlayerPhase
+
+    /** 已接手流并交给 Media3，等第一帧真的画出来再撤遮罩 */
+    data object Starting : PlayerPhase
+
+    data object Playing : PlayerPhase
+}
 
 /** 选集排序方向：正序（集号小在前）或倒序 */
 enum class EpisodeOrder {

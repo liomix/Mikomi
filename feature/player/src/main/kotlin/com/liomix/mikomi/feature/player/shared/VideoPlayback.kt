@@ -1,11 +1,17 @@
 package com.liomix.mikomi.feature.player.shared
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,10 +29,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +64,8 @@ import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlayerSurface
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -102,6 +113,15 @@ private val SeekBarHeight = 36.dp
 private val SeekBarTrackHeight = 4.dp
 private val SeekBarThumbRadius = 6.dp
 
+/** 播放中无操作多久自动隐藏顶 / 底栏 */
+private const val ControlsAutoHideMillis = 3_000L
+
+/** 顶 / 底栏只关心起播、缓冲翻转，不订阅 200ms 的进度变化 */
+private data class PlaybackActivity(
+    val isPlaying: Boolean,
+    val isBuffering: Boolean,
+)
+
 /**
  * 视频播放区：16:9 画面 + 顶部返回 / 标题 / 更多 + 底部播放 / 进度 / 时间 / 全屏。
  *
@@ -124,8 +144,46 @@ fun VideoPlayback(
     onBack: () -> Unit,
     onMoreClick: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    /** 正在解析播放地址：画面区进入黑底状态层并显示「正在解析...」，底栏隐藏 */
+    isResolving: Boolean = false,
     modifier: Modifier = Modifier,
+    /**
+     * 画面内容层插槽：压在视频画面上、但在解析状态层与顶 / 底控件之下。
+     * 只用于隐藏 WebView 这类不直接出画面的运行内容。
+     */
+    contentOverlay: @Composable BoxScope.() -> Unit = {},
 ) {
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var interactionTick by remember { mutableIntStateOf(0) }
+    var isSeeking by remember { mutableStateOf(false) }
+    val activity by remember(controller) {
+        controller.state
+            .map { PlaybackActivity(isPlaying = it.isPlaying, isBuffering = it.isBuffering) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = PlaybackActivity(isPlaying = false, isBuffering = false))
+    val controlsNow by rememberUpdatedState(controlsVisible)
+
+    // 暂停 / 播放结束（非缓冲）时把控件露出来；播放过程中不重复触发
+    LaunchedEffect(isResolving) {
+        if (isResolving) controlsVisible = true
+    }
+    LaunchedEffect(activity.isPlaying, activity.isBuffering) {
+        if (!activity.isPlaying && !activity.isBuffering) {
+            controlsVisible = true
+        }
+    }
+    // 播放中 3 秒无操作自动淡出；任何点击 / 拖动都通过 interactionTick 重置计时
+    LaunchedEffect(controlsVisible, activity.isPlaying, activity.isBuffering, interactionTick, isSeeking) {
+        if (controlsVisible && activity.isPlaying && !activity.isBuffering && !isSeeking) {
+            delay(ControlsAutoHideMillis)
+            controlsVisible = false
+        }
+    }
+    val markInteraction: () -> Unit = {
+        controlsVisible = true
+        interactionTick++
+    }
+
     StatusBarIcons(dark = true)
     Column(
         modifier = modifier
@@ -140,23 +198,82 @@ fun VideoPlayback(
                 .aspectRatio(VIDEO_ASPECT_RATIO)
                 .background(Color.Black),
         ) {
+            // 1. 画面本体（PlayerSurface）
             PlayerSurface(controller = controller, modifier = Modifier.fillMaxSize())
-            PlaybackTopBar(
-                title = title,
-                onBack = onBack,
-                onMoreClick = onMoreClick,
+            // 2. 手势层：点空白处切换控件显隐；解析期间停用，避免误触
+            val resolvingNow by rememberUpdatedState(isResolving)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                if (resolvingNow) return@detectTapGestures
+                                if (controlsNow) {
+                                    controlsVisible = false
+                                } else {
+                                    controlsVisible = true
+                                    interactionTick++
+                                }
+                            },
+                        )
+                    },
+            )
+            // 3. 内容层：外部运行内容（如隐藏 WebView），在画面之上、状态与控件之下
+            contentOverlay()
+            // 4. 状态层：解析时黑底「正在解析...」；否则仅缓冲时出转圈
+            if (isResolving) {
+                ResolvingIndicator(modifier = Modifier.fillMaxSize())
+            } else if (activity.isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(BufferingSize),
+                    color = MediaContent,
+                    strokeWidth = 2.dp,
+                )
+            }
+            // 5. 控件层：始终在最上层；解析期间只保留顶栏（返回可用），底栏隐藏
+            ControlsVisibility(
+                visible = controlsVisible,
                 modifier = Modifier.align(Alignment.TopCenter),
-            )
-            BufferingIndicator(
-                controller = controller,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            PlaybackBottomBar(
-                controller = controller,
-                onToggleFullscreen = onToggleFullscreen,
+            ) {
+                PlaybackTopBar(
+                    title = title,
+                    onBack = onBack,
+                    onMoreClick = onMoreClick,
+                    onInteraction = markInteraction,
+                )
+            }
+            ControlsVisibility(
+                visible = controlsVisible && !isResolving,
                 modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            ) {
+                PlaybackBottomBar(
+                    controller = controller,
+                    onToggleFullscreen = onToggleFullscreen,
+                    onInteraction = markInteraction,
+                    onSeekingChanged = { isSeeking = it },
+                )
+            }
         }
+    }
+}
+
+/** 控件整体的淡入淡出：不改变布局位置，隐藏后退出组合、不再吃点击 */
+@Composable
+private fun ControlsVisibility(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(tween(Theme.motion.quickMs)),
+        exit = fadeOut(tween(Theme.motion.quickMs)),
+    ) {
+        content()
     }
 }
 
@@ -166,6 +283,7 @@ private fun PlaybackTopBar(
     title: String,
     onBack: () -> Unit,
     onMoreClick: () -> Unit,
+    onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -185,7 +303,10 @@ private fun PlaybackTopBar(
             icon = IconSource.Back,
             contentDescription = "返回",
             iconSize = BackIconSize,
-            onClick = onBack,
+            onClick = {
+                onInteraction()
+                onBack()
+            },
         )
         Text(
             text = title,
@@ -202,7 +323,10 @@ private fun PlaybackTopBar(
         OverlayIconButton(
             icon = IconSource.More,
             contentDescription = "更多",
-            onClick = onMoreClick,
+            onClick = {
+                onInteraction()
+                onMoreClick()
+            },
         )
     }
 }
@@ -217,6 +341,8 @@ private fun PlaybackTopBar(
 private fun PlaybackBottomBar(
     controller: PlaybackController,
     onToggleFullscreen: () -> Unit,
+    onInteraction: () -> Unit,
+    onSeekingChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
@@ -248,13 +374,24 @@ private fun PlaybackBottomBar(
         OverlayIconButton(
             icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
             contentDescription = if (state.isPlaying) "暂停" else "播放",
-            onClick = controller::togglePlayPause,
+            onClick = {
+                onInteraction()
+                controller.togglePlayPause()
+            },
         )
         PlaybackSeekBar(
             progress = progress,
             enabled = durationMs > 0L,
-            onScrub = { scrubbing = it },
+            onScrub = { fraction ->
+                if (scrubbing == null) {
+                    onInteraction()
+                    onSeekingChanged(true)
+                }
+                scrubbing = fraction
+            },
             onCommit = { fraction ->
+                onInteraction()
+                onSeekingChanged(false)
                 scrubbing = null
                 if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong())
             },
@@ -275,7 +412,10 @@ private fun PlaybackBottomBar(
         OverlayIconButton(
             icon = IconSource.Fullscreen,
             contentDescription = "全屏",
-            onClick = onToggleFullscreen,
+            onClick = {
+                onInteraction()
+                onToggleFullscreen()
+            },
         )
     }
 }
@@ -436,21 +576,26 @@ private fun PlaybackSeekBar(
     }
 }
 
-/** 缓冲中：画面中央一颗白色转圈，只在 `isBuffering` 翻转时重组。 */
+/** 解析中的画面状态层：不透明黑底 + 转圈 + 「正在解析...」，首帧出来才由外部卸下 */
 @Composable
-private fun BufferingIndicator(
-    controller: PlaybackController,
-    modifier: Modifier = Modifier,
-) {
-    val buffering by remember(controller) {
-        controller.state.map { it.isBuffering }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = false)
-    if (buffering) {
-        CircularProgressIndicator(
-            modifier = modifier.size(BufferingSize),
-            color = MediaContent,
-            strokeWidth = 2.dp,
-        )
+private fun ResolvingIndicator(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(BufferingSize),
+                color = MediaContent,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.height(Theme.spacing.sm))
+            Text(
+                text = "正在解析...",
+                style = MaterialTheme.typography.labelMedium,
+                color = MediaContent.copy(alpha = 0.8f),
+            )
+        }
     }
 }
 

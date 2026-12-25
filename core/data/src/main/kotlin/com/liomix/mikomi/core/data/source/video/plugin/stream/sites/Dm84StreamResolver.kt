@@ -52,7 +52,7 @@ class Dm84StreamResolver @Inject constructor() : StreamResolver {
         if (decoded == null) {
             steps += PlanStep(STEP_ENCRYPTED_CONFIG, PlanStepResult.Skipped, 0L)
         } else {
-            val encryptedStream = tryEncryptedConfig(decoded, pages)
+            val encryptedStream = tryEncryptedConfig(decoded, request.episodeUrl, pages)
             steps += PlanStep(
                 name = STEP_ENCRYPTED_CONFIG,
                 result = if (encryptedStream != null) PlanStepResult.Matched else PlanStepResult.Missed,
@@ -99,11 +99,15 @@ class Dm84StreamResolver @Inject constructor() : StreamResolver {
         return null
     }
 
-    private suspend fun tryEncryptedConfig(decoded: String, pages: PageSession): VideoStream? {
+    private suspend fun tryEncryptedConfig(
+        decoded: String,
+        episodeUrl: String,
+        pages: PageSession,
+    ): VideoStream? {
         if (!VideoStreamSniffer.isStaticAsset(decoded) && !VideoStreamSniffer.isAd(decoded)) {
-            probeOrNull(pages, decoded, pages.rule.baseUrl)?.let { return it }
+            probeOrNull(pages, decoded, episodeUrl)?.let { return it }
         }
-        val nextHtml = runCatching { pages.html(decoded, decoded) }.getOrNull() ?: return null
+        val nextHtml = runCatching { pages.html(decoded, episodeUrl) }.getOrNull() ?: return null
         val candidates = HtmlCandidates.from(nextHtml, decoded).take(HtmlCandidates.MAX_CANDIDATES)
         for (candidate in candidates) {
             probeOrNull(pages, candidate, decoded)?.let { return it }

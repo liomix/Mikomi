@@ -6,14 +6,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.componentpro.withProbes
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
+import com.liomix.mikomi.core.data.repository.SniffSession
+import com.liomix.mikomi.core.data.repository.SniffStart
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlaybackEvent
+import com.liomix.mikomi.core.model.video.CandidateOrigin
 import com.liomix.mikomi.core.model.video.SourceProbe
+import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.core.model.video.VideoFailureReason
 import com.liomix.mikomi.core.model.video.VideoLine
 import com.liomix.mikomi.core.model.video.VideoSourceException
+import com.liomix.mikomi.core.model.video.VideoStream
 import com.liomix.mikomi.core.model.video.VideoStreamKind
 import com.liomix.mikomi.core.model.video.VideoStreamPlan
 import com.liomix.mikomi.feature.player.shared.PlayerTab
@@ -21,6 +26,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,12 +61,25 @@ class PlayerViewModel @Inject constructor(
     private var keyword: String = ""
     private var playJob: Job? = null
     private var pickerJob: Job? = null
+    private var sniffSession: SniffSession? = null
+    private var sniffTimeoutJob: Job? = null
+    private var firstFrameJob: Job? = null
+    private var pendingStartPositionMs: Long = 0L
 
     init {
         viewModelScope.launch {
             controller.events.collect { event ->
-                if (event is PlaybackEvent.Failed) {
-                    _uiState.update { it.copy(playbackError = "播放失败（${event.errorCodeName}）") }
+                when (event) {
+                    PlaybackEvent.FirstFrameRendered -> {
+                        if (_uiState.value.phase is PlayerPhase.Starting) {
+                            _uiState.update { it.copy(phase = PlayerPhase.Playing) }
+                        }
+                    }
+                    is PlaybackEvent.Failed -> {
+                        _uiState.update {
+                            it.copy(phase = PlayerPhase.Idle, playbackError = "播放失败（${event.errorCodeName}）")
+                        }
+                    }
                 }
             }
         }
@@ -110,7 +129,12 @@ class PlayerViewModel @Inject constructor(
     }
 
     /** 应用一次「源 + 线路 + 集号」选择：刷新选集网格并按该集出流 */
-    private fun applySelection(source: SourceProbe.Ready, line: VideoLine, episodeNumber: Int) {
+    private fun applySelection(
+        source: SourceProbe.Ready,
+        line: VideoLine,
+        episodeNumber: Int,
+        startPositionMs: Long = 0L,
+    ) {
         val items = line.episodes.mapIndexed { index, episode ->
             EpisodeItem(id = episode.url, number = index + 1, title = episode.name)
         }
@@ -123,6 +147,7 @@ class PlayerViewModel @Inject constructor(
         currentSourceId = source.sourceId
         currentLine = line
         currentEpisodeNumber = target.number
+        pendingStartPositionMs = startPositionMs
         _uiState.update {
             it.copy(
                 sourceName = source.sourceName,
@@ -136,38 +161,114 @@ class PlayerViewModel @Inject constructor(
         playEpisode(target.id, line.name)
     }
 
-    /** 按当前源与线路出流：Native 直接播；Web 先提示（网页嗅探待接入） */
+    /** 按当前源与线路出流：Native 直接播；Web 开隐藏 WebView 嗅探 */
     private fun playEpisode(episodeUrl: String, lineName: String) {
         val sourceId = currentSourceId ?: return
         playJob?.cancel()
-        _uiState.update { it.copy(isResolving = true) }
+        clearSniff()
+        // 新的一轮出流开始就停掉旧声音：解析遮罩是不透明黑底，底下不能再有旧视频在播
+        controller.pause()
+        _uiState.update { it.copy(isResolving = true, phase = PlayerPhase.Idle) }
+        val startMs = pendingStartPositionMs
         playJob = viewModelScope.launch {
             try {
-                val plan = videoStreamRepository.plan(sourceId, lineName, episodeUrl)
-                when (plan) {
+                when (val plan = videoStreamRepository.plan(sourceId, lineName, episodeUrl)) {
                     is VideoStreamPlan.Native -> {
-                        val stream = plan.stream
-                        controller.play(
-                            url = stream.url,
-                            mimeType = if (stream.kind == VideoStreamKind.Hls) PlaybackController.MIME_HLS else null,
-                            headers = stream.headers,
-                        )
-                        _uiState.update { it.copy(isResolving = false, playbackError = null) }
+                        startNative(plan.stream, startMs)
+                        _uiState.update {
+                            it.copy(isResolving = false, playbackError = null, phase = PlayerPhase.Playing)
+                        }
                     }
-                    is VideoStreamPlan.Web -> _uiState.update {
-                        it.copy(isResolving = false, playbackError = "该源只提供网页播放，网页嗅探暂未接入")
-                    }
+                    is VideoStreamPlan.Web ->
+                        beginSniff(sourceId, lineName, episodeUrl, plan)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: VideoSourceException) {
-                _uiState.update { it.copy(isResolving = false, playbackError = e.reason.label()) }
+                _uiState.update {
+                    it.copy(isResolving = false, phase = PlayerPhase.Idle, playbackError = e.reason.label())
+                }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isResolving = false, playbackError = e.message ?: "出流失败")
+                    it.copy(isResolving = false, phase = PlayerPhase.Idle, playbackError = e.message ?: "出流失败")
                 }
             }
         }
+    }
+
+    private fun startNative(stream: VideoStream, startPositionMs: Long) {
+        controller.play(
+            url = stream.url,
+            mimeType = if (stream.kind == VideoStreamKind.Hls) PlaybackController.MIME_HLS else null,
+            headers = stream.headers,
+            startPositionMs = startPositionMs,
+        )
+    }
+
+    /** Web 计划：插件源开嗅探会话挂隐藏 WebView；API 源给的页面只能显式网页（暂未实现） */
+    private suspend fun beginSniff(
+        sourceId: String,
+        lineName: String,
+        episodeUrl: String,
+        web: VideoStreamPlan.Web,
+    ) {
+        when (val start = videoStreamRepository.beginSniff(sourceId, lineName, episodeUrl, web)) {
+            is SniffStart.Active -> {
+                sniffSession = start.session
+                _uiState.update {
+                    it.copy(
+                        isResolving = false,
+                        playbackError = null,
+                        phase = PlayerPhase.Resolving(web.pageUrl, web.userAgent),
+                    )
+                }
+                sniffTimeoutJob?.cancel()
+                sniffTimeoutJob = viewModelScope.launch {
+                    delay(SNIFF_TIMEOUT_MILLIS)
+                    if (_uiState.value.phase is PlayerPhase.Resolving) {
+                        sniffSession = null
+                        _uiState.update {
+                            it.copy(phase = PlayerPhase.Idle, playbackError = "解析播放地址超时")
+                        }
+                    }
+                }
+            }
+            is SniffStart.WebPage -> _uiState.update {
+                it.copy(isResolving = false, playbackError = "该源只支持网页播放（暂未实现）")
+            }
+        }
+    }
+
+    /** 隐藏 WebView 的网络层预筛：明显不是视频的请求不往上报 */
+    fun isNetworkCandidate(url: String, headers: Map<String, String>): Boolean =
+        sniffSession?.mayBeStream(url, headers) ?: false
+
+    /** WebView 嗅探上报一条原始候选；通过校验后把流交给 Media3，等首帧再撤遮罩 */
+    fun onWebCandidate(pageKey: String, candidate: StreamCandidate) {
+        val session = sniffSession ?: return
+        val phase = _uiState.value.phase as? PlayerPhase.Resolving ?: return
+        if (pageKey != phase.pageUrl) return
+        viewModelScope.launch {
+            val stream = session.onCandidate(pageKey, candidate) ?: return@launch
+            if (_uiState.value.phase !is PlayerPhase.Resolving) return@launch
+            sniffTimeoutJob?.cancel()
+            sniffSession = null
+            _uiState.update { it.copy(phase = PlayerPhase.Starting, playbackError = null) }
+            startNative(stream, pendingStartPositionMs)
+            firstFrameJob?.cancel()
+            firstFrameJob = viewModelScope.launch {
+                delay(FIRST_FRAME_TIMEOUT_MILLIS)
+                if (_uiState.value.phase is PlayerPhase.Starting) {
+                    _uiState.update { it.copy(phase = PlayerPhase.Playing) }
+                }
+            }
+        }
+    }
+
+    private fun clearSniff() {
+        sniffTimeoutJob?.cancel()
+        firstFrameJob?.cancel()
+        sniffSession = null
     }
 
     fun onTabSelect(tab: PlayerTab) {
@@ -194,6 +295,7 @@ class PlayerViewModel @Inject constructor(
         val line = currentLine ?: return
         val target = line.episodes.firstOrNull { it.url == episode.id } ?: return
         currentEpisodeNumber = episode.number
+        pendingStartPositionMs = 0L
         _uiState.update {
             it.copy(selectedEpisodeId = episode.id, currentEpisodeNumber = episode.number)
         }
@@ -267,8 +369,9 @@ class PlayerViewModel @Inject constructor(
             .filterIsInstance<SourceProbe.Ready>()
             .firstOrNull { it.sourceId == picker.selectedSourceId } ?: return
         val line = source.lines.firstOrNull { it.name == picker.selectedLineName } ?: return
+        val resumePosition = controller.state.value.positionMs.takeIf { it > 0L } ?: 0L
         _uiState.update { it.copy(playbackPicker = it.playbackPicker.copy(visible = false)) }
-        applySelection(source, line, currentEpisodeNumber)
+        applySelection(source, line, currentEpisodeNumber, startPositionMs = resumePosition)
     }
 
     private suspend fun probeForPicker(forceRefresh: Boolean) {
@@ -315,3 +418,6 @@ private fun VideoFailureReason.label(): String = when (this) {
     VideoFailureReason.NoStream -> "没找到播放地址"
     VideoFailureReason.StreamUnreachable -> "播放地址无法访问"
 }
+
+private const val SNIFF_TIMEOUT_MILLIS = 12_000L
+private const val FIRST_FRAME_TIMEOUT_MILLIS = 3_000L

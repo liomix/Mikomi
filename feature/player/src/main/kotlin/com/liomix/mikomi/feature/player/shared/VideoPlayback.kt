@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.StatusBarIcons
@@ -88,6 +90,13 @@ private val BottomScrim = Brush.verticalGradient(
 
 /** 控件触控区（48dp 下限） */
 private val ControlTouchSize = 48.dp
+
+/**
+ * 顶 / 底栏四角按钮的横向触控宽度：窄于 48dp，把省下的宽度让给进度条与标题；
+ * 图标中心仍落在距屏边 24dp（[ControlTouchSize] / 2）的同一条中轴线上。
+ */
+private val SideControlHitWidth = 32.dp
+private val SideControlInset = (ControlTouchSize - SideControlHitWidth) / 2
 
 /**
  * 按钮触控盒里图标两侧的留白：触控盒 − 图标（[IconSize.Medium]），左右各 14dp。
@@ -302,17 +311,19 @@ private fun PlaybackTopBar(
         OverlayIconButton(
             icon = IconSource.Back,
             contentDescription = "返回",
+            modifier = Modifier.padding(start = SideControlInset),
             iconSize = BackIconSize,
+            hitWidth = SideControlHitWidth,
             onClick = {
                 onInteraction()
                 onBack()
             },
         )
+        // 标题左缘从 40dp 起，与底栏进度条轨道左端对齐（返回按钮触控区收窄省掉了左侧留白）
         Text(
             text = title,
             modifier = Modifier
-                .weight(1f)
-                .padding(start = Theme.spacing.xs),
+                .weight(1f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = MediaContent,
@@ -323,6 +334,8 @@ private fun PlaybackTopBar(
         OverlayIconButton(
             icon = IconSource.More,
             contentDescription = "更多",
+            modifier = Modifier.padding(end = SideControlInset),
+            hitWidth = SideControlHitWidth,
             onClick = {
                 onInteraction()
                 onMoreClick()
@@ -355,6 +368,11 @@ private fun PlaybackBottomBar(
         0f
     }
     val progress = scrubbing ?: played
+    val buffered = if (durationMs > 0L) {
+        (state.bufferedPositionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     val shownPositionMs = scrubbing
         ?.takeIf { durationMs > 0L }
         ?.let { (it * durationMs).toLong() }
@@ -374,6 +392,8 @@ private fun PlaybackBottomBar(
         OverlayIconButton(
             icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
             contentDescription = if (state.isPlaying) "暂停" else "播放",
+            modifier = Modifier.padding(start = SideControlInset),
+            hitWidth = SideControlHitWidth,
             onClick = {
                 onInteraction()
                 controller.togglePlayPause()
@@ -381,6 +401,7 @@ private fun PlaybackBottomBar(
         )
         PlaybackSeekBar(
             progress = progress,
+            buffered = buffered,
             enabled = durationMs > 0L,
             onScrub = { fraction ->
                 if (scrubbing == null) {
@@ -401,17 +422,14 @@ private fun PlaybackBottomBar(
         PlaybackTimeText(
             positionMs = shownPositionMs,
             durationMs = state.durationMs,
-            // 视觉间距配平：轨道两端各内缩滑块半径，按钮图标两侧各内缩 ControlIconInset。
-            // 文字左补 14dp → 轨道端 ↔ 文字 = 6 + 14 = 20dp（= 轨道端 ↔ 播放图标）；
-            // 文字右留 6dp → 文字 ↔ 全屏图标 = 6 + 14 = 20dp。
-            modifier = Modifier.padding(
-                start = ControlIconInset,
-                end = SeekBarThumbRadius,
-            ),
+            // 收窄时间左侧留白（右侧由全屏按钮的 14dp 图标留白承担），宽度让给进度条
+            modifier = Modifier.padding(start = Theme.spacing.xs),
         )
         OverlayIconButton(
             icon = IconSource.Fullscreen,
             contentDescription = "全屏",
+            modifier = Modifier.padding(end = SideControlInset),
+            hitWidth = SideControlHitWidth,
             onClick = {
                 onInteraction()
                 onToggleFullscreen()
@@ -436,12 +454,19 @@ private fun OverlayIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconSize: IconSize = IconSize.Medium,
+    hitWidth: Dp = ControlTouchSize,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .size(ControlTouchSize)
+            .size(width = hitWidth, height = ControlTouchSize)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         MikomiIcon(
@@ -463,7 +488,7 @@ private fun PlaybackTimeText(
     val positionSeconds = positionMs / 1_000L
     val durationSeconds = durationMs / 1_000L
     val label = remember(positionSeconds, durationSeconds) {
-        val total = if (durationSeconds > 0L) formatTime(durationSeconds) else "--:--"
+        val total = formatTime(durationSeconds)
         "${formatTime(positionSeconds)} / $total"
     }
     Text(
@@ -488,6 +513,7 @@ private fun PlaybackTimeText(
 @Composable
 private fun PlaybackSeekBar(
     progress: Float,
+    buffered: Float,
     enabled: Boolean,
     onScrub: (Float) -> Unit,
     onCommit: (Float) -> Unit,
@@ -551,6 +577,7 @@ private fun PlaybackSeekBar(
         val trackStart = Offset(thumbRadius, centerY)
         val trackEnd = Offset(size.width - thumbRadius, centerY)
         val thumbX = trackStart.x + (trackEnd.x - trackStart.x) * fraction
+        val bufferedX = trackStart.x + (trackEnd.x - trackStart.x) * buffered.coerceIn(0f, 1f)
 
         drawLine(
             color = trackColor,
@@ -559,6 +586,15 @@ private fun PlaybackSeekBar(
             strokeWidth = SeekBarTrackHeight.toPx(),
             cap = StrokeCap.Round,
         )
+        if (bufferedX > thumbX) {
+            drawLine(
+                color = activeColor.copy(alpha = 0.38f),
+                start = Offset(thumbX, centerY),
+                end = Offset(bufferedX, centerY),
+                strokeWidth = SeekBarTrackHeight.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
         if (fraction > 0f) {
             drawLine(
                 color = activeColor,

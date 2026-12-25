@@ -36,6 +36,8 @@ data class PlaybackState(
     val isPlaying: Boolean = false,
     /** 缓冲中（含首次起播）；由 ExoPlayer 的 STATE_BUFFERING 驱动，暂停时恒为 false。 */
     val isBuffering: Boolean = false,
+    /** 正在拉取媒体数据（暂停后仍会继续缓冲）；进度条据此在暂停时也刷新已缓冲段 */
+    val isLoading: Boolean = false,
     val positionMs: Long = 0L,
     val bufferedPositionMs: Long = 0L,
     /** 总时长；还不知道（或直播）时为 0。 */
@@ -105,6 +107,10 @@ class PlaybackController internal constructor(context: Context) {
             _state.update { it.copy(isPlaying = isPlaying) }
         }
 
+        override fun onIsLoadingChanged(isLoading: Boolean) {
+            _state.update { it.copy(isLoading = isLoading) }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             val duration = if (playbackState == Player.STATE_READY) {
                 exoPlayer.duration.knownDuration()
@@ -135,9 +141,10 @@ class PlaybackController internal constructor(context: Context) {
     init {
         exoPlayer.addListener(listener)
         scope.launch {
-            // 只在播放中轮询进度：暂停/缓冲时不空转，切换发生在 delay 的取消上。
-            state.map { it.isPlaying }.distinctUntilChanged().collectLatest { playing ->
-                if (!playing) return@collectLatest
+            // 播放中或仍在拉取数据时轮询：暂停后 ExoPlayer 仍会继续缓冲，
+            // 这段期间进度条也要刷新已缓冲段；完全空闲（暂停且不加载）才停。
+            state.map { it.isPlaying || it.isLoading }.distinctUntilChanged().collectLatest { active ->
+                if (!active) return@collectLatest
                 while (true) {
                     syncProgress()
                     delay(PROGRESS_INTERVAL_MS)
@@ -174,6 +181,7 @@ class PlaybackController internal constructor(context: Context) {
         _state.update {
             it.copy(
                 isBuffering = true,
+                isLoading = true,
                 positionMs = startPositionMs.coerceAtLeast(0L),
                 bufferedPositionMs = startPositionMs.coerceAtLeast(0L),
                 durationMs = 0L,
@@ -220,6 +228,7 @@ class PlaybackController internal constructor(context: Context) {
             it.copy(
                 isPlaying = false,
                 isBuffering = false,
+                isLoading = false,
                 positionMs = 0L,
                 bufferedPositionMs = 0L,
                 durationMs = 0L,

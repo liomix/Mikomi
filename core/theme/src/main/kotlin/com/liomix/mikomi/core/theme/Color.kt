@@ -62,6 +62,13 @@ class ColorTokens(
 
     /** 按色相取一枚标签的配色；「主角是红色」这类含义由调用方决定 */
     fun tag(hue: TagHue): TagColor = tags[hue]
+
+    // ---- 状态色：红 / 黄 / 绿 / 蓝。固定语义，不跟色相旋钮；日 / 夜各一档明度 ----
+
+    val red: Color = if (isDark) SignalRedDark else SignalRedLight
+    val yellow: Color = if (isDark) SignalYellowDark else SignalYellowLight
+    val green: Color = if (isDark) SignalGreenDark else SignalGreenLight
+    val blue: Color = if (isDark) SignalBlueDark else SignalBlueLight
 }
 
 /**
@@ -130,6 +137,20 @@ private val ErrorContainerLight = oklch(0.93, 0.05, 25)
 private val ErrorContainerDark = oklch(0.36, 0.12, 25)
 private val OnErrorContainerLight = oklch(0.35, 0.13, 25)
 private val OnErrorContainerDark = oklch(0.93, 0.05, 25)
+
+// ============================================================
+// 状态色：红 / 黄 / 绿 / 蓝，不跟色相旋钮走
+// ============================================================
+
+/** 日间压深、夜间提亮：图标与文字压在自己那档底上都要过 3:1 */
+private val SignalRedLight = oklch(0.58, 0.20, 27)
+private val SignalRedDark = oklch(0.70, 0.17, 27)
+private val SignalYellowLight = oklch(0.68, 0.15, 82)
+private val SignalYellowDark = oklch(0.82, 0.14, 82)
+private val SignalGreenLight = oklch(0.58, 0.16, 150)
+private val SignalGreenDark = oklch(0.72, 0.15, 150)
+private val SignalBlueLight = oklch(0.55, 0.16, 250)
+private val SignalBlueDark = oklch(0.72, 0.14, 250)
 
 // ============================================================
 // 标签色板：固定语义，不跟旋钮走

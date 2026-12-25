@@ -3,11 +3,13 @@ package com.liomix.mikomi.feature.player.shared
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -39,12 +41,12 @@ enum class PlayerTab(val label: String) {
 
 private val PlayerTabBarItems = PlayerTab.entries.map { it.label }
 
-/** 源名标签的最大宽度：源名太长时省略，不把左侧标签挤没 */
-private val SourceTagMaxWidth = 96.dp
+/** 数据源标签的最大宽度：源名 + 线路名太长时省略，不把左侧标签挤没 */
+private val SourceTagMaxWidth = 150.dp
 
 /**
  * 播放页导航条：左侧「剧集 / 评论」用 [TabBar] 的下划线样式并**紧挨着靠左**，
- * 右侧是两个展示型 [Tag] —— 弹幕胶囊（只放图标）与当前视频源（源名）。
+ * 右侧是两个展示型 [Tag] —— 弹幕圆形开关（只放图标）与数据源标签（云图标 + 源名 + 当前线路）。
  *
  * 标签栏不铺满剩余宽度：栏宽按「最宽标签文字 + 两侧留白」× 标签数算（[TabBar] 每格等宽），
  * 两个标签因此挨在一起、整组贴左；中间用 `weight` 占位把右侧两个标签推到行尾。
@@ -53,9 +55,9 @@ private val SourceTagMaxWidth = 96.dp
  * （线先画、栏后画 —— 下划线覆盖线的那一段，线像轨道，指示器像滑块）。
  *
  * 两个 Tag 都用 [TagStyle.Display]：
- * - 弹幕胶囊按开关语义挂 `toggleable`（读屏报开关状态），图标随开 / 关换 `DanmakuOn` / `DanmakuOff`，
- *   图标档位显式放大一档（默认展示标签的 16 太小）；
- * - 源名标签按按钮语义挂 `clickable`，点击进入换源。
+ * - 弹幕开关：显式传 `Shape = CircleShape` + 四边等宽 `sm` 内边距，做成正圆（20 图标 + 2×8 = 36dp，与数据源标签等高）；
+ *   按开关语义挂 `toggleable`（读屏报开关状态），图标随开 / 关换 `DanmakuOn` / `DanmakuOff`；
+ * - 数据源标签：云图标 + 源名-线路号（如「DM84-3」），按按钮语义挂 `clickable`，点击进入换源。
  * 行为不塞进 Tag 组件本身（展示标签不接收 onClick），而是由调用方通过 modifier 显式附加。
  *
  * @param selectedTab 当前内容标签
@@ -63,7 +65,8 @@ private val SourceTagMaxWidth = 96.dp
  * @param danmakuEnabled 弹幕是否开启：决定胶囊里是开启还是关闭图标
  * @param onDanmakuToggle 点弹幕胶囊
  * @param sourceName 当前视频源名；为空时不显示该标签（还没探到源）
- * @param onSourceClick 点当前视频源标签（换源）
+ * @param lineName 当前线路名（线路1、线路2…）：取号拼在源名后显示为「DM84-3」
+ * @param onSourceClick 点当前数据源标签（换源）
  * @param commentCount 评论数：大于 0 时在「评论」标签右侧紧跟一枚数量 Tag（如 1k）；null/0 不显示
  */
 @Composable
@@ -73,6 +76,7 @@ internal fun PlayerTabBar(
     danmakuEnabled: Boolean,
     onDanmakuToggle: () -> Unit,
     sourceName: String,
+    lineName: String,
     onSourceClick: () -> Unit,
     commentCount: Int? = null,
     modifier: Modifier = Modifier,
@@ -119,12 +123,15 @@ internal fun PlayerTabBar(
                 horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // 圆形开关：20 图标 + 四边 8 = 36dp；与数据源标签（20 图标 + 上下 8）等高
                 Tag(
                     style = TagStyle.Display,
                     icon = if (danmakuEnabled) IconSource.DanmakuOn else IconSource.DanmakuOff,
                     iconSize = IconSize.Medium,
+                    contentPadding = PaddingValues(Theme.spacing.sm),
+                    shape = CircleShape,
                     modifier = Modifier
-                        .clip(tagShape)
+                        .clip(CircleShape)
                         .toggleable(
                             value = danmakuEnabled,
                             role = Role.Switch,
@@ -133,14 +140,19 @@ internal fun PlayerTabBar(
                         .semantics { contentDescription = "弹幕" },
                 )
                 if (sourceName.isNotBlank()) {
+                    // 线路名本身是自编号「线路N」：只取号拼成「DM84-3」，太长还会挤掉标签
+                    val lineNumber = lineName.removePrefix("线路").takeIf { it.isNotBlank() }
+                    val sourceLabel = if (lineNumber == null) sourceName else "$sourceName-$lineNumber"
                     Tag(
-                        text = sourceName,
+                        text = sourceLabel,
                         style = TagStyle.Display,
+                        icon = IconSource.Cloud,
+                        iconSize = IconSize.Medium,
                         modifier = Modifier
                             .widthIn(max = SourceTagMaxWidth)
                             .clip(tagShape)
                             .clickable(role = Role.Button, onClick = onSourceClick)
-                            .semantics { contentDescription = "切换视频源，当前 $sourceName" },
+                            .semantics { contentDescription = "切换视频源，当前 $sourceLabel" },
                     )
                 }
             }

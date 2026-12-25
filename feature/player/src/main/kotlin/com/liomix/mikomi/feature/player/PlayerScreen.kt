@@ -123,6 +123,7 @@ fun PlayerScreen(
                     danmakuEnabled = state.danmakuEnabled,
                     onDanmakuToggle = viewModel::onDanmakuToggle,
                     sourceName = state.sourceName,
+                    lineName = state.lineName,
                     onSourceClick = viewModel::onSourceClick,
                     commentCount = state.commentCount,
                 )
@@ -250,7 +251,6 @@ fun PlayerScreen(
 
         PlaybackSourceSheet(
             state = state.playbackPicker,
-            episodeLabel = "第 ${state.currentEpisodeNumber} 集",
             onDismissRequest = viewModel::onPickerDismiss,
             onSelectSource = viewModel::onPickerSelectSource,
             onSelectLine = viewModel::onPickerSelectLine,

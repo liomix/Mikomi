@@ -44,6 +44,14 @@ class PageClient(baseClient: OkHttpClient) {
         .cookieJar(cookieJar)
         .build()
 
+    /** 测延迟专用：超时压短，量不到就当没有，不能让慢线路拖住整个探源 */
+    private val latencyClient: OkHttpClient = baseClient.newBuilder()
+        .callTimeout(LATENCY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .cookieJar(cookieJar)
+        .build()
+
     /**
      * 抓一个页面，返回响应体字符串；非 2xx 抛 [HttpStatusException]，网络错误抛 [IOException]。
      */
@@ -103,6 +111,38 @@ class PageClient(baseClient: OkHttpClient) {
         }
     }
 
+    /**
+     * 量一次线路首集页的响应耗时：HEAD 只等响应头到达就关连接，不下载正文。
+     * 非 2xx 也算量到了（响应到了就有延迟意义）；网络层失败抛 IOException，由调用方决定忽略。
+     *
+     * 第一次请求可能撞上冷连接（DNS + TCP + TLS），会把建连耗时当成线路延迟而普遍偏大 →
+     * 第一次不够快时再量一次，取两次里更快的那次（复用了连接，更接近实际响应耗时）。
+     */
+    suspend fun measureLatency(url: String, headers: Map<String, String>): Long =
+        withContext(Dispatchers.IO) {
+            val httpRequest = Request.Builder()
+                .url(url)
+                .apply { headers.forEach { (name, value) -> header(name, value) } }
+                .head()
+                .build()
+            fun attempt(): Long {
+                val startedAt = System.nanoTime()
+                latencyClient.newCall(httpRequest).execute().use { }
+                return (System.nanoTime() - startedAt) / 1_000_000L
+            }
+            fun attemptOrNull(): Long? = try {
+                attempt()
+            } catch (e: IOException) {
+                null
+            }
+
+            val first = attemptOrNull()
+            if (first != null && first <= FAST_MS) return@withContext first
+            val second = attemptOrNull()
+            listOfNotNull(first, second).minOrNull()
+                ?: throw IOException("latency unavailable: $url")
+        }
+
     /** 当前会话里对 [url] 有效的 `Cookie` 头；WebView 嗅探候选没带 Cookie 时作兜底 */
     fun sessionCookieFor(url: String): String? = cookieJar.headerFor(url)
 
@@ -134,6 +174,9 @@ class PageClient(baseClient: OkHttpClient) {
     private companion object {
         const val PAGE_TIMEOUT_SECONDS = 15L
         const val PROBE_TIMEOUT_SECONDS = 10L
+        const val LATENCY_TIMEOUT_SECONDS = 2L
+        /** 第一次就很快时不用再补一次：冷连接之外还有这种正常情况 */
+        const val FAST_MS = 300L
         const val PROBE_BYTES = 2048
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
     }

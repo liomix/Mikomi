@@ -207,7 +207,6 @@ fun DetailScreen(
         if (anime != null) {
             PlaybackSourceSheet(
                 state = picker,
-                episodeLabel = "第 ${state.episodes.firstOrNull()?.number ?: 1} 集",
                 onDismissRequest = viewModel::dismissPlaybackPicker,
                 onSelectSource = viewModel::selectPlaybackSource,
                 onSelectLine = viewModel::selectPlaybackLine,

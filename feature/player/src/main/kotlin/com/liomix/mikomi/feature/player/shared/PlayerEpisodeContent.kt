@@ -333,7 +333,12 @@ private fun EpisodeCard(
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start,
+            // 没有副标题时主行只有集号：水平也居中，卡片才不偏左
+            horizontalAlignment = if (episodeTitle != null) {
+                Alignment.Start
+            } else {
+                Alignment.CenterHorizontally
+            },
         ) {
             Text(
                 text = "第${episode.number}集",

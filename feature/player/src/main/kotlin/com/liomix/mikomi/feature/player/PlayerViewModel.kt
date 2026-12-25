@@ -136,7 +136,7 @@ class PlayerViewModel @Inject constructor(
         startPositionMs: Long = 0L,
     ) {
         val items = line.episodes.mapIndexed { index, episode ->
-            EpisodeItem(id = episode.url, number = index + 1, title = episode.name)
+            EpisodeItem(id = episode.url, number = index + 1, title = cleanEpisodeTitle(episode.name))
         }
         if (items.isEmpty()) {
             _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该线路没有剧集") }
@@ -151,6 +151,7 @@ class PlayerViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 sourceName = source.sourceName,
+                lineName = line.name,
                 isEpisodesLoading = false,
                 episodes = items,
                 selectedEpisodeId = target.id,
@@ -436,3 +437,20 @@ private fun VideoFailureReason.label(): String = when (this) {
 
 private const val SNIFF_TIMEOUT_MILLIS = 12_000L
 private const val FIRST_FRAME_TIMEOUT_MILLIS = 3_000L
+
+/** 「第 x 集」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是「集」 */
+private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*集$")
+
+/**
+ * 剧集小标题过滤：站点给的单集名字常常只是集号的复述，和主行的「第 N 集」重复 ——
+ * 纯数字（无任何文字，如 `08`）或整串就是「第 x 集」（如 `第1集`、`第十二集`）时视为没有小标题。
+ *
+ * 返回 null 时卡片只显示集号、全屏顶栏只显示「第 N 集」。
+ */
+private fun cleanEpisodeTitle(raw: String?): String? {
+    val title = raw?.trim().orEmpty()
+    if (title.isEmpty()) return null
+    if (title.all { it.isDigit() }) return null
+    if (EpisodeNumberTitle.matches(title)) return null
+    return title
+}

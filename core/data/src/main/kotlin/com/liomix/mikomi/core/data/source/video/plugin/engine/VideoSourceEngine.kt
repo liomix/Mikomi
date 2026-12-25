@@ -17,6 +17,10 @@ import java.io.IOException
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.w3c.dom.Node
 
 /**
@@ -55,7 +59,7 @@ class VideoSourceEngine @Inject constructor(
         } else {
             VideoRuleSelector.select(document, rule.chapterRoads)
         }
-        return roads
+        val rawLines = roads
             .map { road ->
                 VideoRuleSelector.select(road, VideoRuleSelector.scoped(rule.chapterResult))
                     .mapIndexedNotNull { position, link ->
@@ -68,9 +72,24 @@ class VideoSourceEngine @Inject constructor(
                     }
             }
             .filter { it.isNotEmpty() }
-            .mapIndexed { index, episodes ->
-                VideoLine(name = "线路${index + 1}", episodes = episodes)
-            }
+        val headers = PlaybackHeaders.page(rule.userAgent, rule.baseUrl.ifBlank { null })
+        return coroutineScope {
+            rawLines.mapIndexed { index, episodes ->
+                async {
+                    val latencyMs = measureLatency(episodes.first().url, headers)
+                    VideoLine(name = "线路${index + 1}", episodes = episodes, latencyMs = latencyMs)
+                }
+            }.awaitAll()
+        }
+    }
+
+    /** 量首集页延迟：超时 / 网络失败都算量不到（null），绝不让它把探源拖成失败 */
+    private suspend fun measureLatency(url: String, headers: Map<String, String>): Long? = try {
+        pageClient.measureLatency(url, headers)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** 抓页并把传输异常统一翻译成 VideoSourceException */

@@ -15,6 +15,8 @@ data class PlayerUiState(
     val selectedTab: PlayerTab = PlayerTab.Episodes,
     val danmakuEnabled: Boolean = true,
     val sourceName: String = "",
+    /** 当前线路名（线路1、线路2…）：与源名一起显示在数据源标签上 */
+    val lineName: String = "",
     val commentCount: Int? = null,
     val isEpisodesLoading: Boolean = false,
     val episodes: List<EpisodeItem> = emptyList(),

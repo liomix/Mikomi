@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -61,6 +62,8 @@ private val GlassTagColor: () -> Color = { Color.Black }
  * @param iconSize 图标档位；不传按形态取默认（展示 Small / 可点选 Medium / 毛玻璃 Large）
  * @param iconModifier 图标的额外修饰（如旋转动画）：只作用于图标本身，不带着胶囊一起转
  * @param contentPadding 胶囊内边距；不传用默认（展示与可点选为横向 md / 纵向 sm，毛玻璃为四边 md）
+ * @param shape 外形覆写；不传按形态取默认（展示小圆角 / 可点选 medium / 毛玻璃圆形）。
+ *   纯图标开关等需要圆形胶囊时显式传 `CircleShape`，内边距也配成四边等宽才是正圆
  * @param selected 是否选中（仅 [TagStyle.Selectable]）
  * @param onClick 点击回调（仅 [TagStyle.Selectable]）
  */
@@ -73,6 +76,7 @@ fun Tag(
     iconSize: IconSize? = null,
     iconModifier: Modifier = Modifier,
     contentPadding: PaddingValues? = null,
+    shape: Shape? = null,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
@@ -84,6 +88,7 @@ fun Tag(
         iconSize = iconSize,
         iconModifier = iconModifier,
         contentPadding = contentPadding,
+        shape = shape,
         selected = selected,
         onClick = onClick,
     )
@@ -99,6 +104,7 @@ fun Tag(
     iconSize: IconSize? = null,
     iconModifier: Modifier = Modifier,
     contentPadding: PaddingValues? = null,
+    shape: Shape? = null,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
@@ -110,6 +116,7 @@ fun Tag(
         iconSize = iconSize,
         iconModifier = iconModifier,
         contentPadding = contentPadding,
+        shape = shape,
         selected = selected,
         onClick = onClick,
     )
@@ -124,6 +131,7 @@ private fun TagContent(
     iconSize: IconSize?,
     iconModifier: Modifier,
     contentPadding: PaddingValues?,
+    shape: Shape?,
     selected: Boolean,
     onClick: (() -> Unit)?,
 ) {
@@ -137,7 +145,7 @@ private fun TagContent(
     }
 
     val scheme = MaterialTheme.colorScheme
-    val shape = when (style) {
+    val resolvedShape = shape ?: when (style) {
         TagStyle.Selectable -> MaterialTheme.shapes.medium
         TagStyle.Display -> MaterialTheme.shapes.small
         TagStyle.Glass -> CircleShape
@@ -181,7 +189,7 @@ private fun TagContent(
                     Modifier
                 } else {
                     Modifier
-                        .clip(shape)
+                        .clip(resolvedShape)
                         .background(background)
                 },
             )
@@ -203,7 +211,7 @@ private fun TagContent(
             Glass(
                 role = GlassRole.Overlay,
                 kind = GlassKind.Simulated,
-                shape = shape,
+                shape = resolvedShape,
                 color = GlassTagColor,
                 modifier = Modifier.matchParentSize(),
             )

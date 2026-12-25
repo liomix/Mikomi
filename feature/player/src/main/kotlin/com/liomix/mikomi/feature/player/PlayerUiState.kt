@@ -1,11 +1,41 @@
 package com.liomix.mikomi.feature.player
 
-import com.liomix.mikomi.core.model.Anime
-import com.liomix.mikomi.core.model.Episode
+import com.liomix.mikomi.feature.player.shared.PlayerTab
 
+/**
+ * 播放页状态：版面用到的都收在这里。
+ *
+ * 视频源层还没接入，选集列表先由页面状态持有（默认空）；
+ * 其余项：顶栏标题、当前标签、弹幕开关、当前视频源名（源名未知时为空，标签栏不显示源标签）、
+ * 选集排序方向与当前播放集。
+ */
 data class PlayerUiState(
-    val anime: Anime? = null,
-    val episode: Episode? = null,
-    val isLoading: Boolean = true,
-    val errorMessage: String? = null,
+    val title: String = "",
+    val selectedTab: PlayerTab = PlayerTab.Episodes,
+    val danmakuEnabled: Boolean = true,
+    val sourceName: String = "",
+    val commentCount: Int? = null,
+    val isEpisodesLoading: Boolean = false,
+    val episodes: List<EpisodeItem> = emptyList(),
+    val selectedEpisodeId: String? = null,
+    val order: EpisodeOrder = EpisodeOrder.Ascending,
+)
+
+/** 选集排序方向：正序（集号小在前）或倒序 */
+enum class EpisodeOrder {
+    Ascending,
+    Descending,
+}
+
+/**
+ * 选集网格里的一集（页面模型，不是站点原始数据）。
+ *
+ * @param id 稳定标识（站点该集地址或本地行 id）：用于选中判断、点击回传与列表 key
+ * @param number 集号：卡片主行显示「第 N 集」，也是排序依据
+ * @param title 这一集的标题（站点给的集名，可空；空时卡片只显示集号）
+ */
+data class EpisodeItem(
+    val id: String,
+    val number: Int,
+    val title: String? = null,
 )

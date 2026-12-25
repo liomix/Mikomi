@@ -11,12 +11,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +45,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.Loading
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.theme.IconSize
@@ -97,8 +97,8 @@ internal val ControlIconInset = (ControlTouchSize - IconSize.Medium.dp) / 2
  */
 internal val BackIconSize = IconSize(26.dp)
 
-/** 缓冲转圈的大小 */
-internal val BufferingSize = 32.dp
+/** 播放页加载动画尺寸：比通用 LoadingDefaults.Size(64dp) 小一档，压在画面上不抢画面 */
+internal val PlayerLoadingSize = 48.dp
 
 /** 进度条自己的尺度：细轨道 + 圆滑块，触控区高度适当放大以便点击 */
 internal val SeekBarHeight = 36.dp
@@ -403,26 +403,20 @@ internal fun PlaybackSeekBar(
     }
 }
 
-/** 解析中的画面状态层：不透明黑底 + 转圈 + 「正在解析...」，首帧出来才由外部卸下 */
+/** 解析中的画面状态层：不透明黑底 + 播放加载动画 + 「正在解析...」，首帧出来才由外部卸下 */
 @Composable
 internal fun ResolvingIndicator(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(BufferingSize),
-                color = MediaContent,
-                strokeWidth = 2.dp,
-            )
-            Spacer(Modifier.height(Theme.spacing.sm))
-            Text(
-                text = "正在解析...",
-                style = MaterialTheme.typography.labelMedium,
-                color = MediaContent.copy(alpha = 0.8f),
-            )
-        }
+        Loading(
+            modifier = Modifier.fillMaxSize(),
+            animationRes = ComponentR.raw.loading_player,
+            size = PlayerLoadingSize,
+            text = "正在解析...",
+            textColor = MediaContent.copy(alpha = 0.85f),
+        )
     }
 }
 

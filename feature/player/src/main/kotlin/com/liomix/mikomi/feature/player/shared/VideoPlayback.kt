@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,8 +23,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.Loading
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlayerSurface
@@ -116,12 +115,10 @@ fun VideoPlayback(
         if (isResolving) {
             ResolvingIndicator(modifier = Modifier.fillMaxSize())
         } else if (activity.isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(BufferingSize),
-                color = MediaContent,
-                strokeWidth = 2.dp,
+            Loading(
+                modifier = Modifier.align(Alignment.Center),
+                animationRes = ComponentR.raw.loading_player,
+                size = PlayerLoadingSize,
             )
         }
         // 4. 控件层：行内（返回 / 标题 / 更多 + 进度条底栏）或全屏（VideoPlaybackFull）
@@ -221,7 +218,8 @@ private fun InlineTopBar(
             .padding(
                 // 左右不留边距：返回 / 更多与底栏的播放 / 全屏共用同一条中轴线
                 //（四角图标中心都在距屏边 [ControlTouchSize] / 2 = 24dp 处）
-                top = Theme.spacing.xs,
+                // 上边也不留：顶栏图标贴画面顶缘（按钮盒里图标自带 14dp 内缩）
+                top = Theme.spacing.none,
                 // 下边留得比上边大：渐隐有地方淡出去，标题也不会贴着渐隐的边
                 bottom = Theme.spacing.xxl,
             ),
@@ -304,7 +302,8 @@ private fun InlineBottomBar(
             // 两侧不再留内边距：按钮触控盒里已经自带一圈空白，省下来全给进度条
             .padding(
                 top = Theme.spacing.xxl,
-                bottom = Theme.spacing.xs,
+                // 底边不留：底栏图标贴画面底缘（图标在按钮盒里自带 14dp 内缩）
+                bottom = Theme.spacing.none,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {

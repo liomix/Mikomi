@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ object LoadingDefaults {
  * @param animationRes `res/raw` 下的循环动画
  * @param size 动画盒子的边长
  * @param text 动画下方的说明；null 时只有动画
+ * @param textColor 说明文字颜色：默认随页面内容色；压在视频 / 黑底浮层上时传固定亮色
  */
 @Composable
 fun Loading(
@@ -46,6 +48,7 @@ fun Loading(
     @RawRes animationRes: Int = R.raw.loading_1,
     size: Dp = LoadingDefaults.Size,
     text: String? = null,
+    textColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
@@ -65,7 +68,7 @@ fun Loading(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = textColor,
                     textAlign = TextAlign.Center,
                 )
             }

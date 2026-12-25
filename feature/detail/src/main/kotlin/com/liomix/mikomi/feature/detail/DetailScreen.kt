@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
+import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.layout.BaseLayout
@@ -68,8 +69,9 @@ fun DetailScreen(
     val isCommentsTab = selectedTab == DetailTab.Comments
     // 概览区入场时钟挂在页面这一层：切走标签时概览内容区会重建，时钟留在页面上才不会把「已播过」忘掉
     val overviewEnter = rememberRegionEnter(
-        ready = anime != null && !state.isFactsLoading && state.errorMessage == null,
-        rhythm = Theme.motion.sectionEnter,
+        ready = anime != null,
+        rhythm = Theme.motion.detailEnter,
+        start = EnterStart.Immediately,
     )
 
     // 标签页懒加载：首次切到对应标签才发请求

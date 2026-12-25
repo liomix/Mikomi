@@ -5,7 +5,6 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,8 +79,14 @@ fun EnterCoverHost(
         EnterCoverScope(
             shared = shared,
             visibility = animatedVisibilityScope,
-            boundsTransform = BoundsTransform { _, _ ->
-                tween(durationMillis = motion.standardMs, easing = motion.enterEasing)
+            // 封面放大飞入详情：时长覆盖到详情 L2 入场结束，落地即入场完；
+            // 缩回首页没有后续入场，沿用标准页面转场时长，不拖慢返回
+            boundsTransform = BoundsTransform { initialBounds, targetBounds ->
+                val expanding = targetBounds.width > initialBounds.width
+                tween(
+                    durationMillis = if (expanding) motion.coverEnterMs else motion.standardMs,
+                    easing = motion.enterEasing,
+                )
             },
         )
     }
@@ -91,8 +96,9 @@ fun EnterCoverHost(
 /**
  * 入场封面：首页卡片与详情页封面共用的那一张竖版封面。
  *
- * 同一个番剧在两处用同一个 key 登记为共享元素：从首页进详情时，封面按目标尺寸等比放大飞入详情封面区；
- * 返回时等比缩小飞回首页对应位置的卡片。两端共用 [AnimeCardDefaults.CoverAspectRatio]，
+ * 同一个番剧在两处用同一个 key 登记为共享元素：从首页进详情时，封面按目标尺寸等比放大飞入详情封面区，
+ * 飞入时长与详情页区块入场对齐（`Motion.coverEnterMs`），落地时入场正好播完；返回时等比缩小飞回首页，
+ * 沿用标准页面转场时长。两端共用 [AnimeCardDefaults.CoverAspectRatio]，
  * 任意进度下宽高比恒为 2:3，所以缩放始终等比、不会变形。
  *
  * 不在 [EnterCoverHost] 里时（预览、其他页面）退化成普通封面，行为不变。
@@ -139,14 +145,19 @@ private fun EnterCoverFrame(
 ) {
     val shape = MaterialTheme.shapes.medium
     val scope = LocalEnterCoverScope.current
+    // 飞行期间落点不画任何占位/底色，直接透出页面背景；共享封面落地时由目标内容无缝接管
     Box(
         modifier = modifier
             .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
-            .then(enterCoverTransition(scope, anime.id, shape))
-            .clip(shape)
-            .background(Theme.layer.card),
+            .clip(shape),
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(enterCoverTransition(scope, anime.id, shape)),
+        ) {
+            content()
+        }
     }
 }
 

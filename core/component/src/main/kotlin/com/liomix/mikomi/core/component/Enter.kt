@@ -27,6 +27,12 @@ import com.liomix.mikomi.core.theme.Theme
  */
 val LocalPageTransitionSettled = staticCompositionLocalOf { true }
 
+/** 区域入场的起播时机：等页面转场落定后再播，或随进入页面立即起播（与共享封面飞行同窗） */
+enum class EnterStart {
+    AfterPageTransition,
+    Immediately,
+}
+
 /**
  * 区域入场：[ready] 从 `false` 变 `true`（本屏主内容首次就绪）时，整组内容按错峰顺序入场一次。
  *
@@ -35,7 +41,7 @@ val LocalPageTransitionSettled = staticCompositionLocalOf { true }
  *   动画期间不重组、不重新布局；
  * - [finished] 播完后为 `true`，[staggeredReveal] 据此摘掉每项的入场图层，不让图层常驻；
  * - 节奏由创建时钟时选定的 [EnterRhythm] 决定，条目只跟着时钟走、不再各自算时长。
- * - 页面转场未落定时不起播（[LocalPageTransitionSettled]）。
+ * - 页面转场未落定时不起播（[LocalPageTransitionSettled]，[EnterStart.Immediately] 可显式跳过）。
  */
 @Stable
 class RegionEnter internal constructor(
@@ -55,19 +61,22 @@ class RegionEnter internal constructor(
  * 每项自身的延迟与曲线由 [staggeredReveal] 按同一份节奏换算。
  *
  * @param ready 区域内容是否已经就绪（首次有数据）
- * @param rhythm 入场节奏：列表/网格项用默认的 `listEnter`，页面区块传 `sectionEnter`
+ * @param rhythm 入场节奏：列表/网格项用默认的 `listEnter`，页面区块传 `detailEnter`
+ * @param start 起播时机：默认等页面转场落定；详情这类与封面飞行同窗的场景用 [EnterStart.Immediately]
  */
 @Composable
 fun rememberRegionEnter(
     ready: Boolean,
     rhythm: EnterRhythm = Theme.motion.listEnter,
+    start: EnterStart = EnterStart.AfterPageTransition,
 ): RegionEnter {
     val totalMs = rhythm.windowMs + rhythm.itemMs
     val settled = LocalPageTransitionSettled.current
+    val gateOpen = start == EnterStart.Immediately || settled
     val played = rememberSaveable { mutableStateOf(false) }
     val clock = remember { Animatable(if (played.value) 1f else 0f) }
-    LaunchedEffect(ready, settled, totalMs) {
-        if (played.value || !ready || !settled) return@LaunchedEffect
+    LaunchedEffect(ready, gateOpen, totalMs) {
+        if (played.value || !ready || !gateOpen) return@LaunchedEffect
         clock.snapTo(0f)
         clock.animateTo(1f, tween(durationMillis = totalMs, easing = LinearEasing))
         played.value = true

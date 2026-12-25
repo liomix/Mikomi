@@ -19,6 +19,7 @@ import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.component.R as ComponentR
@@ -66,10 +67,11 @@ internal fun DetailFloatingBar(
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 悬浮栏只在 anime 就绪后才进组合，进组合即已就绪；页面转场未落定时由时钟自己等
+    // 随详情页进入立即起播，与封面飞行同窗
     val enter = rememberRegionEnter(
         ready = true,
-        rhythm = Theme.motion.sectionEnter,
+        rhythm = Theme.motion.detailEnter,
+        start = EnterStart.Immediately,
     )
     Column(
         modifier = modifier,

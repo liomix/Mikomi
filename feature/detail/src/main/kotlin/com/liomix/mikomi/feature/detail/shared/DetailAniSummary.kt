@@ -39,6 +39,7 @@ import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.rememberImagePainter
+import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
@@ -192,10 +193,11 @@ private fun SummaryBody(
     painter: Painter,
     modifier: Modifier = Modifier,
 ) {
-    // 三行事实首次就绪（骨架 → 事实）时按行错峰入场：只播一次，时钟挂在这块摘要上
+    // 随页面进入立即起播，与封面飞行共用同一段窗口；数据晚到时按当前进度原地接上，不补播
     val factsEnter = rememberRegionEnter(
-        ready = !isFactsLoading,
-        rhythm = Theme.motion.sectionEnter,
+        ready = true,
+        rhythm = Theme.motion.detailEnter,
+        start = EnterStart.Immediately,
     )
     Row(
         modifier = modifier.fillMaxWidth(),

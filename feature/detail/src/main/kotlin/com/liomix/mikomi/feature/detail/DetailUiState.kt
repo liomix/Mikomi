@@ -5,6 +5,7 @@ import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
 import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.Episode
 
@@ -16,6 +17,11 @@ data class DetailUiState(
     val isLoading: Boolean = true,
     /** 基础数据（首播/排名/评分、简介/标签、收藏）还在等；封面与标题已由入场信息或旧缓存撑住 */
     val isFactsLoading: Boolean = false,
+    /**
+     * 入场封面在原入口的形态（路由入场素材声明）：
+     * 共享封面转场据此选「竖版海报整块缩放」或「宽幅运营图边界飞行」。
+     */
+    val previewCoverShape: CoverShape = CoverShape.Poster,
     /** 角色 & 主创；本地还没有缓存时两段都是空列表 */
     val credits: AnimeCredits = AnimeCredits(),
     /** 角色 & 主创还在等首批数据（有旧缓存时为 false，直接展示旧值） */

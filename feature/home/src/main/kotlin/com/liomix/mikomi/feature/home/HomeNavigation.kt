@@ -3,7 +3,7 @@ package com.liomix.mikomi.feature.home
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.liomix.mikomi.core.componentpro.SharedFlightHost
-import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 data object HomeRoute
 
 fun NavGraphBuilder.homeSection(
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     onProfileClick: () -> Unit,
     onSearchClick: () -> Unit,

@@ -3,6 +3,8 @@ package com.liomix.mikomi.feature.detail
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.liomix.mikomi.core.componentpro.SharedFlightHost
+import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.CoverShape
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,11 +14,37 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DetailRoute(
     val animeId: String,
-    /** 首页卡片点进来时携带的入场封面与已知标题：首帧就能画出真实头部，不需要骨架屏过渡 */
+    /** 入口卡片点进来时携带的入场素材：首帧就能画出真实头部，不需要骨架屏过渡 */
     val previewTitle: String? = null,
     val previewCoverUrl: String? = null,
     val previewBannerUrl: String? = null,
-)
+    /**
+     * 入场封面在原入口的形态：竖版海报（与详情封面同构）或宽幅运营图（轮播 / 热搜，异构）。
+     * 共享封面转场据此选「整块缩放」还是「边界飞行」；没有入场预览时无意义。
+     */
+    val previewCoverShape: CoverShape = CoverShape.Poster,
+) {
+    /** 从任一封面入口上交的入场素材直接构造详情路由 */
+    constructor(preview: AnimePreview) : this(
+        animeId = preview.animeId,
+        previewTitle = preview.title,
+        previewCoverUrl = preview.coverUrl,
+        previewBannerUrl = preview.bannerUrl,
+        previewCoverShape = preview.coverShape,
+    )
+
+    /** 路由里拆开的预览字段拼回一份入场素材；没有预览（个人页 / 地图等入口）时为 null */
+    val preview: AnimePreview?
+        get() = previewTitle?.let { title ->
+            AnimePreview(
+                animeId = animeId,
+                title = title,
+                coverUrl = previewCoverUrl,
+                bannerUrl = previewBannerUrl,
+                coverShape = previewCoverShape,
+            )
+        }
+}
 
 fun NavGraphBuilder.detailSection(
     onPlayEpisode: (

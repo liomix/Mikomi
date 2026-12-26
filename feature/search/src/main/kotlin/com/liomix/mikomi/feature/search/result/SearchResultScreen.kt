@@ -38,6 +38,8 @@ import com.liomix.mikomi.core.componentpro.AnimeCardSkeleton
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.toPreview
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
@@ -76,7 +78,7 @@ fun SearchResultScreen(
     query: String,
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchResultViewModel = hiltViewModel(),
 ) {
@@ -190,7 +192,7 @@ private fun ResultGrid(
     items: List<Anime>,
     isLoadingMore: Boolean,
     endReached: Boolean,
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -231,7 +233,7 @@ private fun ResultGrid(
         ) { index, anime ->
             AnimeCard(
                 anime = anime,
-                onClick = { onAnimeClick(anime) },
+                onClick = { onAnimeClick(anime.toPreview()) },
                 modifier = Modifier.staggeredReveal(index = index, enter = gridEnter),
             )
         }

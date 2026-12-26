@@ -47,15 +47,8 @@ class DetailViewModel @Inject constructor(
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
     private val animeId: String = route.animeId
 
-    /** 从首页卡片带来的已知信息：详情数据回来前先撑住头部，封面就是飞进来的那一张 */
-    private val previewAnime: Anime? = route.previewTitle?.let { title ->
-        Anime(
-            id = animeId,
-            title = title,
-            coverUrl = route.previewCoverUrl,
-            bannerUrl = route.previewBannerUrl,
-        )
-    }
+    /** 从入口卡片带来的入场素材：详情数据回来前先撑住头部，封面就是飞进来的那一张 */
+    private val previewAnime: Anime? = route.preview?.toAnime()
 
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -107,6 +100,7 @@ class DetailViewModel @Inject constructor(
             // 有缓存或入场已知信息时 isLoading 恒为 false：刷新失败也不遮住已经可读的头部
             isLoading = shown == null && loading,
             isFactsLoading = anime == null && loading,
+            previewCoverShape = route.previewCoverShape,
             credits = credits,
             // 空内容且还没成功加载过才显示骨架；失败后交给错误态，有缓存直接展示旧值
             isCreditsLoading = credits.isEmpty &&
@@ -126,6 +120,7 @@ class DetailViewModel @Inject constructor(
             anime = previewAnime,
             isLoading = previewAnime == null,
             isFactsLoading = previewAnime != null,
+            previewCoverShape = route.previewCoverShape,
         ),
     )
 

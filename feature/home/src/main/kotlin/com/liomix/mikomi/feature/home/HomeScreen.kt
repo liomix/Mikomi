@@ -54,7 +54,9 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
-import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.toPreview
 import com.liomix.mikomi.feature.home.shared.HomeAction
 import com.liomix.mikomi.feature.home.shared.HomeActionBar
 import com.liomix.mikomi.feature.home.shared.HomeCarousel
@@ -133,7 +135,7 @@ private data class HomeChrome(
  */
 @Composable
 fun HomeScreen(
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     onProfileClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -294,12 +296,14 @@ fun HomeScreen(
                                     HomeCarousel(
                                         items = state.carousel,
                                         onAnimeClick = { carousel ->
+                                            // 轮播是宽幅运营图（24:19）：封面形态显式声明为 Wide，
+                                            // 详情端据此走边界飞行，而不是把宽图硬缩进 2:3 封面框
                                             onAnimeClick(
-                                                Anime(
-                                                    id = carousel.animeId,
+                                                AnimePreview(
+                                                    animeId = carousel.animeId,
                                                     title = carousel.title,
-                                                    coverUrl = carousel.imageUrl,
                                                     bannerUrl = carousel.imageUrl,
+                                                    coverShape = CoverShape.Wide,
                                                 ),
                                             )
                                         },
@@ -322,7 +326,8 @@ fun HomeScreen(
                         } else {
                             HomeAniSection(
                                 items = state.trending,
-                                onAnimeClick = onAnimeClick,
+                                // 网格卡片是竖版海报（2:3）：封面形态走默认的 Poster
+                                onAnimeClick = { anime -> onAnimeClick(anime.toPreview()) },
                                 cardModifier = { index ->
                                     // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸；
                                     // 入场播完后修饰符自动摘掉 graphicsLayer，不常驻图层节点

@@ -27,7 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
-import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.componentpro.OverscrollContainer
@@ -63,7 +64,7 @@ import com.liomix.mikomi.feature.search.shared.SearchTopBar
 @Composable
 fun SearchScreen(
     onSearch: (String) -> Unit,
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     onBackTakenChange: (Boolean) -> Unit = {},
@@ -154,13 +155,15 @@ fun SearchScreen(
                             SearchHotCategory.Japanese -> state.hotJapanese
                             SearchHotCategory.Chinese -> state.hotChinese
                         },
-                        // 详情页入场预览沿用统一的 Anime 载体：热搜图是宽幅封面，放进 banner 位
+                        // 热搜卡片是宽幅运营图（17:6）：放进 banner 位并显式声明封面形态为 Wide，
+                        // 详情端据此走边界飞行，而不是把宽图硬缩进 2:3 封面框
                         onItemClick = { hot ->
                             onAnimeClick(
-                                Anime(
-                                    id = hot.animeId,
+                                AnimePreview(
+                                    animeId = hot.animeId,
                                     title = hot.title,
                                     bannerUrl = hot.coverUrl,
+                                    coverShape = CoverShape.Wide,
                                 ),
                             )
                         },

@@ -48,6 +48,7 @@ import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.EnterCover
 import com.liomix.mikomi.core.componentpro.coverImageUrl
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.theme.Theme
 import java.util.Locale
 
@@ -82,12 +83,14 @@ private val DetailImageAlignment = BiasAlignment(0.68f, 0.5f)
  * 标题就在同一组件上方，封面因此只作装饰（`contentDescription = null`），读屏内容由标题与右侧文字承担。
  *
  * @param anime 要展示的番剧；缺失字段（日期 / 排名 / 评分）显示 [MissingValue]
+ * @param previewCoverShape 入场封面在原入口的形态：决定共享封面是整块缩放还是边界飞行
  */
 @Composable
 fun DetailAniSummary(
     anime: Anime,
     modifier: Modifier = Modifier,
     isFactsLoading: Boolean = false,
+    previewCoverShape: CoverShape = CoverShape.Poster,
 ) {
     // 头图上是深纱 + 白字，状态栏图标进页临时换成白色（离页恢复）
     StatusBarIcons(dark = false)
@@ -134,6 +137,7 @@ fun DetailAniSummary(
                 anime = anime,
                 isFactsLoading = isFactsLoading,
                 painter = coverPainter,
+                previewCoverShape = previewCoverShape,
             )
         }
     }
@@ -204,6 +208,7 @@ private fun SummaryBody(
     anime: Anime,
     isFactsLoading: Boolean,
     painter: Painter,
+    previewCoverShape: CoverShape,
     modifier: Modifier = Modifier,
 ) {
     // 随页面进入立即起播，与封面飞行共用同一段窗口；数据晚到时按当前进度原地接上，不补播
@@ -221,6 +226,7 @@ private fun SummaryBody(
             modifier = Modifier.weight(1f),
             painter = painter,
             alignment = DetailImageAlignment,
+            coverShape = previewCoverShape,
         )
         // 与封面顶端留一点呼吸：文字行框自带行距，不靠 padding 追平封面圆角
         val factsModifier = Modifier

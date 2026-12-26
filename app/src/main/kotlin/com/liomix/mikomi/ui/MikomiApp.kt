@@ -318,15 +318,8 @@ private fun AppNavigation(pageMotion: PageMotion) {
                             popExitTransition = pageTransitions.popExit,
                         ) {
                             homeSection(
-                                onAnimeClick = { anime ->
-                                    navController.navigate(
-                                        DetailRoute(
-                                            animeId = anime.id,
-                                            previewTitle = anime.title,
-                                            previewCoverUrl = anime.coverUrl,
-                                            previewBannerUrl = anime.bannerUrl,
-                                        ),
-                                    )
+                                onAnimeClick = { preview ->
+                                    navController.navigate(DetailRoute(preview))
                                 },
                                 onPlayEpisode = { animeId, episodeId ->
                                     navController.navigate(PlayerRoute(animeId, episodeId))
@@ -347,15 +340,8 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                     navController.navigate(SearchResultRoute(query)) { launchSingleTop = true }
                                 },
                                 onBack = backFrom(SearchResultRoute::class),
-                                onAnimeClick = { anime ->
-                                    navController.navigate(
-                                        DetailRoute(
-                                            animeId = anime.id,
-                                            previewTitle = anime.title,
-                                            previewCoverUrl = anime.coverUrl,
-                                            previewBannerUrl = anime.bannerUrl,
-                                        ),
-                                    )
+                                onAnimeClick = { preview ->
+                                    navController.navigate(DetailRoute(preview))
                                 },
                                 onBackTakenChange = { searchTakesBack = it },
                             )

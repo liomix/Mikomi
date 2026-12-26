@@ -4,7 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.componentpro.SharedFlightHost
-import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.feature.search.result.SearchResultScreen
 import kotlinx.serialization.Serializable
 
@@ -22,7 +22,8 @@ data class SearchResultRoute(val query: String)
  *
  * - [SearchRoute] 顶栏搜索框与首页入口共用共享飞行 key，套上 [SharedFlightHost]，
  *   首页 → 搜索页时胶囊从原位置展开飞入顶栏，返回时沿原路缩回；
- * - [SearchResultRoute] 是挂在搜索页之上的二级页：不参与搜索胶囊飞行；
+ * - [SearchResultRoute] 是挂在搜索页之上的二级页：不参与搜索胶囊飞行，但结果卡片要飞进详情，
+ *   同样套 [SharedFlightHost] 才拿得到本页的共享飞行作用域；
  *   返回（顶栏返回按钮或系统返回）统一 pop 回 [SearchRoute]，搜索页在离场时已收起草稿，
  *   回到的是初始态（空输入 + 搜索历史），不是刚提交词的搜索建议；
  * - 搜索页出现建议时，系统返回先由页面接管（清输入回历史区），通过 [onBackTakenChange] 让宿主让开。
@@ -30,7 +31,7 @@ data class SearchResultRoute(val query: String)
 fun NavGraphBuilder.searchSection(
     onOpenResult: (query: String) -> Unit,
     onBack: () -> Unit,
-    onAnimeClick: (Anime) -> Unit,
+    onAnimeClick: (AnimePreview) -> Unit,
     onBackTakenChange: (Boolean) -> Unit = {},
 ) {
     composable<SearchRoute> {
@@ -44,11 +45,13 @@ fun NavGraphBuilder.searchSection(
     }
     composable<SearchResultRoute> { entry ->
         val route = entry.toRoute<SearchResultRoute>()
-        SearchResultScreen(
-            query = route.query,
-            onBack = onBack,
-            onSearch = onOpenResult,
-            onAnimeClick = onAnimeClick,
-        )
+        SharedFlightHost(animatedVisibilityScope = this) {
+            SearchResultScreen(
+                query = route.query,
+                onBack = onBack,
+                onSearch = onOpenResult,
+                onAnimeClick = onAnimeClick,
+            )
+        }
     }
 }

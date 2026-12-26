@@ -34,6 +34,8 @@ import com.liomix.mikomi.core.component.TrimmedImage
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
+import com.liomix.mikomi.core.componentpro.enterCoverFlight
+import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
@@ -189,50 +191,62 @@ private fun HotCard(
     ) {
         // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
         val artHeight = maxHeight * HotArtHeightFraction
-        // 底层：清晰封面整张铺满（素材已是卡片宽高比）
-        Image(
-            model = item.coverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        // 左侧压暗保证白字可读，右侧渐透露出封面本身
+        // 整张卡片的画面（封面 + 压暗渐变 + 艺术字）作为共享封面素材：热搜图是宽幅（17:6），
+        // 进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0f to Color.Black.copy(alpha = 0.62f),
-                            0.5f to Color.Black.copy(alpha = 0.28f),
-                            1f to Color.Black.copy(alpha = 0f),
+                .enterCoverFlight(
+                    animeId = item.animeId,
+                    coverShape = CoverShape.Wide,
+                    shape = shape,
+                ),
+        ) {
+            // 底层：清晰封面整张铺满（素材已是卡片宽高比）
+            Image(
+                model = item.coverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            // 左侧压暗保证白字可读，右侧渐透露出封面本身
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0f to Color.Black.copy(alpha = 0.62f),
+                                0.5f to Color.Black.copy(alpha = 0.28f),
+                                1f to Color.Black.copy(alpha = 0f),
+                            ),
                         ),
                     ),
-                ),
-        )
-        // 顶层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底
-        val artUrl = item.artUrl
-        if (!artUrl.isNullOrBlank()) {
-            TrimmedImage(
-                model = artUrl,
-                contentDescription = item.title,
-                height = artHeight,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = Theme.spacing.lg, end = Theme.spacing.sm),
             )
-        } else {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(horizontal = Theme.spacing.lg)
-                    .fillMaxWidth(0.62f),
-            )
+            // 顶层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底
+            val artUrl = item.artUrl
+            if (!artUrl.isNullOrBlank()) {
+                TrimmedImage(
+                    model = artUrl,
+                    contentDescription = item.title,
+                    height = artHeight,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = Theme.spacing.lg, end = Theme.spacing.sm),
+                )
+            } else {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(horizontal = Theme.spacing.lg)
+                        .fillMaxWidth(0.62f),
+                )
+            }
         }
     }
 }

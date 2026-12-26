@@ -43,9 +43,11 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.Shatter
+import com.liomix.mikomi.core.componentpro.enterCoverFlight
 import com.liomix.mikomi.core.componentpro.rememberShatterState
-import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Carousel
+import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -298,6 +300,7 @@ private fun CarouselItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val coverShape = MaterialTheme.shapes.medium
     Box(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
@@ -315,9 +318,15 @@ private fun CarouselItem(
                 onLoadStateChange = { state ->
                     if (state == ImageLoadState.Success) onLoaded()
                 },
-                // 底边擦除由轮播整叠统一处理，这里铺满；进度只在绘制阶段读
+                // 底边擦除由轮播整叠统一处理，这里铺满；进度只在绘制阶段读。
+                // 轮播是宽幅运营图（24:19），进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面
                 modifier = Modifier
                     .fillMaxSize()
+                    .enterCoverFlight(
+                        animeId = carousel.animeId,
+                        coverShape = CoverShape.Wide,
+                        shape = coverShape,
+                    )
                     .graphicsLayer {
                         val offset = pageOffset()
                         val pull = abs(offset)

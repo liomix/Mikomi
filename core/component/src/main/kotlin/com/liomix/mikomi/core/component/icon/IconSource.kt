@@ -46,6 +46,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Settings
 import io.github.lyxnx.compose.ui.tablericons.outline.Sparkles
 import io.github.lyxnx.compose.ui.tablericons.outline.Star
 import io.github.lyxnx.compose.ui.tablericons.outline.TransitionRight
+import io.github.lyxnx.compose.ui.tablericons.outline.Trash
 import io.github.lyxnx.compose.ui.tablericons.outline.Trophy
 import io.github.lyxnx.compose.ui.tablericons.outline.User
 import io.github.lyxnx.compose.ui.tablericons.outline.Wifi
@@ -84,6 +85,7 @@ object IconSource {
     val Puzzle: ImageVector by lazy { TablerIcons.Outline.Puzzle }
     /** 刷新：重新探测 / 重新获取 */
     val Refresh: ImageVector by lazy { TablerIcons.Outline.Refresh }
+    val Delete: ImageVector by lazy { TablerIcons.Outline.Trash }
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     /**
      * 返回：无箭尾的单折角（`chevron-left` 的 svg 直搬：`M15 6l-6 6l6 6`，2 描边、圆头圆角）。

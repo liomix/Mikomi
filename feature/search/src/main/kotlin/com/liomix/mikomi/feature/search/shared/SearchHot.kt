@@ -52,6 +52,7 @@ private val SearchHotCategory.label: String
  * **远程素材规格**（Mikomi-Res `search-hot/search_hot.json` 的 `coverUrl`，不在安装包里）：
  * 封面按 17:6 出图，母图建议 **2400×848 px**（2.83:1，单列平板 768dp 宽 × 3 倍密度也够；
  * 手机 4x 仅需 1312×464），全设备共用一张，由 Coil 降采样显示，不按设备准备多套。
+ * 封面是有损 WebP（q90）：不透明插画用无损 PNG 压不动，WebP q90 视觉几乎无差且只有约 1/7 体积。
  */
 private const val HotCardAspectRatio = 328f / 116f
 

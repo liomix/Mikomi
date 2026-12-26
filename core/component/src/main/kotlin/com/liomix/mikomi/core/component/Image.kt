@@ -2,6 +2,7 @@ package com.liomix.mikomi.core.component
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -44,6 +45,8 @@ enum class ImageLoadState {
  * @param modifier 决定图片尺寸与位置
  * @param contentDescription 读屏描述；旁边已有标题时传 null，避免重复朗读
  * @param contentScale 缩放裁剪方式，默认 `Crop`
+ * @param alignment 裁剪 / 留白时的对齐位置：宽幅横图放进竖容器、人物在一侧时用 `CenterEnd`
+ *   让裁切窗口贴右，默认居中
  * @param onLoadStateChange 加载状态变化回调；需要「图片到位才撤骨架/占位」的组件用它，
  *   不传时与原来的纯展示行为一致
  */
@@ -53,6 +56,7 @@ fun Image(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
     onLoadStateChange: ((ImageLoadState) -> Unit)? = null,
 ) {
     AsyncImage(
@@ -60,6 +64,7 @@ fun Image(
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
+        alignment = alignment,
         onLoading = { onLoadStateChange?.invoke(ImageLoadState.Loading) },
         onSuccess = { onLoadStateChange?.invoke(ImageLoadState.Success) },
         onError = { onLoadStateChange?.invoke(ImageLoadState.Error) },
@@ -121,11 +126,13 @@ fun Image(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
 ) {
     androidx.compose.foundation.Image(
         painter = painter,
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
+        alignment = alignment,
     )
 }

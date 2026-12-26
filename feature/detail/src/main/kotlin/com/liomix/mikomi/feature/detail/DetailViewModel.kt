@@ -94,7 +94,13 @@ class DetailViewModel @Inject constructor(
         errorMessage,
     ) { anime, credits, tabsUi, loading, error ->
         val creditLoad = tabsUi.load
-        val shown = anime ?: previewAnime
+        // 进入时带的预览图优先保留：轮播 / 热搜点进来的图与库里的封面不是同一张 URL，
+        // 若数据回来就换图，头部背景会先退回纯黑再等新图载入 —— 保留入场那张图，视觉连续也不闪黑
+        val shown = when {
+            anime == null -> previewAnime
+            previewAnime == null -> anime
+            else -> anime.preferPreviewMedia(previewAnime)
+        }
         val creditsError = (creditLoad as? CreditsLoad.Failed)?.message?.takeIf { credits.isEmpty }
         DetailUiState(
             anime = shown,
@@ -407,3 +413,12 @@ private data class TabsUi(
 
 /** 探源用番名：优先展示名，空时回退原名 */
 private fun Anime.keyword(): String = title.ifBlank { originalTitle.orEmpty() }
+
+/**
+ * 保留入场预览的图片媒体：文本等事实用最新数据，[Anime.coverUrl] / [Anime.bannerUrl]
+ * 沿用用户点进来的那张图（首页卡片两者本就相同，轮播 / 热搜则避免换图导致头部黑闪）。
+ */
+private fun Anime.preferPreviewMedia(preview: Anime): Anime = copy(
+    coverUrl = preview.coverUrl ?: preview.bannerUrl ?: coverUrl,
+    bannerUrl = preview.bannerUrl ?: bannerUrl,
+)

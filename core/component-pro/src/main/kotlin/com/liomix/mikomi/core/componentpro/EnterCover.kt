@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
@@ -40,18 +41,24 @@ fun EnterCover(
     }
 }
 
-/** 已持有同一份 [Painter]（如详情页封面与模糊背景共用一次加载）时的入口 */
+/**
+ * 已持有同一份 [Painter]（如详情页封面与模糊背景共用一次加载）时的入口。
+ *
+ * [alignment] 用于宽幅横图裁进竖版封面时选裁切窗口（人物在右侧就贴右），默认居中。
+ */
 @Composable
 fun EnterCover(
     anime: Anime,
     modifier: Modifier = Modifier,
     painter: Painter,
+    alignment: Alignment = Alignment.Center,
 ) {
     EnterCoverFrame(anime = anime, modifier = modifier) {
         Image(
             painter = painter,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = alignment,
             modifier = Modifier.fillMaxSize(),
         )
     }

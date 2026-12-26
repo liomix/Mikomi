@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -59,6 +61,15 @@ private val BackdropBlurRadius = 40.dp
 private const val HeaderSecondaryAlpha = 0.9f
 
 /**
+ * 头部背景与左侧封面的取景重心：横向偏右约 2/3、纵向居中。
+ *
+ * 从热搜卡片进来的宽幅横图人物通常偏右（居中裁切会切掉人物，贴最右又会只剩袖子）；
+ * 以 0.68 横向重心开裁切窗口，背景和 2:3 小封面都能框住人物核心区域；
+ * 竖版海报横向本来就不裁切，这个横向重心对它们没有影响。
+ */
+private val DetailImageAlignment = BiasAlignment(0.68f, 0.5f)
+
+/**
  * 详情页自绘头部：高斯模糊头图铺满背景 + 左对齐动漫标题 + 下方摘要（左竖版封面、右首播 / 排名 / 评分）。
  *
  * 整块头部从屏幕顶端铺起（背景延伸到状态栏后面），内容自己按状态栏让位；
@@ -94,6 +105,8 @@ fun DetailAniSummary(
                 painter = coverPainter,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                // 宽幅横图裁进头部时按重心偏右取景，保证人物核心区域留在画面内
+                alignment = DetailImageAlignment,
                 modifier = Modifier
                     .matchParentSize()
                     .blur(BackdropBlurRadius, BlurredEdgeTreatment.Rectangle),
@@ -207,6 +220,7 @@ private fun SummaryBody(
             anime = anime,
             modifier = Modifier.weight(1f),
             painter = painter,
+            alignment = DetailImageAlignment,
         )
         // 与封面顶端留一点呼吸：文字行框自带行距，不靠 padding 追平封面圆角
         val factsModifier = Modifier

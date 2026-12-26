@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -161,8 +162,9 @@ fun HomeScreen(
         )
     }
 
-    // 头部常驻：轮播与操作栏一直占位，高度不随加载/空态改变
-    val heroHeight = HomeCarouselDefaults.Height + chrome.top
+    // 头部常驻：轮播与操作栏一直占位，高度不随加载/空态改变。
+    // 轮播按 24:19 由屏幕宽度推出高度（与 HomeCarousel 内部同一比例），滚动曲线用同一个值
+    val heroHeight = HomeCarouselDefaults.heightFor(LocalConfiguration.current.screenWidthDp.dp)
     val topBarBottom = chrome.top + HomeTopBarDefaults.Height
 
     // 顶栏玻璃进度：0 = 浮在轮播上全透明，1 = 压在页面底色上补满。
@@ -287,8 +289,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .bleedToEdge(start = chrome.start, end = chrome.end)
-                                        .fillMaxWidth()
-                                        .height(heroHeight),
+                                        .fillMaxWidth(),
                                 ) {
                                     HomeCarousel(
                                         items = state.carousel,
@@ -302,7 +303,6 @@ fun HomeScreen(
                                                 ),
                                             )
                                         },
-                                        height = heroHeight,
                                         autoPlay = carouselVisible,
                                         showTitle = !state.hideCarouselTitle,
                                         modifier = Modifier.fillMaxSize(),

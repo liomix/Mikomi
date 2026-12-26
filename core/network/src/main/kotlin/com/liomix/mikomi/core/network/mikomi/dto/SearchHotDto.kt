@@ -19,6 +19,10 @@ data class SearchHotListDto(
  * 单条热搜配置：分类 + 跳转番剧 + 标题 + 封面 + 透明底艺术字。
  *
  * [category] 取 `jp` / `cn`；[artUrl] 可缺省（此时页面用 [title] 兜底）；[sort] 同分类内展示顺序。
+ * 远程素材约定（Mikomi-Res 仓库 `search-hot/img-jp|img-cn/`）：
+ * - [coverUrl]：宽幅封面，按卡片 17:6 比例出图，母图建议 2400×848 px；
+ * - [artUrl]：透明底标题艺术字 PNG，约 800×310 画布，透明留白由 App 裁掉后对齐；
+ * 全设备共用同一张图，由 Coil 按视图尺寸降采样，不按设备分辨率维护多套。
  */
 @Serializable
 data class SearchHotDto(

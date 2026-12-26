@@ -11,9 +11,9 @@ data class SearchHot(
     val category: SearchHotCategory,
     val animeId: String,
     val title: String,
-    /** 宽幅封面（卡片背景 / 清晰封面层） */
+    /** 宽幅封面地址（Mikomi-Res 远程图，按卡片 17:6 比例出图，母图建议 2400×848 px） */
     val coverUrl: String,
-    /** 透明底标题艺术字（PNG）；没有时页面用 [title] 文字兜底 */
+    /** 透明底标题艺术字 PNG 地址（Mikomi-Res 远程图，约 800×310 画布，透明留白由 UI 裁掉）；没有时用 [title] 文字兜底 */
     val artUrl: String? = null,
     val sort: Int = 0,
 )

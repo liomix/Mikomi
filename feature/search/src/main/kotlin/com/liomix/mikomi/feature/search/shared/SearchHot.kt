@@ -48,6 +48,10 @@ private val SearchHotCategory.label: String
 /**
  * 热搜卡片宽高比 17:6：以 360dp 屏下 328×116dp 为基准，宽度铺满内容区、高度随宽度等比。
  * 手机与平板单列都保持同一比例，封面素材不会被拉伸或裁切。
+ *
+ * **远程素材规格**（Mikomi-Res `search-hot/search_hot.json` 的 `coverUrl`，不在安装包里）：
+ * 封面按 17:6 出图，母图建议 **2400×848 px**（2.83:1，单列平板 768dp 宽 × 3 倍密度也够；
+ * 手机 4x 仅需 1312×464），全设备共用一张，由 Coil 降采样显示，不按设备准备多套。
  */
 private const val HotCardAspectRatio = 328f / 116f
 
@@ -62,7 +66,14 @@ private const val HotSkeletonCount = 2
 private const val HotArtHeightFraction = 44f / 116f
 
 /**
+ * **远程艺术字规格**（Mikomi-Res `search_hot.json` 的 `artUrl`）：透明底 PNG，约 800×310 画布；
+ * 导出时四周透明留白可以不一致，排版前由 [TrimmedImage] 按 alpha 裁掉，再统一可见内容高度与左缘。
+ */
+
+/**
  * 搜索页热搜区：标题行（左「Mikomi热搜」，右「日漫 / 国漫」方形 TabBar）+ 宽幅热搜卡片。
+ * 数据来自 Mikomi-Res 远程 `search-hot/search_hot.json`（经 SearchHotRepository 缓存到 Room），
+ * 封面与艺术字都是远程素材，规格见 [HotCardAspectRatio] 与 [HotArtHeightFraction]。
  *
  * 卡片尺寸按 [HotCardAspectRatio] 走，宽度随内容区、高度等比（平板单列不拉长不变形）。
  * 卡片从下到上：

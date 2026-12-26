@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -53,13 +53,25 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 轮播的固定尺寸 */
+/**
+ * 轮播的尺寸规则。
+ *
+ * 轮播图来自 **Mikomi-Res 远程资源**（`carousel/carousel.json` 的 `imageUrl`，GitHub Pages / 镜像托管，
+ * 改仓库 push 即生效，不在安装包里）；这里的比例同时也是远程素材的出图规格。
+ */
 object HomeCarouselDefaults {
     /**
-     * 头图高度 240dp ≈ 常见手机屏宽的 2/3：够撑起「一张背景画」的存在感，
-     * 又不至于把下面的网格挤到一屏之外。调高度只改这里。
+     * 轮播宽高比 24:19：基准取 360dp 宽手机上的头图区（宽 360dp × 高 240 + 状态栏 41 + 4 = 285dp）。
+     * 宽度铺满屏幕、高度随宽度等比：平板单列时等比变高，封面素材不会被拉长或裁切。
+     *
+     * **远程素材规格**：`carousel.json` 里的 `imageUrl` 按 24:19 出图，母图建议 **3072×2432 px**
+     * （单列平板 768dp 宽 × 4 倍密度；手机 4x 仅需 1440×1140），由 Coil 按视图尺寸降采样显示；
+     * 全设备共用这一张母图，不按设备分辨率准备多套。
      */
-    val Height = 240.dp
+    const val AspectRatio = 24f / 19f
+
+    /** 按轮播宽度推出高度（页面算滚动进度等 Dp 值用，与组件内部同一比例） */
+    fun heightFor(width: Dp): Dp = width / AspectRatio
 }
 
 /** 底边收边高度：12dp 配缓入曲线，约等于 32dp 直线的观感，再长会冲淡画面 */
@@ -102,8 +114,9 @@ private const val AutoScrollMillis = 620
  * 页码与内容绑定：换了一组图就重新从第一张开始。
  * 默认图是否已揭示记在 `rememberSaveable`：懒网格把这一格回收后再滑回来，不会再把默认图盖回来。
  *
- * 高度由 [height] 决定（默认 [HomeCarouselDefaults.Height]），需要铺到状态栏后面时由调用方加高；
- * 宽度铺满父容器，出血到屏幕两侧由调用方用布局偏移处理 —— 轮播只按拿到的约束画。
+ * 尺寸按 [aspectRatio]（默认 [HomeCarouselDefaults.AspectRatio]，24:19）由宽度推出高度：
+ * 宽度铺满父容器（出血到屏幕两侧由调用方用布局偏移处理），高度等比；
+ * 平板单列时等比放大，封面素材与区域比例始终一致、不裁切。
  *
  * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
  * @param onAnimeClick 点了某张图，回调这张轮播项（[Carousel]）
@@ -115,7 +128,7 @@ fun HomeCarousel(
     items: List<Carousel>,
     onAnimeClick: (Carousel) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = HomeCarouselDefaults.Height,
+    aspectRatio: Float = HomeCarouselDefaults.AspectRatio,
     autoPlay: Boolean = true,
     showTitle: Boolean = true,
 ) {
@@ -129,7 +142,7 @@ fun HomeCarousel(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
+            .aspectRatio(aspectRatio),
     ) {
         // 视差用像素位移：页宽就是轮的满宽
         val pageWidthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
@@ -208,9 +221,7 @@ fun HomeCarousel(
                             },
                             onClick = { onAnimeClick(carousel) },
                             // 整页自身不缩放不淡出：两页贴边交接，不留底色缝
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(height),
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }

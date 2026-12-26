@@ -305,7 +305,6 @@ fun HomeScreen(
                                         },
                                         autoPlay = carouselVisible,
                                         showTitle = !state.hideCarouselTitle,
-                                        modifier = Modifier.fillMaxSize(),
                                     )
                                 }
                                 // 操作栏与顶栏玻璃、顶栏控件共用同一条进度：顶栏起雾时开始收，

@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +90,8 @@ private val CountTagSkeletonWidth = 76.dp
  * @param order 排序方向
  * @param onOrderToggle 点排序胶囊切换方向
  * @param onEpisodeClick 点某一张卡片
+ * @param gridState 网格滚动状态；外部要看滚动进度 / 回到顶部时传同一个 state
+ * @param bottomContentPadding 网格底部内边距；页面有悬浮按钮时传避让高度，最后一行能滚到按钮上方
  */
 @Composable
 internal fun PlayerEpisodeContent(
@@ -97,6 +101,8 @@ internal fun PlayerEpisodeContent(
     order: EpisodeOrder,
     onOrderToggle: () -> Unit,
     onEpisodeClick: (EpisodeItem) -> Unit,
+    gridState: LazyGridState = rememberLazyGridState(),
+    bottomContentPadding: Dp = Theme.spacing.lg,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -124,10 +130,11 @@ internal fun PlayerEpisodeContent(
             )
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = EpisodeCardMinWidth),
+                state = gridState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = episodeGridPadding(),
+                contentPadding = episodeGridPadding(bottom = bottomContentPadding),
                 horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
             ) {
@@ -152,13 +159,13 @@ private fun episodeHeaderPadding(): PaddingValues = PaddingValues(
     bottom = Theme.spacing.xs,
 )
 
-/** 网格内边距：真实网格与骨架共用同一份，切换时列宽、起点都不动 */
+/** 网格内边距：真实网格与骨架共用同一份，切换时列宽、起点都不动；底部按调用方避让悬浮栏 */
 @Composable
-private fun episodeGridPadding(): PaddingValues = PaddingValues(
+private fun episodeGridPadding(bottom: Dp = Theme.spacing.lg): PaddingValues = PaddingValues(
     start = Theme.spacing.lg,
     end = Theme.spacing.lg,
     top = Theme.spacing.sm,
-    bottom = Theme.spacing.lg,
+    bottom = bottom,
 )
 
 /**

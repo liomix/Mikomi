@@ -7,24 +7,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -44,10 +52,14 @@ import com.liomix.mikomi.core.model.video.CandidateOrigin
 import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.player.shared.PlayerEpisodeContent
+import com.liomix.mikomi.feature.player.shared.PlayerFloatingBar
+import com.liomix.mikomi.feature.player.shared.PlayerFloatingBarDefaults
 import com.liomix.mikomi.feature.player.shared.PlayerTab
 import com.liomix.mikomi.feature.player.shared.PlayerTabBar
 import com.liomix.mikomi.feature.player.shared.PlayerWebView
 import com.liomix.mikomi.feature.player.shared.VideoPlayback
+import com.liomix.mikomi.feature.player.shared.scrollPercent
+import kotlinx.coroutines.launch
 
 /** 行内视频区宽高比：16:9，与 [VideoPlayback] 的行内舞台外框一致 */
 private const val VIDEO_ASPECT_RATIO = 16f / 9f
@@ -73,6 +85,16 @@ fun PlayerScreen(
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
     var videoScale by rememberSaveable { mutableStateOf(VideoScale.Fit) }
     var episodesSheetVisible by remember { mutableStateOf(false) }
+    // 剧集网格的滚动状态提到页面层：悬浮「回到顶部」圆钮要读它的滚动百分比、并驱动它滚回顶部
+    val episodeGridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val episodePercent by remember(episodeGridState) {
+        derivedStateOf { episodeGridState.scrollPercent() }
+    }
+    // 悬浮圆钮的定位与让位高度，与详情页悬浮栏同一套：离底边 xxl。
+    // 圆钮就是格里的按钮，滚动到最后一行的下方也要留出可滚过它的空间
+    val floatingBottomMargin = Theme.spacing.xxl
+    val floatingClearance = PlayerFloatingBarDefaults.ButtonSize + floatingBottomMargin + Theme.spacing.lg
 
     LaunchedEffect(state.playbackError) {
         state.playbackError?.let { message ->
@@ -165,6 +187,8 @@ fun PlayerScreen(
                             order = state.order,
                             onOrderToggle = viewModel::onOrderToggle,
                             onEpisodeClick = viewModel::onEpisodeClick,
+                            gridState = episodeGridState,
+                            bottomContentPadding = floatingClearance,
                             modifier = Modifier.fillMaxSize(),
                         )
                         PlayerTab.Comments -> Box(modifier = Modifier.fillMaxSize())
@@ -246,6 +270,27 @@ fun PlayerScreen(
                 }
             },
         )
+
+        // 悬浮「回到顶部」圆钮：只在行内、当前是剧集列表、且已离开顶部时出现
+        if (!isFullscreen) {
+            PlayerFloatingBar(
+                percent = if (state.selectedTab == PlayerTab.Episodes && !state.isEpisodesLoading) {
+                    episodePercent
+                } else {
+                    0
+                },
+                onScrollToTop = {
+                    scope.launch { episodeGridState.animateScrollToItem(0) }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                    .padding(
+                        end = Theme.spacing.lg,
+                        bottom = floatingBottomMargin,
+                    ),
+            )
+        }
 
         // 全屏选集抽屉：复用剧集网格，选完留在全屏继续播
         BottomSheet(

@@ -3,7 +3,9 @@ package com.liomix.mikomi.feature.search.result
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.common.DataResult
+import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
+import com.liomix.mikomi.feature.search.SearchSuggestionLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -23,15 +25,29 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SearchResultViewModel @Inject constructor(
     private val searchRepository: SearchRepository,
+    private val historyRepository: SearchHistoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchResultUiState())
     val uiState: StateFlow<SearchResultUiState> = _uiState.asStateFlow()
 
+    /** 结果页顶栏输入时的搜索建议：与搜索页共用同一个加载器，输入即出候选 */
+    private val suggestionLoader = SearchSuggestionLoader(searchRepository, viewModelScope)
+    val suggestions: StateFlow<List<String>> = suggestionLoader.suggestions
+
+    /** 正在拉建议：结果页建议区据此显示骨架屏 */
+    val suggestionsLoading: StateFlow<Boolean> = suggestionLoader.isLoading
+
     private var loadJob: Job? = null
     private var loadMoreJob: Job? = null
     private var loadedQuery: String? = null
     private var nextOffset: Int = 0
+
+    /** 顶栏输入变化：交给共享加载器防抖拉建议 */
+    fun onQueryChange(input: String) = suggestionLoader.onQueryChange(input)
+
+    /** 输入框回到「不是正在编辑」的态（刚进页 / 改回当前检索词 / 清空）：收起建议 */
+    fun clearSuggestions() = suggestionLoader.clear()
 
     /** 页面进入 / 查询词变化时调用：同一关键词只加载首屏一次 */
     fun load(query: String) {
@@ -41,19 +57,21 @@ class SearchResultViewModel @Inject constructor(
             loadMoreJob?.cancel()
             loadedQuery = null
             nextOffset = 0
+            suggestionLoader.clear()
             _uiState.value = SearchResultUiState()
             return
         }
         if (loadedQuery == keyword) return
         loadedQuery = keyword
+        // 进入结果页的每个检索词（包括结果页里改词再搜）都记进同一份持久历史
+        viewModelScope.launch { historyRepository.record(keyword) }
+        suggestionLoader.clear()
         loadJob?.cancel()
         loadMoreJob?.cancel()
         nextOffset = 0
-        val newestFirst = _uiState.value.newestFirst
         _uiState.value = SearchResultUiState(
             query = keyword,
             isLoading = true,
-            newestFirst = newestFirst,
         )
         loadJob = viewModelScope.launch { fetchFirst(keyword) }
     }
@@ -68,7 +86,6 @@ class SearchResultViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 items = emptyList(),
-                total = 0,
                 isLoading = true,
                 isLoadingMore = false,
                 endReached = false,
@@ -95,7 +112,6 @@ class SearchResultViewModel @Inject constructor(
                     _uiState.update { current ->
                         current.copy(
                             items = current.items + appended,
-                            total = if (page.total > 0) page.total else current.total,
                             isLoadingMore = false,
                             endReached = page.endReached,
                         )
@@ -109,11 +125,6 @@ class SearchResultViewModel @Inject constructor(
         }
     }
 
-    /** 切换首播年份排序方向：默认最新在前，点一下在最新 / 最早间切换 */
-    fun toggleSort() {
-        _uiState.update { it.copy(newestFirst = !it.newestFirst) }
-    }
-
     private suspend fun fetchFirst(keyword: String) {
         when (val result = searchRepository.searchAnime(keyword, offset = 0)) {
             is DataResult.Success -> {
@@ -122,7 +133,6 @@ class SearchResultViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         items = page.items.distinctBy { item -> item.id },
-                        total = page.total,
                         isLoading = false,
                         isLoadingMore = false,
                         endReached = page.endReached,

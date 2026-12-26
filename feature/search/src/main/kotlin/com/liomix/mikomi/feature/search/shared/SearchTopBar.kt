@@ -46,6 +46,7 @@ object SearchTopBarDefaults {
  * @param state 搜索框文字状态，由页面持有
  * @param onSearch 提交搜索回调：键盘搜索键或点右侧「搜索」
  * @param onBack 可选返回动作；非空时在搜索框左侧放返回按钮（结果页用）
+ * @param onClear 可选清除键动作；不传时搜索框只清文本（搜索页），结果页传「关键盘并退回搜索页」
  */
 @Composable
 internal fun SearchTopBar(
@@ -53,6 +54,7 @@ internal fun SearchTopBar(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -71,7 +73,11 @@ internal fun SearchTopBar(
         if (onBack != null) {
             IconButton(
                 contentDescription = "返回",
-                onClick = onBack,
+                onClick = {
+                    // 输入到一半点返回：先把键盘收掉再退页，不然键盘会跟着往下滑一段
+                    keyboard?.hide()
+                    onBack()
+                },
                 style = IconButtonStyle.Plain,
             ) {
                 MikomiIcon(
@@ -91,6 +97,7 @@ internal fun SearchTopBar(
                 .weight(1f)
                 .searchPillFlight(),
             onSearch = onSearch,
+            onClear = onClear,
         )
         Spacer(Modifier.width(Theme.spacing.xs))
         Box(

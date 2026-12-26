@@ -71,6 +71,8 @@ object SearchBoxDefaults {
  * @param height 输入框高度，默认 [SearchBoxDefaults.Height]
  * @param onFocusChanged 焦点进出回调
  * @param onSearch 按下搜索时回调；为 null 时只收键盘
+ * @param onClear 点尾部清除键的动作；默认只清文本不抢焦点（清完多半接着打），
+ *   页面要借「清除」做额外动作（如退页）时可覆写
  */
 @Composable
 fun SearchBox(
@@ -81,6 +83,7 @@ fun SearchBox(
     height: Dp = SearchBoxDefaults.Height,
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyMedium
@@ -163,13 +166,13 @@ fun SearchBox(
             )
 
             if (!empty) {
-                ClearButton(onClick = state::clearText)
+                ClearButton(onClick = onClear ?: state::clearText)
             }
         }
     }
 }
 
-/** 清除键：只清文本，不抢焦点 —— 清完多半还要接着打，收键盘等于让用户再点一次 */
+/** 清除键：默认只清文本，不抢焦点 —— 清完多半还要接着打，收键盘等于让用户再点一次；页面可覆写动作 */
 @Composable
 private fun ClearButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val tint: Color = MaterialTheme.colorScheme.onSurfaceVariant

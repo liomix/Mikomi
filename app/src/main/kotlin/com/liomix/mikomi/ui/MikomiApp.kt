@@ -256,9 +256,10 @@ private fun AppNavigation(pageMotion: PageMotion) {
     // 页面那边不存自己是不是沉浸的：返回键也能把栏叫回来，两份状态一定会分叉。
     var mapImmersive by remember { mutableStateOf(false) }
     var barPeek by remember { mutableStateOf(false) }
-    // 巡礼页宣布「这一下返回归我」（搜索开着要收起搜索）。宿主据此让开，
+    // 巡礼页 / 搜索页宣布「这一下返回归我」（巡礼页要收起搜索、搜索页要收起建议）。宿主据此让开，
     // 否则它的处理器注册得更晚、会把页面那一下抢走
     var mapTakesBack by remember { mutableStateOf(false) }
+    var searchTakesBack by remember { mutableStateOf(false) }
     LaunchedEffect(barPeek) {
         if (barPeek) {
             delay(BAR_PEEK_MILLIS)
@@ -356,6 +357,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                         ),
                                     )
                                 },
+                                onBackTakenChange = { searchTakesBack = it },
                             )
                             mapSection(
                                 onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
@@ -414,7 +416,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
                     navController.enableOnBackPressed(false)
                     onDispose { navController.enableOnBackPressed(true) }
                 }
-                BackHandler(enabled = !mapTakesBack) {
+                BackHandler(enabled = !mapTakesBack && !searchTakesBack) {
                     when {
                         // 二级页：这一下就是退出这一页
                         !isTopLevel -> navController.popBackStack()

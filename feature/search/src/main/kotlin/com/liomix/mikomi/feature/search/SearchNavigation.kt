@@ -24,16 +24,21 @@ data class SearchResultRoute(val query: String)
  *   首页 → 搜索页时胶囊从原位置展开飞入顶栏，返回时沿原路缩回；
  * - [SearchResultRoute] 是挂在搜索页之上的二级页：不参与搜索胶囊飞行；
  *   返回（顶栏返回按钮或系统返回）统一 pop 回 [SearchRoute]，搜索页在离场时已收起草稿，
- *   回到的是初始态（空输入 + 搜索历史），不是刚提交词的搜索建议。
+ *   回到的是初始态（空输入 + 搜索历史），不是刚提交词的搜索建议；
+ * - 搜索页出现建议时，系统返回先由页面接管（清输入回历史区），通过 [onBackTakenChange] 让宿主让开。
  */
 fun NavGraphBuilder.searchSection(
     onOpenResult: (query: String) -> Unit,
     onBack: () -> Unit,
     onAnimeClick: (Anime) -> Unit,
+    onBackTakenChange: (Boolean) -> Unit = {},
 ) {
     composable<SearchRoute> {
         SharedFlightHost(animatedVisibilityScope = this) {
-            SearchScreen(onSearch = onOpenResult)
+            SearchScreen(
+                onSearch = onOpenResult,
+                onBackTakenChange = onBackTakenChange,
+            )
         }
     }
     composable<SearchResultRoute> { entry ->

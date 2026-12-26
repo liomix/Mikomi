@@ -19,6 +19,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.Cloud
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
+import io.github.lyxnx.compose.ui.tablericons.outline.ChevronUp
 import io.github.lyxnx.compose.ui.tablericons.outline.DotsVertical
 import io.github.lyxnx.compose.ui.tablericons.outline.Gauge
 import io.github.lyxnx.compose.ui.tablericons.outline.LayoutGrid
@@ -112,6 +113,9 @@ object IconSource {
         }.build()
     }
     val Forward: ImageVector by lazy { TablerIcons.Outline.ChevronRight }
+
+    /** 收起 / 折叠（chevron-up） */
+    val Collapse: ImageVector by lazy { TablerIcons.Outline.ChevronUp }
     /** 排序（上下相对的双箭头）：倒序时旋转 180° */
     val Sort: ImageVector by lazy { TablerIcons.Outline.ArrowsSort }
     val Search: ImageVector by lazy { TablerIcons.Outline.Search }

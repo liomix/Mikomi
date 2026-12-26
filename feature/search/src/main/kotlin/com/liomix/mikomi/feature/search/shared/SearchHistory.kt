@@ -3,8 +3,10 @@ package com.liomix.mikomi.feature.search.shared
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import com.liomix.mikomi.core.component.IconButton
@@ -45,7 +49,8 @@ private data class OverflowSlot(val hiddenCount: Int)
  * 不再有二次确认浮层。清空按钮仍保留在标题行右侧。
  *
  * 超过两行的部分不硬裁：标签流在最后一行放一枚 `+x` 标签（x 为未显示的条数），
- * 点击 `+x` 展开显示全部标签；展开后不再出现溢出标签，历史清空后重新从收起态开始。
+ * 点击 `+x` 展开显示全部标签；展开后 `+x` 原位置变成末端的 chevron-up 收起圆钮，点它收回收起态；
+ * 历史清空后重新从收起态开始。
  *
  * 只负责展示与交互，历史数据的增加、去重、删除与清空都由页面的 ViewModel 管。
  *
@@ -109,15 +114,20 @@ internal fun SearchHistory(
         }
 
         if (expanded) {
-            // 展开态：直接铺全量标签，不再计算溢出
+            // 展开态：铺全量标签，最后多一格是收起圆钮（chevron-up，取代原来的 +x），点它收回收起态
             TagFlowLayout(
-                itemCount = history.size,
+                itemCount = history.size + 1,
                 maxLines = Int.MAX_VALUE,
                 horizontalSpacing = Theme.spacing.sm,
                 verticalSpacing = Theme.spacing.sm,
                 modifier = Modifier.fillMaxWidth(),
-                itemContent = itemContent,
-            )
+            ) { index ->
+                if (index < history.size) {
+                    itemContent(index)
+                } else {
+                    CollapseTag(onClick = { expanded = false })
+                }
+            }
         } else {
             TagFlowLayout(
                 itemCount = history.size,
@@ -327,5 +337,26 @@ private fun OverflowTag(
                 role = Role.Button,
                 onClick = onClick,
             ),
+    )
+}
+
+/** 收起圆钮：展开后接在标签流末尾，外形是与 +x 同高的圆形展示 Tag（chevron-up），点击收回收起态 */
+@Composable
+private fun CollapseTag(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Tag(
+        style = TagStyle.Display,
+        icon = IconSource.Collapse,
+        iconSize = IconSize.Medium,
+        contentPadding = PaddingValues(Theme.spacing.sm),
+        modifier = modifier
+            .clip(CircleShape)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "收起搜索历史" },
     )
 }

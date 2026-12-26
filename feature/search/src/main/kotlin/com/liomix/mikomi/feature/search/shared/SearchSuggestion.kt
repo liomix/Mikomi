@@ -1,11 +1,17 @@
 package com.liomix.mikomi.feature.search.shared
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,10 +26,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import com.liomix.mikomi.core.component.Skeleton
+import com.liomix.mikomi.core.component.SkeletonDirection
+import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
+import androidx.compose.ui.unit.dp
 
 /**
  * 搜索建议的一行：放大镜 + 建议标题。
@@ -103,5 +113,73 @@ private fun highlightKeyword(
             }
             cursor = found + needle.length
         }
+    }
+}
+
+/** 建议骨架占位的行数：与首屏可见建议数相当，骨架换列表时高度不跳 */
+private const val SuggestionSkeletonRows = 6
+
+/**
+ * 搜索建议区（搜索页与结果页共用）：正在拉建议时铺与建议行同高的骨架行，
+ * 拿到候选（或失败清空）后换成 [SearchSuggestion] 列表；整块可滚动。
+ *
+ * 骨架行与真实建议行同一份内边距与图标位，骨架 → 列表切换时行高一致、不跳动。
+ *
+ * @param suggestions 建议关键词
+ * @param isLoading 正在等待这一趟建议（防抖 + 请求）
+ * @param query 当前输入词，用来高亮建议里的匹配片段
+ * @param onSuggestionClick 点某条建议：提交该关键词
+ */
+@Composable
+internal fun SearchSuggestionList(
+    suggestions: List<String>,
+    isLoading: Boolean,
+    query: String,
+    onSuggestionClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+    ) {
+        if (isLoading) {
+            SkeletonGroup {
+                repeat(SuggestionSkeletonRows) { SuggestionSkeletonRow() }
+            }
+        } else {
+            suggestions.forEach { suggestion ->
+                SearchSuggestion(
+                    keyword = suggestion,
+                    query = query,
+                    onClick = { onSuggestionClick(suggestion) },
+                )
+            }
+        }
+    }
+}
+
+/** 建议骨架行：与 SearchSuggestion 同高（同样图标位 + 同样纵向内边距），左侧圆点占位图标，右侧一条标题条 */
+@Composable
+private fun SuggestionSkeletonRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Theme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Skeleton(
+            modifier = Modifier.size(IconSize.Medium.dp),
+            direction = SkeletonDirection.Vertical,
+            shape = CircleShape,
+        )
+        Spacer(Modifier.width(Theme.spacing.sm))
+        Skeleton(
+            modifier = Modifier
+                .fillMaxWidth(0.6f)
+                .height(Theme.spacing.md),
+            direction = SkeletonDirection.Vertical,
+            shape = MaterialTheme.shapes.extraSmall,
+        )
     }
 }

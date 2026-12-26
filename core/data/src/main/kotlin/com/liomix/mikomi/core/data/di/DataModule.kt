@@ -5,6 +5,7 @@ import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
+import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
@@ -13,6 +14,7 @@ import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.SearchHistoryRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoSourceRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoStreamRepositoryImpl
@@ -61,6 +63,12 @@ abstract class DataModule {
     abstract fun bindSearchRepository(
         impl: SearchRepositoryImpl,
     ): SearchRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSearchHistoryRepository(
+        impl: SearchHistoryRepositoryImpl,
+    ): SearchHistoryRepository
 
     @Binds
     @Singleton

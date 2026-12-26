@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,9 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
+import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
@@ -108,12 +107,11 @@ fun AnimeCard(
         Spacer(Modifier.height(Theme.spacing.xs))
         Box(modifier = Modifier.fillMaxWidth()) {
             // 标题一直参与布局，只靠透明度跟随骨架淡入：加载完成后不会因换回文字而改变卡片高度
-            Text(
+            // 标题用滚动组件：放得下时与普通文字一样，超长时不截断而是匀速滚动展示全文
+            TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer { alpha = 1f - skeletonAlpha.value },
             )
             if (skeletonVisible) {

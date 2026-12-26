@@ -1,14 +1,9 @@
 package com.liomix.mikomi.feature.search.result
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,34 +19,27 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.EmptyState
-import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.Loading
-import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.staggeredReveal
-import com.liomix.mikomi.core.component.icon.IconSource
-import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.AnimeCardSkeleton
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.model.Anime
-import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
 
 /** 搜索结果网格的固定规格：与首页动漫区同一档海报宽度、列数、间距与入场节奏 */
@@ -68,8 +56,13 @@ private const val LoadMorePrefetchItems = 6
 /**
  * 搜索结果页：搜索页的二级页面。
  *
- * - 顶栏与搜索页共用 [SearchTopBar]，只多一枚左侧返回按钮；
- * - 内容头部左侧「共 X 部」，右侧排序按钮按首播年份排：默认最新在前，点一下在最新 / 最早间切换；
+ * - 顶栏与搜索页共用 [SearchTopBar]，只多一枚左侧返回按钮；清除键（X）在这里是「放弃本次检索」——
+ *   收掉键盘并退回一级搜索页（一级页此时是空输入 + 历史）；
+ * - **输入框里改了词就出搜索建议**（与搜索页同一套建议样式与高亮）：只要输入框内容非空、
+ *   又不同于当前结果对应的检索词，内容区就让位给建议列表；点建议或按「搜索」把新词交给结果页重搜；
+ *   输入框改回原词 / 清空后收起建议、回到结果；
+ * - 不再有统计/排序头：顶栏下面直接是结果网格；结果固定按首播年份从新到旧排
+ *   （没有首播年份的排在末尾）；
  * - 动漫区与首页同款：自适应海报网格（最小列宽 100dp）、[AnimeCard] 卡片、封面骨架网格、
  *   错峰入场与触底分页尾部 loading；点击卡片进入详情。
  *
@@ -88,8 +81,11 @@ fun SearchResultScreen(
     viewModel: SearchResultViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val suggestionsLoading by viewModel.suggestionsLoading.collectAsStateWithLifecycle()
     val queryState = rememberTextFieldState(initialText = query)
-    val toast = LocalToastState.current
+    val typed by remember { derivedStateOf { queryState.text.toString() } }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(query) {
         val keyword = query.trim()
@@ -99,18 +95,30 @@ fun SearchResultScreen(
         viewModel.load(keyword)
     }
 
-    val submit: (String) -> Unit = { raw ->
-        val keyword = raw.trim()
-        if (keyword.isNotEmpty()) onSearch(keyword)
+    // 正在输入 = 框里有字、且不同于当前结果对应的检索词：
+    // 输入即出建议（与搜索页同一套加载器），否则（刚进来 / 改回当前词 / 清空）收起建议显示结果
+    val editing = state.query.isNotBlank() && typed.isNotBlank() && typed.trim() != state.query
+    LaunchedEffect(typed, state.query) {
+        if (editing) {
+            viewModel.onQueryChange(typed)
+        } else {
+            viewModel.clearSuggestions()
+        }
     }
 
-    // 首播年份排序：默认最新在前；没有首播年份的条目统一排在末尾，不插到有年份的中间
-    val sortedItems = remember(state.items, state.newestFirst) {
-        if (state.newestFirst) {
-            state.items.sortedWith(compareByDescending<Anime> { it.releaseYear ?: Int.MIN_VALUE })
-        } else {
-            state.items.sortedWith(compareBy<Anime> { it.releaseYear ?: Int.MAX_VALUE })
+    val submit: (String) -> Unit = { raw ->
+        val keyword = raw.trim()
+        if (keyword.isNotEmpty()) {
+            // 框里先显示最终词并收起建议，再让导航带着新词去更新结果页
+            queryState.setTextAndPlaceCursorAtEnd(keyword)
+            viewModel.clearSuggestions()
+            onSearch(keyword)
         }
+    }
+
+    // 固定按首播年份从新到旧排；没有首播年份的条目统一排在末尾，不插到有年份的中间
+    val sortedItems = remember(state.items) {
+        state.items.sortedWith(compareByDescending<Anime> { it.releaseYear ?: Int.MIN_VALUE })
     }
 
     BlurredTopBar(
@@ -121,6 +129,11 @@ fun SearchResultScreen(
                 state = queryState,
                 onSearch = { submit(queryState.text.toString()) },
                 onBack = onBack,
+                // 结果页的清除键 = 放弃本次检索：收键盘 + 退回一级搜索页（那边已经是空输入 + 历史）
+                onClear = {
+                    keyboard?.hide()
+                    onBack()
+                },
             )
         },
     ) { barHeight ->
@@ -137,6 +150,13 @@ fun SearchResultScreen(
                 ),
         ) {
             when {
+                editing -> SearchSuggestionList(
+                    suggestions = suggestions,
+                    isLoading = suggestionsLoading,
+                    query = typed,
+                    onSuggestionClick = { keyword -> submit(keyword) },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 state.isLoading -> ResultSkeleton(modifier = Modifier.fillMaxSize())
                 state.errorMessage != null -> EmptyState(
                     text = "搜索失败",
@@ -148,76 +168,15 @@ fun SearchResultScreen(
                     text = "没有找到相关动漫",
                     modifier = Modifier.fillMaxSize(),
                 )
-                else -> Column(modifier = Modifier.fillMaxSize()) {
-                    ResultHeader(
-                        total = state.total,
-                        newestFirst = state.newestFirst,
-                        onSortToggle = {
-                            val newestFirst = !state.newestFirst
-                            viewModel.toggleSort()
-                            toast.show(if (newestFirst) "已切换为最新优先" else "已切换为最早优先")
-                        },
-                    )
-                    ResultGrid(
-                        items = sortedItems,
-                        isLoadingMore = state.isLoadingMore,
-                        endReached = state.endReached,
-                        onAnimeClick = onAnimeClick,
-                        onLoadMore = viewModel::loadMore,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    )
-                }
+                else -> ResultGrid(
+                    items = sortedItems,
+                    isLoadingMore = state.isLoadingMore,
+                    endReached = state.endReached,
+                    onAnimeClick = onAnimeClick,
+                    onLoadMore = viewModel::loadMore,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-        }
-    }
-}
-
-/** 结果头部：左「共 X 部」，右首播年份排序圆钮（与首页/剧集网格的排序交互同款，图标随方向翻转） */
-@Composable
-private fun ResultHeader(
-    total: Int,
-    newestFirst: Boolean,
-    onSortToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val rotation by animateFloatAsState(
-        targetValue = if (newestFirst) 180f else 0f,
-        animationSpec = tween(durationMillis = Theme.motion.quickMs),
-        label = "search-result-sort-rotation",
-    )
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = Theme.spacing.lg,
-                end = Theme.spacing.lg,
-                top = Theme.spacing.md,
-                bottom = Theme.spacing.xs,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "共 $total 部",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(
-            contentDescription = if (newestFirst) {
-                "按首播年份从新到旧排序，点击切换为从旧到新"
-            } else {
-                "按首播年份从旧到新排序，点击切换为从新到旧"
-            },
-            onClick = onSortToggle,
-        ) {
-            MikomiIcon(
-                source = IconSource.Sort,
-                contentDescription = null,
-                modifier = Modifier.rotate(rotation),
-                size = IconSize.Medium,
-            )
         }
     }
 }

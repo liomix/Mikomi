@@ -1,5 +1,6 @@
 package com.liomix.mikomi.feature.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -24,7 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.search.shared.SearchHistory
-import com.liomix.mikomi.feature.search.shared.SearchSuggestion
+import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
 
 /**
@@ -38,17 +40,23 @@ import com.liomix.mikomi.feature.search.shared.SearchTopBar
  * - 输入非空：显示 Bangumi 搜索建议，匹配片段用主题色标出；点建议直接提交搜索；
  * - 提交（键盘搜索键、右侧「搜索」、点历史 / 建议）统一走 [submit]：记入历史并跳到结果页。
  *
- * 返回语义：结果页（二级）压在搜索页之上，返回只是 pop 回这一页。
- * 输入框草稿归 ViewModel 持有，提交出去后在搜索页离场时结算清空 —— 结果页返回时
- * 这一页是初始态（空输入 + 历史），不会停留在刚提交词的搜索建议上；退场动画里框内仍保留提交词。
+ * 返回语义：
+ * - 正在输入（建议列表显示中）时按返回：只清空输入、退回搜索页初始态（历史区），不退出搜索页；
+ * - 搜索页初始态再按返回：才由导航 pop 回上一页（结果页返回或退出搜索页）；
+ * - 结果页（二级）压在搜索页之上，返回只是 pop 回这一页；输入框草稿归 ViewModel 持有，
+ *   提交出去后在搜索页离场时结算清空 —— 结果页返回时是初始态（空输入 + 历史），
+ *   不会停留在刚提交词的搜索建议上；退场动画里框内仍保留提交词。
  *
  * @param onSearch 提交搜索回调：带着最终关键词导航到搜索结果二级页
+ * @param onBackTakenChange 这一下返回是否由页面接管（建议列表显示中）：
+ *   宿主据此让开，否则宿主更晚注册的返回处理器会先把搜索页弹掉
  */
 @Composable
 fun SearchScreen(
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
+    onBackTakenChange: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // 草稿由 ViewModel 持有：跟返回栈里的页面实例同寿命，不随组合生灭
@@ -58,10 +66,19 @@ fun SearchScreen(
     // 输入变化交给 ViewModel 防抖拉建议；清空输入会立刻清候选
     LaunchedEffect(typed) { viewModel.onQueryChange(typed) }
 
+    // 建议显示中（输入非空）时返回先清输入 → 回到历史区，而不是退出搜索页
+    val dismissingSuggestions = typed.isNotBlank()
+    BackHandler(enabled = dismissingSuggestions) { queryState.clearText() }
+    LaunchedEffect(dismissingSuggestions) { onBackTakenChange(dismissingSuggestions) }
+
     // 搜索页离场（转场结束、离开组合）时结算草稿：已提交的草稿在这里作废并清空，
-    // 返回时重新进入组合就是空输入 —— 不依赖 onDispose 的内存保存顺序，也不在退场动画里闪空框
+    // 返回时重新进入组合就是空输入 —— 不依赖 onDispose 的内存保存顺序，也不在退场动画里闪空框；
+    // 同时把「返回归我」还给宿主
     DisposableEffect(viewModel) {
-        onDispose { viewModel.settleDraft() }
+        onDispose {
+            viewModel.settleDraft()
+            onBackTakenChange(false)
+        }
     }
 
     // 唯一的提交入口：把最终词落回输入框（退场动画里显示的词与结果页一致）、记历史、交给导航去结果页
@@ -96,20 +113,21 @@ fun SearchScreen(
                     ),
                 ),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
-            ) {
-                if (typed.isNotBlank()) {
-                    state.suggestions.forEach { suggestion ->
-                        SearchSuggestion(
-                            keyword = suggestion,
-                            query = typed,
-                            onClick = { submit(suggestion) },
-                        )
-                    }
-                } else {
+            if (typed.isNotBlank()) {
+                // 建议区自带滚动、左右留白与骨架屏：正在拉建议时铺骨架，拿到候选换建议行
+                SearchSuggestionList(
+                    suggestions = state.suggestions,
+                    isLoading = state.suggestionsLoading,
+                    query = typed,
+                    onSuggestionClick = { suggestion -> submit(suggestion) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+                ) {
                     SearchHistory(
                         history = state.history,
                         onSearch = { keyword -> submit(keyword) },

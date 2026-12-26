@@ -22,8 +22,9 @@ data class SearchResultRoute(val query: String)
  *
  * - [SearchRoute] 顶栏搜索框与首页入口共用共享飞行 key，套上 [SharedFlightHost]，
  *   首页 → 搜索页时胶囊从原位置展开飞入顶栏，返回时沿原路缩回；
- * - [SearchResultRoute] 是挂在搜索页之上的二级页：不参与搜索胶囊飞行，
- *   返回由页面顶栏 / 系统返回触发导航 pop。
+ * - [SearchResultRoute] 是挂在搜索页之上的二级页：不参与搜索胶囊飞行；
+ *   返回（顶栏返回按钮或系统返回）统一 pop 回 [SearchRoute]，搜索页在离场时已收起草稿，
+ *   回到的是初始态（空输入 + 搜索历史），不是刚提交词的搜索建议。
  */
 fun NavGraphBuilder.searchSection(
     onOpenResult: (query: String) -> Unit,

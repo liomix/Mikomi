@@ -1,35 +1,25 @@
 package com.liomix.mikomi.feature.search.shared
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.Tag
@@ -44,27 +34,26 @@ import com.liomix.mikomi.core.theme.Theme
 /** 搜索历史最多露出两行，超过的部分收进 +x */
 private const val HistoryMaxLines = 2
 
-/** 长按后浮出的删除圆钮直径：比标签（36dp）小一档，居中盖在标签上不撑大格子 */
-private val DeleteBadgeSize = 32.dp
+/** 标签流里普通标签槽位的 id；溢出标签按隐藏条数各占独立槽位 */
+private const val TagFlowItemsSlot = "tag-flow-items"
+private data class OverflowSlot(val hiddenCount: Int)
 
 /**
  * 搜索历史区：标题行（左「搜索历史」、右清空图标）+ 最多两行的历史标签流。
  *
- * 标签全部用 [Tag]（展示形态），点击直接搜索；长按给一次长按震动并进入删除态 ——
- * 该标签原地淡下去，几何中心浮出圆形 X 按钮（[IconButton]），点它删除这条记录；
- * 再点标签本体 / 另一条标签 / 清空按钮都会退出删除态。一次只允许一条标签处于删除态。
+ * 标签全部用 [Tag]（展示形态），点击直接搜索；长按轻震一下并直接删除这条历史，
+ * 不再有二次确认浮层。清空按钮仍保留在标题行右侧。
  *
- * 超过两行的部分不硬裁：用 [FlowRow] 的溢出槽位放一枚 `+x` 标签（x 为未显示的条数），
+ * 超过两行的部分不硬裁：标签流在最后一行放一枚 `+x` 标签（x 为未显示的条数），
  * 点击 `+x` 展开显示全部标签；展开后不再出现溢出标签，历史清空后重新从收起态开始。
  *
  * 只负责展示与交互，历史数据的增加、去重、删除与清空都由页面的 ViewModel 管。
  *
  * @param history 历史关键词，按展示顺序（新 → 旧）
  * @param onSearch 点某条历史标签：把关键词带回搜索框并提交
- * @param onDelete 删除单条历史（长按后的 X 按钮触发）
+ * @param onDelete 删除单条历史（长按标签直接触发）
  * @param onClear 清空全部历史（右上角删除图标触发）
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchHistory(
     history: List<String>,
@@ -76,13 +65,18 @@ internal fun SearchHistory(
     if (history.isEmpty()) return
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // 当前处于删除态的标签：null 表示没有；删除 / 点击别处都清掉
-    var armedKeyword by remember { mutableStateOf<String?>(null) }
     val haptic = rememberHaptic()
 
-    // 历史被外部删掉（或清空）时把删除态一起收掉，避免留下指向不存在条目的浮层
-    LaunchedEffect(history, armedKeyword) {
-        if (armedKeyword != null && armedKeyword !in history) armedKeyword = null
+    val itemContent: @Composable (Int) -> Unit = { index ->
+        val keyword = history[index]
+        HistoryTag(
+            keyword = keyword,
+            onClick = { onSearch(keyword) },
+            onLongClick = {
+                haptic(HapticToken.LongPress)
+                onDelete(keyword)
+            },
+        )
     }
 
     Column(
@@ -102,10 +96,7 @@ internal fun SearchHistory(
             // 清空是纯图标动作：无背景、无波纹（按钮规则的 Plain 形态）
             IconButton(
                 contentDescription = "清空搜索历史",
-                onClick = {
-                    armedKeyword = null
-                    onClear()
-                },
+                onClick = onClear,
                 style = IconButtonStyle.Plain,
             ) {
                 MikomiIcon(
@@ -117,110 +108,206 @@ internal fun SearchHistory(
             }
         }
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
-            maxLines = if (expanded) Int.MAX_VALUE else HistoryMaxLines,
-            overflow = if (expanded) {
-                FlowRowOverflow.Visible
-            } else {
-                FlowRowOverflow.expandIndicator {
-                    // 溢出槽位里不展示真实标签，只露出一枚 +x；x = 没显示出来的条数
-                    val hiddenCount = totalItemCount - shownItemCount
-                    if (hiddenCount > 0) {
-                        OverflowTag(
-                            hiddenCount = hiddenCount,
-                            onClick = { expanded = true },
-                        )
-                    }
-                }
-            },
-        ) {
-            history.forEach { keyword ->
-                HistoryTag(
-                    keyword = keyword,
-                    armed = armedKeyword == keyword,
-                    onClick = {
-                        if (armedKeyword != null) {
-                            // 已有删除浮层时，点标签本体只收起浮层，不误触发搜索
-                            armedKeyword = null
-                        } else {
-                            onSearch(keyword)
-                        }
-                    },
-                    onLongClick = {
-                        haptic(HapticToken.LongPress)
-                        armedKeyword = keyword
-                    },
-                    onDelete = {
-                        armedKeyword = null
-                        onDelete(keyword)
-                    },
-                )
-            }
+        if (expanded) {
+            // 展开态：直接铺全量标签，不再计算溢出
+            TagFlowLayout(
+                itemCount = history.size,
+                maxLines = Int.MAX_VALUE,
+                horizontalSpacing = Theme.spacing.sm,
+                verticalSpacing = Theme.spacing.sm,
+                modifier = Modifier.fillMaxWidth(),
+                itemContent = itemContent,
+            )
+        } else {
+            TagFlowLayout(
+                itemCount = history.size,
+                maxLines = HistoryMaxLines,
+                horizontalSpacing = Theme.spacing.sm,
+                verticalSpacing = Theme.spacing.sm,
+                modifier = Modifier.fillMaxWidth(),
+                overflow = { hiddenCount ->
+                    OverflowTag(
+                        hiddenCount = hiddenCount,
+                        onClick = { expanded = true },
+                    )
+                },
+                itemContent = itemContent,
+            )
         }
     }
 }
 
 /**
- * 单条历史标签：Tag 展示胶囊 + 长按后的删除浮层。
- * 删除态时标签内容压暗（保留胶囊底），中心浮出圆形 X 按钮；浮层只出现在标签边界内，
- * 不改变 FlowRow 的行高与换行位置。
+ * 标签流：左到右排，放不下换行，最多铺 [maxLines] 行；超出的条目收进一枚溢出标签。
+ *
+ * 不用 `FlowRowOverflow`（已弃用，且 `shownItemCount` 要在绘制/测量之后才可读，
+ * 首帧在组合阶段读它会直接抛 `IllegalStateException`）：这里在**测量阶段**自己算排版 ——
+ * 先量出每个标签的真实宽度贪心铺行；若超过 [maxLines]，可见标签从「行内能放下的最大前缀」往回退，
+ * 直到末尾同行（或下一行开头）能摆下溢出标签（内容由 [overflow] 按隐藏条数给出），
+ * 隐藏条数因此永远与真实排版一致。
+ *
+ * @param itemCount 标签总数
+ * @param maxLines 最多显示的行数
+ * @param overflow 溢出标签内容；入参是未显示的标签数。为 null 时不裁行数、不加溢出标签
+ * @param itemContent 第 index 个标签的内容
+ */
+@Composable
+private fun TagFlowLayout(
+    itemCount: Int,
+    maxLines: Int,
+    horizontalSpacing: Dp,
+    verticalSpacing: Dp,
+    modifier: Modifier = Modifier,
+    overflow: (@Composable (hiddenCount: Int) -> Unit)? = null,
+    itemContent: @Composable (index: Int) -> Unit,
+) {
+    SubcomposeLayout(modifier = modifier) { constraints ->
+        val hGap = horizontalSpacing.roundToPx()
+        val vGap = verticalSpacing.roundToPx()
+        val maxWidth = constraints.maxWidth
+
+        if (itemCount == 0) {
+            return@SubcomposeLayout layout(constraints.minWidth, 0) {}
+        }
+
+        // 1) 量出全部标签，贪心铺行：记下每项的行号、行内起点 x，以及每行已占右端与行高
+        val items = subcompose(TagFlowItemsSlot) {
+            repeat(itemCount) { index -> itemContent(index) }
+        }.map { it.measure(Constraints(maxWidth = maxWidth)) }
+
+        val slotRows = IntArray(itemCount)
+        val slotXs = IntArray(itemCount)
+        val rowEnds = ArrayList<Int>()
+        val rowHeights = ArrayList<Int>()
+        var row = 0
+        var cursor = 0
+        var rowHeight = 0
+        for (i in 0 until itemCount) {
+            val placeable = items[i]
+            if (cursor > 0 && cursor + hGap + placeable.width > maxWidth) {
+                rowEnds += cursor
+                rowHeights += rowHeight
+                row++
+                cursor = 0
+                rowHeight = 0
+            }
+            if (cursor > 0) cursor += hGap
+            slotRows[i] = row
+            slotXs[i] = cursor
+            cursor += placeable.width
+            if (placeable.height > rowHeight) rowHeight = placeable.height
+        }
+        rowEnds += cursor
+        rowHeights += rowHeight
+
+        // 2) 不需要溢出（展开态或全部标签都在 maxLines 内）：原样铺出全部
+        if (overflow == null || slotRows[itemCount - 1] < maxLines) {
+            val rowTops = rowTopsOf(rowHeights.toIntArray(), vGap)
+            val height = rowTops.last() + rowHeights.last()
+            val width = (rowEnds.maxOrNull() ?: 0).coerceIn(constraints.minWidth, maxWidth)
+            return@SubcomposeLayout layout(width, height) {
+                for (i in 0 until itemCount) {
+                    items[i].placeRelative(slotXs[i], rowTops[slotRows[i]])
+                }
+            }
+        }
+
+        // 3) 超出 maxLines：前 visible 个标签铺满不超过 maxLines 行的最大前缀
+        var visible = 1
+        while (visible < itemCount && slotRows[visible] < maxLines) visible++
+        var hidden = itemCount - visible
+        var indicator: Placeable
+        var indicatorRow: Int
+        var indicatorX: Int
+        while (true) {
+            // 溢出标签的文字随 hidden 变宽（9 → 10 多一位）：每次按当前 hidden 现量
+            indicator = subcompose(OverflowSlot(hidden)) { overflow(hidden) }
+                .first().measure(Constraints(maxWidth = maxWidth))
+            if (visible == 0) {
+                // 极端情况（一个标签都留不下）：溢出标签单独占第一行
+                indicatorRow = 0
+                indicatorX = 0
+                break
+            }
+            val last = visible - 1
+            val lastEnd = slotXs[last] + items[last].width
+            if (lastEnd + hGap + indicator.width <= maxWidth) {
+                // 能接在最后一个可见标签后面
+                indicatorRow = slotRows[last]
+                indicatorX = lastEnd + hGap
+                break
+            }
+            if (slotRows[last] + 1 < maxLines) {
+                // 接不下就另起一行（仍在行数上限内）
+                indicatorRow = slotRows[last] + 1
+                indicatorX = 0
+                break
+            }
+            // 这一行也摆不下：退掉一个可见标签（它变成隐藏，x 相应变大）再试
+            visible--
+            hidden = itemCount - visible
+        }
+
+        // 4) 只按可见标签 + 溢出标签结算行高与行顶 y
+        val lastRow = maxOf(indicatorRow, if (visible > 0) slotRows[visible - 1] else 0)
+        val heights = IntArray(lastRow + 1)
+        for (i in 0 until visible) {
+            val r = slotRows[i]
+            if (items[i].height > heights[r]) heights[r] = items[i].height
+        }
+        if (indicator.height > heights[indicatorRow]) heights[indicatorRow] = indicator.height
+        val rowTops = rowTopsOf(heights, vGap)
+        val height = rowTops.last() + heights.last()
+        var contentWidth = indicatorX + indicator.width
+        for (i in 0 until visible) {
+            val right = slotXs[i] + items[i].width
+            if (right > contentWidth) contentWidth = right
+        }
+        val width = contentWidth.coerceIn(constraints.minWidth, maxWidth)
+        layout(width, height) {
+            for (i in 0 until visible) {
+                items[i].placeRelative(slotXs[i], rowTops[slotRows[i]])
+            }
+            indicator.placeRelative(indicatorX, rowTops[indicatorRow])
+        }
+    }
+}
+
+/** 每行行顶的 y：行高 + 行间距累加 */
+private fun rowTopsOf(rowHeights: IntArray, vGap: Int): IntArray {
+    val tops = IntArray(rowHeights.size)
+    var y = 0
+    for (r in rowHeights.indices) {
+        tops[r] = y
+        y += rowHeights[r] + if (r < rowHeights.lastIndex) vGap else 0
+    }
+    return tops
+}
+
+/**
+ * 单条历史标签：Tag 展示胶囊本身；点击搜索，长按轻震后直接删除（不再有二次确认浮层）。
  */
 @Composable
 private fun HistoryTag(
     keyword: String,
-    armed: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        Tag(
-            text = keyword,
-            style = TagStyle.Display,
-            modifier = Modifier
-                .clip(shape)
-                // 标签本身有底色：点击显示水波纹并裁在胶囊内；长按触发震动 + 删除态
-                .combinedClickable(
-                    role = Role.Button,
-                    onLongClickLabel = "删除",
-                    onLongClick = onLongClick,
-                    onClick = onClick,
-                )
-                .graphicsLayer {
-                    // 删除态时把标签文字压暗，避免和居中的 X 叠读成一团
-                    alpha = if (armed) 0.28f else 1f
-                },
-        )
-
-        AnimatedVisibility(
-            visible = armed,
-            enter = fadeIn(tween(Theme.motion.quickMs)) +
-                scaleIn(tween(Theme.motion.quickMs), initialScale = 0.8f),
-            exit = fadeOut(tween(Theme.motion.quickMs)) +
-                scaleOut(tween(Theme.motion.quickMs), targetScale = 0.8f),
-        ) {
-            IconButton(
-                contentDescription = "删除 $keyword",
-                onClick = onDelete,
-                style = IconButtonStyle.Tinted,
-                size = DeleteBadgeSize,
-            ) {
-                MikomiIcon(
-                    source = IconSource.Close,
-                    contentDescription = null,
-                    size = IconSize.Small,
-                )
-            }
-        }
-    }
+    Tag(
+        text = keyword,
+        style = TagStyle.Display,
+        modifier = modifier
+            .clip(shape)
+            // 标签本身有底色：点击显示水波纹并裁在胶囊内；长按直接删除
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = "删除",
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
+    )
 }
 
 /** 溢出「+x」标签：与历史标签同形，点击展开全部历史 */

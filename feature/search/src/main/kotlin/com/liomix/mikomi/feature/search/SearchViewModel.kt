@@ -1,5 +1,7 @@
 package com.liomix.mikomi.feature.search
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.common.DataResult
@@ -25,8 +27,19 @@ class SearchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    /**
+     * 搜索框草稿：一次输入的临时文本，归搜索页在返回栈里的实例持有（跟 ViewModel 同寿命，不随组合生灭）。
+     *
+     * 提交后草稿交给结果页，搜索页离场时由 [settleDraft] 收掉；返回一级页时重新进来就是空输入，
+     * 页面自然落回历史区，而不是停在刚提交词的搜索建议上。
+     */
+    val draft = TextFieldState()
+
     /** 当前建议请求；输入变化时取消上一趟，只留最后一次输入的结果 */
     private var suggestionJob: Job? = null
+
+    /** 草稿已随一次提交交出去：等搜索页离场时作废；没提交过的草稿（如旋转屏幕）保留 */
+    private var draftSubmitted = false
 
     /**
      * 输入框文字变化：防抖后拉搜索建议；清空输入立刻清空候选并取消在途请求。
@@ -51,21 +64,34 @@ class SearchViewModel @Inject constructor(
     }
 
     /**
-     * 提交检索词：收口当前搜索词并写入搜索历史（去重后置顶）；
-     * 最终提交行为（记录历史 + 跳转结果页）由页面编排，这里只管输入侧状态。
+     * 提交检索词：收口当前搜索词、写入搜索历史（去重后置顶），并把草稿标记为「已交出」——
+     * 等搜索页离场时再由 [settleDraft] 清空，退场动画里框内仍保留这次提交的词。
      * trim 后为空的提交直接忽略，避免把纯空白当成一次检索。
      */
     fun search(query: String) {
         val keyword = query.trim()
         if (keyword.isBlank()) return
         suggestionJob?.cancel()
+        draftSubmitted = true
         _uiState.update { state ->
             state.copy(
-                query = keyword,
                 suggestions = emptyList(),
                 history = listOf(keyword) + state.history.filterNot { it == keyword },
             )
         }
+    }
+
+    /**
+     * 搜索页离场（转场结束、离开组合）时结算草稿：已提交过的草稿在这里作废，
+     * 清空输入与建议 —— 从结果页返回时一级页是初始态（历史区），不会闪出该词的搜索建议。
+     * 未提交的草稿不动（例如旋转屏幕导致的组合重建，输入内容应当保留）。
+     */
+    fun settleDraft() {
+        if (!draftSubmitted) return
+        draftSubmitted = false
+        draft.clearText()
+        suggestionJob?.cancel()
+        _uiState.update { it.copy(suggestions = emptyList()) }
     }
 
     /** 删除单条搜索历史（长按标签后的删除浮层） */

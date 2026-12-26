@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,6 +38,10 @@ import com.liomix.mikomi.feature.search.shared.SearchTopBar
  * - 输入非空：显示 Bangumi 搜索建议，匹配片段用主题色标出；点建议直接提交搜索；
  * - 提交（键盘搜索键、右侧「搜索」、点历史 / 建议）统一走 [submit]：记入历史并跳到结果页。
  *
+ * 返回语义：结果页（二级）压在搜索页之上，返回只是 pop 回这一页。
+ * 输入框草稿归 ViewModel 持有，提交出去后在搜索页离场时结算清空 —— 结果页返回时
+ * 这一页是初始态（空输入 + 历史），不会停留在刚提交词的搜索建议上；退场动画里框内仍保留提交词。
+ *
  * @param onSearch 提交搜索回调：带着最终关键词导航到搜索结果二级页
  */
 @Composable
@@ -47,13 +51,20 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val queryState = rememberTextFieldState()
+    // 草稿由 ViewModel 持有：跟返回栈里的页面实例同寿命，不随组合生灭
+    val queryState = viewModel.draft
     val typed by remember { derivedStateOf { queryState.text.toString() } }
 
     // 输入变化交给 ViewModel 防抖拉建议；清空输入会立刻清候选
     LaunchedEffect(typed) { viewModel.onQueryChange(typed) }
 
-    // 唯一的提交入口：回填输入框、写入历史、交给导航去结果页
+    // 搜索页离场（转场结束、离开组合）时结算草稿：已提交的草稿在这里作废并清空，
+    // 返回时重新进入组合就是空输入 —— 不依赖 onDispose 的内存保存顺序，也不在退场动画里闪空框
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.settleDraft() }
+    }
+
+    // 唯一的提交入口：把最终词落回输入框（退场动画里显示的词与结果页一致）、记历史、交给导航去结果页
     val submit: (String) -> Unit = { raw ->
         val keyword = raw.trim()
         if (keyword.isNotEmpty()) {

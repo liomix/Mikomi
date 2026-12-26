@@ -74,7 +74,7 @@ private const val LoadMorePrefetchItems = 6
  *   错峰入场与触底分页尾部 loading；点击卡片进入详情。
  *
  * @param query 路由带进来的检索词
- * @param onBack 顶栏返回按钮（回到搜索页）
+ * @param onBack 顶栏返回按钮：pop 回搜索页（搜索页此时是空输入 + 历史的初始态）
  * @param onSearch 在结果页再次提交搜索：导航到新的结果页
  * @param onAnimeClick 点某张动漫卡片
  */

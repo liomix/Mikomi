@@ -72,6 +72,7 @@ import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
 import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.profile.profileSection
+import com.liomix.mikomi.feature.search.SearchResultRoute
 import com.liomix.mikomi.feature.search.SearchRoute
 import com.liomix.mikomi.feature.search.searchSection
 import com.liomix.mikomi.feature.settings.HomeDisplaySettingRoute
@@ -340,7 +341,22 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                     navController.navigate(SearchRoute) { launchSingleTop = true }
                                 },
                             )
-                            searchSection()
+                            searchSection(
+                                onOpenResult = { query ->
+                                    navController.navigate(SearchResultRoute(query)) { launchSingleTop = true }
+                                },
+                                onBack = backFrom(SearchResultRoute::class),
+                                onAnimeClick = { anime ->
+                                    navController.navigate(
+                                        DetailRoute(
+                                            animeId = anime.id,
+                                            previewTitle = anime.title,
+                                            previewCoverUrl = anime.coverUrl,
+                                            previewBannerUrl = anime.bannerUrl,
+                                        ),
+                                    )
+                                },
+                            )
                             mapSection(
                                 onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
                                 // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」

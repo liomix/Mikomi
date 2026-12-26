@@ -8,6 +8,9 @@ import com.liomix.mikomi.core.model.Comment
 import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.CreditKind
 import com.liomix.mikomi.core.network.bangumi.dto.StaffAssignmentDto
+import com.liomix.mikomi.core.network.bangumi.dto.SearchSort
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectFilterDto
+import com.liomix.mikomi.core.network.bangumi.dto.SubjectSearchDto
 import com.liomix.mikomi.core.network.bangumi.client.BangumiApi
 import com.liomix.mikomi.core.network.bangumi.client.BangumiTrendApi
 import com.liomix.mikomi.core.network.safeApiCall
@@ -42,6 +45,14 @@ data class FetchedCredits(
 /** 一页番剧评论：已映射的评论 + 下一页偏移 + 是否到底 */
 data class AnimeCommentPage(
     val comments: List<Comment>,
+    val nextOffset: Int,
+    val endReached: Boolean,
+)
+
+/** 一页动漫搜索结果：已映射条目 + 命中总数 + 下一页偏移 + 是否到底 */
+data class BangumiSearchPage(
+    val items: List<Anime>,
+    val total: Int,
     val nextOffset: Int,
     val endReached: Boolean,
 )
@@ -115,6 +126,64 @@ class BangumiSource @Inject constructor(
             staff = staff.await(),
         )
     }
+
+    /**
+     * 搜索动漫：Bangumi v0 `POST /v0/search/subjects`，固定只查动画（type = 2）并排除 R18。
+     *
+     * 服务端按匹配度返回，顺序完全信任服务端；[total] 是命中总数，供结果页显示「共 X 部」。
+     * 分页游标按本页原始条数推进，重复条目不影响游标。
+     */
+    suspend fun searchAnime(
+        keyword: String,
+        offset: Int = 0,
+        limit: Int = SEARCH_PAGE_SIZE,
+    ): DataResult<BangumiSearchPage> =
+        safeApiCall {
+            api.searchSubjects(
+                body = SubjectSearchDto(
+                    keyword = keyword,
+                    sort = SearchSort.Match,
+                    filter = SubjectFilterDto(type = listOf(SUBJECT_TYPE_ANIME), nsfw = false),
+                ),
+                limit = limit,
+                offset = offset,
+            )
+        }.map { response ->
+            val items = response.data.map { it.toAnime() }
+            val nextOffset = offset + response.data.size
+            BangumiSearchPage(
+                items = items,
+                total = response.total,
+                nextOffset = nextOffset,
+                endReached = response.data.isEmpty() ||
+                    response.data.size < limit ||
+                    (response.total > 0 && nextOffset >= response.total),
+            )
+        }
+
+    /**
+     * 搜索建议：用同一条搜索接口取少量命中，只抽标题当补全词（中文标题优先、去重保序）。
+     * 只为输入时的候选而非最终结果，不推进分页游标。
+     */
+    suspend fun getSearchSuggestions(
+        keyword: String,
+        limit: Int = SEARCH_SUGGESTION_LIMIT,
+    ): DataResult<List<String>> =
+        safeApiCall {
+            api.searchSubjects(
+                body = SubjectSearchDto(
+                    keyword = keyword,
+                    sort = SearchSort.Match,
+                    filter = SubjectFilterDto(type = listOf(SUBJECT_TYPE_ANIME), nsfw = false),
+                ),
+                limit = limit,
+                offset = 0,
+            )
+        }.map { response ->
+            response.data.mapNotNull { dto ->
+                dto.nameCn.ifBlank { dto.name }.trim().takeIf { it.isNotBlank() }
+            }.distinct()
+        }
 
     /**
      * 拉某个条目的全部制作人员任职记录：先取第一页拿到 `total`，
@@ -191,5 +260,11 @@ class BangumiSource @Inject constructor(
          * 每追加一页都正好补满整行，页尾的加载项不会紧接一排只剩一两张卡的空位。
          */
         const val HOME_ANIME_PAGE_SIZE = 48
+
+        /** 搜索结果单页条数：手机 3 列正好 10 行，末尾不会只剩一两张卡 */
+        const val SEARCH_PAGE_SIZE = 30
+
+        /** 搜索建议条数：一屏候选不盖过结果，够填满输入时的提示列表 */
+        const val SEARCH_SUGGESTION_LIMIT = 8
     }
 }

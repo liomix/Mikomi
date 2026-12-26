@@ -174,6 +174,8 @@ data class GlassSpec(
  * - [Theme]：主题色控制 —— 底色取当前主题材质本色，随日/夜与色相走（默认）；
  * - [Inverse]：反相黑白 —— 日间黑底、夜间白底，不跟主题色相与明暗底色走，
  *   适合背后内容不可控、需要绝对对比的浮层（如 Toast）。
+ *   它只决定**底色**；内容色是否跟着反相由调用方决定（用 [contentColor] 就是配套反相，
+ *   想要「黑白底 + 主题色内容」就不用它，自己给主题色）。
  */
 enum class SimulatedGlassTint {
     Theme,

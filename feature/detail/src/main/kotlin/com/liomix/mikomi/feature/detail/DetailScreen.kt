@@ -175,6 +175,8 @@ fun DetailScreen(
 
         if (anime != null) {
             DetailFloatingBar(
+                // 注意：本地缓存未回来前 anime 可能是首页带来的预览（无收藏信息，isFavorite 恒 false），
+                // 收藏状态稍后才由 Room 观察流校正 —— 等收藏链路彻底实现后再收紧入场动画时机
                 isFavorite = anime.isFavorite,
                 onFavoriteChange = { favorite ->
                     viewModel.setFavorite(anime, favorite)
@@ -222,7 +224,7 @@ fun DetailScreen(
                         )
                     }
                 },
-                onRetry = viewModel::retryPlaybackPicker,
+                onRefresh = viewModel::refreshPlaybackPicker,
             )
         }
     }

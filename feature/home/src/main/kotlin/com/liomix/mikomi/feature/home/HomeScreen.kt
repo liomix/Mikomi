@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Loading
-import com.liomix.mikomi.core.component.PullRefresh
+import com.liomix.mikomi.core.component.Refresh
+import com.liomix.mikomi.core.component.rememberRefreshState
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.prefetchImages
 import com.liomix.mikomi.core.component.rememberRegionEnter
@@ -215,8 +215,8 @@ fun HomeScreen(
             }
     }
 
-    // 下拉进度同时喂给指示器与内容列拉伸，所以状态建在页面这一层
-    val pullState = rememberPullToRefreshState()
+    // 刷新控制器：普通刷新与下拉共用同一道闸门；页面读 isRefreshing 给触底预取让路
+    val refreshState = rememberRefreshState { viewModel.refresh() }
 
     // 触底预取：只看网格当前可见到哪一格，距末尾剩 [LoadMorePrefetchItems] 个以内就加载下一页。
     // derivedStateOf 把滚动的逐帧 index 折成一次布尔翻转，滚动时不会带动整页重组。
@@ -231,11 +231,11 @@ fun HomeScreen(
     // 列表长度/末页状态变化后重新判断一次：一页不够铺满或数量少时连续补页，直到末页或离开触底区。
     // 只有网格已经按当前条目数完成排布（totalItemsCount 大于条目数，含头部那格）才触发，
     // 否则追加新页的瞬间会拿上一页/骨架屏的布局数算出「仍然触底」，导致自动连翻多页。
-    LaunchedEffect(nearEnd, state.trending.size, state.endReached, state.isRefreshing) {
+    LaunchedEffect(nearEnd, state.trending.size, state.endReached, refreshState.isRefreshing) {
         if (
             nearEnd &&
             !state.endReached &&
-            !state.isRefreshing &&
+            !refreshState.isRefreshing &&
             state.trending.isNotEmpty() &&
             gridState.layoutInfo.totalItemsCount > state.trending.size
         ) {
@@ -249,10 +249,8 @@ fun HomeScreen(
             .background(Theme.layer.base),
     ) {
         SkeletonGroup {
-            PullRefresh(
-                isRefreshing = state.isRefreshing,
-                onRefresh = viewModel::onPullRefresh,
-                state = pullState,
+            Refresh(
+                state = refreshState,
                 // 指示器让开状态栏，落在安全区下方留一点呼吸；顶栏本身不随下拉变形
                 topInset = chrome.top,
                 modifier = Modifier.fillMaxSize(),
@@ -317,8 +315,9 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        // 骨架只作用于动漫区；没数据就一直用骨架屏占着加载态，不切空状态
-                        if (state.trending.isEmpty()) {
+                        // 骨架只作用于动漫区：首次无数据或正在刷新（无论下拉还是普通刷新）
+                        // 都用骨架占住，不让旧列表冒充这次刷新的结果；刷新完再换成新数据
+                        if (state.trending.isEmpty() || refreshState.isRefreshing) {
                             HomeAniSectionSkeleton()
                         } else {
                             HomeAniSection(

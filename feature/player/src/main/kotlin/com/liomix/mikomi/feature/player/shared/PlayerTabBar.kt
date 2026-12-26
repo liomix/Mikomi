@@ -2,7 +2,6 @@ package com.liomix.mikomi.feature.player.shared
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,13 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,8 +52,9 @@ private val SourceTagMaxWidth = 150.dp
  * 标签栏不铺满剩余宽度：栏宽按「最宽标签文字 + 两侧留白」× 标签数算（[TabBar] 每格等宽），
  * 两个标签因此挨在一起、整组贴左；中间用 `weight` 占位把右侧两个标签推到行尾。
  *
- * 底部一条 1dp 发丝线把标签栏与内容区分开；下划线指示器正压在这条线上滑动
- * （线先画、栏后画 —— 下划线覆盖线的那一段，线像轨道，指示器像滑块）。
+ * 这一栏较特殊：右侧还挂着弹幕 / 数据源标签，[TabBar] 自带的分隔线只覆盖它自己那段宽度，
+ * 划不开「整栏」与「内容区」—— 所以这里再沿整行底边补一条同色同粗的线（与 [TabBar] 那条无缝接成一条），
+ * 下划线指示器仍压在线上滑。
  *
  * 两个 Tag 都用 [TagStyle.Display]：
  * - 弹幕开关：显式传 `Shape = CircleShape` + 四边等宽 `sm` 内边距，做成正圆（20 图标 + 2×8 = 36dp，与数据源标签等高）；
@@ -95,18 +97,23 @@ internal fun PlayerTabBar(
         }
         (widest + cellPadding * 2) * PlayerTabBarItems.size
     }
-    Box(modifier = modifier.fillMaxWidth()) {
-        // 分隔线先放（画在底层）：标签栏的下划线指示器压在这条线上，移动时像在轨道上滑
-        HorizontalDivider(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Theme.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
+    val hairline = Theme.dimension.hairline
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            // 整行底边的分隔线：[TabBar] 只画它自己那段宽，这里补齐剩余整行，拼成通栏的一条
+            .drawBehind {
+                val thickness = hairline.toPx().coerceAtLeast(1f)
+                drawRect(
+                    color = dividerColor,
+                    topLeft = Offset(0f, size.height - thickness),
+                    size = Size(size.width, thickness),
+                )
+            }
+            .padding(horizontal = Theme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
             TabBar(
                 tabs = PlayerTabBarItems,
                 selectedIndex = selectedTab.ordinal,
@@ -157,7 +164,6 @@ internal fun PlayerTabBar(
                 }
             }
         }
-    }
 }
 
 /** 评论数缩写：不到 1000 原样；以上按 k 记（1000 → 1k、1200 → 1.2k）。用 Locale.ROOT 保证小数点是「.」 */

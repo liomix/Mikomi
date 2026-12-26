@@ -281,7 +281,7 @@ fun PlayerScreen(
             onSelectSource = viewModel::onPickerSelectSource,
             onSelectLine = viewModel::onPickerSelectLine,
             onConfirm = viewModel::onPickerConfirm,
-            onRetry = viewModel::onPickerRetry,
+            onRefresh = viewModel::onPickerRefresh,
         )
     }
 }

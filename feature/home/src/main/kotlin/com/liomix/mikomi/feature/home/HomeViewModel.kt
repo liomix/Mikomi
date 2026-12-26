@@ -8,6 +8,7 @@ import com.liomix.mikomi.core.datastore.UserSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,13 +24,10 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: UserSettingsRepository,
 ) : ViewModel() {
 
-    /** 下拉刷新指示器状态：只有用户触发的那一趟为 true，自动首载不点亮 */
-    private val isRefreshing = MutableStateFlow(false)
-
     /** 页尾加载更多动画是否显示 */
     private val isLoadingMore = MutableStateFlow(false)
 
-    /** 当前刷新任务；重复触发时只等这一趟收尾，不叠加请求 */
+    /** 当前刷新任务（含自动首载）：重复触发只等这一趟收尾，不叠加请求 */
     private var refreshJob: Job? = null
 
     /** 当前加载更多任务；同一时刻只允许一趟，重复触底只等它收尾 */
@@ -39,15 +37,13 @@ class HomeViewModel @Inject constructor(
         homeCarouselRepository.observeHomeCarousel(),
         homeAniSectionRepository.observeHomeAnime(),
         settingsRepository.settings,
-        isRefreshing,
         isLoadingMore,
-    ) { carouselList, homeAnime, settings, refreshing, loadingMore ->
+    ) { carouselList, homeAnime, settings, loadingMore ->
         HomeUiState(
             carousel = carouselList,
             trending = homeAnime.items,
             hideCarouselTitle = settings.hideCarouselTitle,
             showTopBarControlsOnScroll = settings.showTopBarControlsOnScroll,
-            isRefreshing = refreshing,
             endReached = homeAnime.endReached,
             isLoadingMore = loadingMore,
         )
@@ -59,19 +55,25 @@ class HomeViewModel @Inject constructor(
 
     init {
         // 首次进入按 TTL 决定是否联网：缓存仍新就不发请求，也不点亮下拉指示器
-        launchRefresh(force = false)
+        refreshJob = viewModelScope.launch { runRefresh(force = false) }
     }
 
     /**
-     * 用户下拉刷新：忽略缓存 TTL 强制联网，并点亮下拉指示器。
+     * 刷新（普通刷新 / 下拉刷新统一挂在 [Refresh] 组件的 onRefresh 上）：
+     * 忽略缓存 TTL 强制联网，转圈与限流由组件负责。
      *
-     * 如果已有一趟刷新在跑（例如自动首载），只把指示器挂上去等它收尾，
-     * 不并发重复请求。
+     * 如果已有一趟在跑（例如自动首载），等它收尾就返回，不叠加第二趟请求。
      */
-    fun onPullRefresh() {
-        isRefreshing.value = true
-        if (refreshJob?.isActive == true) return
-        launchRefresh(force = true)
+    suspend fun refresh(force: Boolean = true) {
+        val running = refreshJob?.takeIf { it.isActive }
+        if (running != null) {
+            running.join()
+            return
+        }
+        val job = viewModelScope.async { runRefresh(force) }
+        refreshJob = job
+        job.invokeOnCompletion { if (refreshJob === job) refreshJob = null }
+        job.await()
     }
 
     /**
@@ -92,19 +94,11 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /**
-     * 两路仓库并行刷新，失败保留旧缓存；无论自动还是手动，收尾统一在 finally 清指示器。
-     */
-    private fun launchRefresh(force: Boolean) {
-        refreshJob = viewModelScope.launch {
-            try {
-                coroutineScope {
-                    launch { homeCarouselRepository.refreshHomeCarousel(force) }
-                    launch { homeAniSectionRepository.refreshHomeAnime(force) }
-                }
-            } finally {
-                isRefreshing.value = false
-            }
+    /** 两路仓库并行刷新，失败保留旧缓存；转圈与冷却由 [Refresh] 组件统一管 */
+    private suspend fun runRefresh(force: Boolean) {
+        coroutineScope {
+            launch { homeCarouselRepository.refreshHomeCarousel(force) }
+            launch { homeAniSectionRepository.refreshHomeAnime(force) }
         }
     }
 }

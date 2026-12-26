@@ -71,7 +71,7 @@ private class GlassPosition {
  *
  * @param role 归属：决定底色、透明度与默认形态
  * @param kind 形态：默认由 [role] 决定，特例才显式指定
- * @param simulatedTint 模拟毛玻璃底色策略：默认主题色，[SimulatedGlassTint.Inverse] 反相黑白
+ * @param simulatedTint 模拟毛玻璃底色策略：默认主题色，[SimulatedGlassTint.Inverse] 反相黑白（日黑 / 夜白）
  * @param color 底色覆写（动态 lambda）
  * @param alpha 染色不透明度覆写
  * @param strength 整块强度，0 时整块不画

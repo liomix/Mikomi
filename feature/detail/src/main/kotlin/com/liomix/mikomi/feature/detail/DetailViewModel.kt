@@ -325,9 +325,14 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun retryPlaybackPicker() {
+    /**
+     * 播放选择抽屉的刷新动作（挂起）：等这次探测真正结束才返回，
+     * 刷新组件据此停转圈并进入冷却；与打开抽屉的首次探测共用 [probeSources]。
+     */
+    suspend fun refreshPlaybackPicker() {
         val anime = uiState.value.anime ?: return
         probeSources(anime.keyword(), forceRefresh = true)
+        probeJob?.join()
     }
 
     private fun probeSources(keyword: String, forceRefresh: Boolean) {

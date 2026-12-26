@@ -1,15 +1,18 @@
 package com.liomix.mikomi.core.component
 
 import androidx.annotation.RawRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -38,6 +41,16 @@ sealed interface LottiePlayback {
 
     /** 播放动画：迭代次数默认一直循环，传 1 演一遍停在末帧 */
     class Play(val iterations: Int = LottieConstants.IterateForever) : LottiePlayback
+
+    /**
+     * 倒放动画：从末帧（1f）逆着演回首帧（0f）并停住。
+     * 用于「撤销」类反馈（如取消收藏：把收藏那一下原路倒回去）。
+     * 每次进入组合（或换 key）演一遍；迭代次数默认 1；演完回调 [onFinished] 便于调用方收尾。
+     */
+    class Reverse(
+        val iterations: Int = 1,
+        val onFinished: (() -> Unit)? = null,
+    ) : LottiePlayback
 }
 
 /**
@@ -101,6 +114,29 @@ fun LottieIcon(
             LottieAnimation(
                 composition = composition,
                 progress = { progress },
+                modifier = modifier.lottie(size, tint, contentDescription),
+            )
+        }
+        is LottiePlayback.Reverse -> {
+            val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(resId))
+            val progress = remember { Animatable(1f) }
+            val durationMs = (composition?.duration ?: 0L).toInt().coerceAtLeast(1)
+            val finished by rememberUpdatedState(playback.onFinished)
+            // 进组合（或调用方换 key）演一遍：末帧 → 首帧，线性按素材自身时长走完
+            LaunchedEffect(composition, playback.iterations) {
+                if (composition == null) return@LaunchedEffect
+                repeat(playback.iterations.coerceAtLeast(1)) {
+                    progress.snapTo(1f)
+                    progress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
+                    )
+                }
+                finished?.invoke()
+            }
+            LottieAnimation(
+                composition = composition,
+                progress = { progress.value },
                 modifier = modifier.lottie(size, tint, contentDescription),
             )
         }

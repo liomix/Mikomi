@@ -97,7 +97,8 @@ object TabBarDefaults {
  * 完整栏样式：容器、指示器与文字配色成对决定。
  * - [Pill]：卡片色轨道框 + 深色胶囊 + `onPrimary` 字（默认，无玻璃）；
  * - [GlassPill]：自带 `GlassRole.Bar` 毛玻璃栏体 + 浅色半透明胶囊 + `onPrimaryContainer` 字；
- * - [Underline]：无容器，深色短线与同色选中字。
+ * - [Underline]：无容器，深色短线与同色选中字；底部自带一条 `outlineVariant` 发丝分隔线，
+ *   下划线指示条压在这条线上滑动（线先画、指示条后画 —— 指示条覆盖线的那一段，线像轨道、指示条像滑块）。
  */
 enum class TabBarStyle {
     Pill,
@@ -348,6 +349,21 @@ private fun TabBarLayout(
                             size = frameSize,
                             cornerRadius = radius,
                             style = Stroke(width = stroke),
+                        )
+                    },
+            )
+        }
+        // Underline 底部自带一条灰线：指示条压在它上面滑（先画线、后画指示条）
+        if (style == TabBarStyle.Underline) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        val thickness = hairline.toPx().coerceAtLeast(1f)
+                        drawRect(
+                            color = scheme.outlineVariant,
+                            topLeft = Offset(0f, size.height - thickness),
+                            size = Size(size.width, thickness),
                         )
                     },
             )

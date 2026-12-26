@@ -372,10 +372,13 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun onPickerRetry() {
+    /** 播放选择抽屉的刷新动作（挂起）：等这次探测真正结束才返回，刷新组件据此停转圈并进入冷却 */
+    suspend fun onPickerRefresh() {
         if (keyword.isBlank()) return
         pickerJob?.cancel()
-        pickerJob = viewModelScope.launch { probeForPicker(forceRefresh = true) }
+        val job = viewModelScope.launch { probeForPicker(forceRefresh = true) }
+        pickerJob = job
+        job.join()
     }
 
     /** 换源确认：沿用当前集号，在新源 / 新线路里定位同一集再出流 */

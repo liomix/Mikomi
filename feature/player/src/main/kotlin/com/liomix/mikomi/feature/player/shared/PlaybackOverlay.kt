@@ -225,8 +225,9 @@ internal fun ControlsVisibility(
 /**
  * 画面上的图标按钮：透明底 + 白色实心图标，无 Material 水波纹。
  *
- * 不复用 `core:component` 的 `IconButton`：那个是主题色淡底的圆形按钮（用在页面底色上），
- * 而这里的底色是视频，只能透明、图标只能固定白色 —— 是组件自己的规则。
+ * 不复用 `core:component` 的 `IconButton(Plain)`：这里的底色是视频，图标只能固定白色，
+ * 且行内控制栏需要窄于 48dp 的横向触控宽（[SideControlHitWidth]）与无波纹 —— 是画面控件的规则。
+ * 顶栏 / 页面底色上的裸图标才走通用按钮组件。
  *
  * @param iconSize 图标档位：默认 [IconSize.Medium]，画面上的控件不宜抢视频本身
  * @param hitWidth 横向触控宽：默认 48dp；行内控制栏为让出进度条宽度可收窄

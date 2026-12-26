@@ -1,21 +1,9 @@
 package com.liomix.mikomi.feature.detail.shared
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -24,38 +12,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.ButtonDefaults
 import com.liomix.mikomi.core.component.EnterStart
-import com.liomix.mikomi.core.component.Glass
-import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.R as ComponentR
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.staggeredReveal
-import com.liomix.mikomi.core.theme.GlassKind
-import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
 
 /** 悬浮按钮组的固定规格：两个按钮等大、各自独立成圆 */
 internal object DetailFloatingBarDefaults {
-    /** 单个圆钮的直径，同时也是触控边长 */
-    val ButtonSize = 56.dp
-
     /** 两个圆钮之间的垂直间距（与 `Theme.spacing.lg` 同档） */
     val Gap = 16.dp
 
-    /** 整组占用的高度：两个圆钮 + 中间间距 */
-    val TotalHeight = ButtonSize * 2 + Gap
+    /** 整组占用的高度：两个圆钮（[IconButton] 默认高度）+ 中间间距 */
+    val TotalHeight = ButtonDefaults.Height * 2 + Gap
 
     /** 收藏 Lottie 素材是 512 画布、可见图形约占七成，36dp 盒子约等于 25dp 可见 */
     val CollectIconSize = 36.dp
@@ -67,16 +44,15 @@ internal object DetailFloatingBarDefaults {
 /**
  * 详情页右下角的悬浮操作按钮组：收藏 + 播放，两个圆钮**垂直排列、各自独立**，只放图标不写文字。
  *
- * 每颗都是独立的圆形模拟毛玻璃按钮（[Glass]，`kind = Simulated`）：底是固定的白玻璃（这里直接覆写
- * `color = White`，不上升到主题令牌），图标用主题色 `primary`；不共享底板。
- * 按压缩放与圆形水波纹与文字按钮同一套手感。
+ * 每颗都直接用 [IconButton]（淡主题色正圆底 `primaryContainer` + 图标 `onPrimaryContainer`），
+ * 不共享底板，尺寸、按压缩放、水波纹与全 App 其它圆钮同一套规则；这里不再自定义圆钮规格。
  * 播放按钮用 `detail_play` 矢量动画（素材原色）：**只在入场时播一遍**并停在末帧，点击不重播，
  * 点击动作直接交给 [onPlayClick]。
  *
  * 收藏在上、播放在下；位置与安全区由页面通过 `modifier` 决定，组件只管自己长什么样。
  *
  * 收藏按钮用 `detail_collect` 矢量动画：
- * - 未收藏时按 `LocalContentColor`（主题色 `primary`）单色化；
+ * - 未收藏时按 `LocalContentColor`（`onPrimaryContainer`，淡主题色底上的同色相深色）单色化；
  * - 入场也会演一遍，按当前状态定方向：**已收藏顺播一遍**停在彩色末帧，**未收藏逆播一遍**落回单色首帧；
  * - 点收藏后立刻切回素材原色、从第 0 帧演一遍并停在末帧（彩色星星）；
  * - 取消收藏则**逆着播放**（[LottiePlayback.Reverse]）：从彩色末帧倒放回首帧，演完落回单色首帧。
@@ -154,7 +130,7 @@ private fun CollectButton(
         }
     }
 
-    FloatingGlassButton(
+    IconButton(
         contentDescription = if (collected) "取消收藏" else "收藏",
         onClick = {
             val target = !collected
@@ -218,7 +194,7 @@ private fun PlayButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FloatingGlassButton(
+    IconButton(
         contentDescription = "播放",
         onClick = onClick,
         modifier = modifier,
@@ -233,55 +209,3 @@ private fun PlayButton(
         )
     }
 }
-
-/**
- * 悬浮圆钮：模拟毛玻璃正圆（固定白底），图标与文字始终用主题色；
- * 按压缩到 90% 再弹回、水波纹裁在圆内，手感与其它按钮一致。
- */
-@Composable
-private fun FloatingGlassButton(
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val contentColor = MaterialTheme.colorScheme.primary
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) FloatingPressedScale else 1f,
-        animationSpec = tween(durationMillis = Theme.motion.quickMs),
-        label = "floating-button-press",
-    )
-    Glass(
-        role = GlassRole.Overlay,
-        kind = GlassKind.Simulated,
-        // 只在详情页这组浮钮用的固定白底：不上令牌，直接覆写底色
-        color = { Color.White },
-        shape = CircleShape,
-        modifier = modifier
-            .size(DetailFloatingBarDefaults.ButtonSize)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interaction,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { this.contentDescription = contentDescription },
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-                content = content,
-            )
-        }
-    }
-}
-
-/** 浮层圆钮按下缩放：比普通按钮略轻，浮在页面上不晃 */
-private const val FloatingPressedScale = 0.92f

@@ -1,9 +1,7 @@
 package com.liomix.mikomi.feature.player.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -31,21 +28,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.Tag
-import com.liomix.mikomi.core.component.TagStyle
+import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.icon.IconSource
+import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.theme.IconSize
@@ -62,6 +56,9 @@ private val SeekBarFullHeight = 20.dp
 /** 全屏按钮的纵向触控高：24dp 图标上下各留 6dp，比行内的 48dp 触控盒矮一档（横屏更好贴边） */
 private val FullscreenControlHeight = 36.dp
 
+/** 右缘玻璃圆钮的直径：24dp 图标 + 四边 md（与原先玻璃标签同尺寸） */
+private val GlassTagButtonSize = 56.dp
+
 /**
  * 全屏返回图标的尺寸：按几何占比对齐其他 24dp 图标。
  *
@@ -76,7 +73,7 @@ private val FullscreenBackIconSize = IconSize(31.dp)
  *
  * 版式照全屏播放的习惯排：
  * - 顶栏：返回 + 番名 / 集名两行标题 + 设置；
- * - 右缘居中：截屏与锁定，两枚图标用 [TagStyle.Glass] 模拟毛玻璃标签包裹；
+ * - 右缘居中：截屏与锁定，两枚图标用 [IconButton] 的黑玻璃圆钮包裹；
  * - 底栏：时间在进度条上方，进度条下方一排图标动作
  *   （上一集 / 播放 / 下一集 / 弹幕开关 / 弹幕设置 —— 倍速 / 填充 / 选集 / 退出全屏）。
  *
@@ -327,8 +324,8 @@ private fun FullscreenIconButton(
 }
 
 /**
- * 右缘的模拟毛玻璃图标标签：外形与底色归 [TagStyle.Glass]（固定深色玻璃 + 白色图标），
- * 点击行为（无波纹）与语义由这里挂上，与行内浮层按钮同一套做法。
+ * 右缘的模拟毛玻璃圆钮：直接用 [IconButton] 的黑玻璃形态（固定黑底 + 白色 24dp 图标），
+ * 圆径沿用原玻璃标签的 56dp（24 图标 + 四边 md）。
  */
 @Composable
 private fun GlassTagButton(
@@ -337,21 +334,19 @@ private fun GlassTagButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    Tag(
-        style = TagStyle.Glass,
-        icon = icon,
-        iconSize = IconSize.Large,
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = description },
-    )
+    IconButton(
+        contentDescription = description,
+        onClick = onClick,
+        modifier = modifier,
+        style = IconButtonStyle.GlassBlack,
+        size = GlassTagButtonSize,
+    ) {
+        MikomiIcon(
+            source = icon,
+            contentDescription = null,
+            size = IconSize.Large,
+        )
+    }
 }
 
 /**

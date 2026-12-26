@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +15,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
@@ -51,14 +52,16 @@ fun TopBar(
     ) {
         if (onBack != null) {
             IconButton(
+                contentDescription = "返回",
                 onClick = onBack,
+                style = IconButtonStyle.Plain,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .size(SlotSize),
             ) {
                 MikomiIcon(
                     source = IconSource.Back,
-                    contentDescription = "返回",
+                    contentDescription = null,
                     size = IconSize.Large,
                 )
             }

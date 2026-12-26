@@ -1,9 +1,7 @@
 package com.liomix.mikomi.core.componentpro
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -30,10 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.BottomSheet
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
+import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.R as ComponentR
@@ -62,8 +59,11 @@ import com.liomix.mikomi.core.theme.Theme
 private const val LatencyGoodMs = 400L
 private const val LatencyFairMs = 700L
 
-/** 底部播放按钮：只用 detail_play.json 动画本身当按钮，不加底与文字 */
+/** 底部播放圆钮直径：IconButton 的尺寸，同时也是里面 `detail_play.json` 的盒子 */
 private val PlayButtonSize = 88.dp
+
+/** 不可播放时播放圆钮的压暗透明度 */
+private const val DisabledPlayAlpha = 0.35f
 
 /** 当前线路描边宽度：比发丝线粗一档，压在卡片上看得出选中 */
 private val SelectedBorderWidth = 1.5.dp
@@ -73,10 +73,6 @@ private const val RefreshSpinMillis = 600
 
 /** 匀速转一整圈的角度 */
 private const val SpinDegrees = 360f
-
-/** 底部小号标签的内边距：比默认胶囊收一档，作为角落辅助操作不抢播放按钮 */
-@Composable
-private fun compactTagPadding(): PaddingValues = PaddingValues(Theme.spacing.sm)
 
 /**
  * 「播放选择」抽屉的状态：探源进度 + 结果 + 用户选中的源与线路。
@@ -99,11 +95,13 @@ data class PlaybackPickerState(
  * - 选中源的线路列表（每行：route 图标 + `线路N · 共 M 集` + 延迟 wifi 图标；
  *   每条线路各用自己的剧集列表，集数自然可以不同）；
  *   已选线路描主题色边并以主题色显示文字；延迟按 ≤400ms 绿 / ≤700ms 黄 / 更久红；
- * - 底部只放 `detail_play.json` 动画本身当「开始播放」按钮（无文字无底），不可播时压暗，
- *   点击走刷新；右下角是刷新标签。
+ * - 底部是播放圆钮（[IconButton] 纯图标无背景，内嵌 `detail_play.json` 动画本身）与右下角
+ *   刷新圆钮（[IconButton] 淡主题色圆底）；左下角「插件源」同样是淡主题色圆底的 [IconButton]。
+ *   不可播时播放圆钮压暗禁用，点击它不再触发任何刷新或重播，重试只归刷新圆钮 / 空态里的重试入口。
  *
- * 所有刷新入口（刷新标签、失败 / 空态的重试、不可播时的播放按钮）统一走 [RefreshState]
- * 的同一道闸门：同时只探测一趟，探测结束才停转圈，并进入冷却挡住连点。
+ * 播放圆钮的 Lottie 只在进入组合时播一遍并停在末帧：点击既不重播它，也不换 key / 重建它。
+ * 所有刷新入口（刷新圆钮、失败 / 空态的重试）统一走 [RefreshState] 的同一道闸门：
+ * 同时只探测一趟，探测结束才停转圈，并进入冷却挡住连点。
  *
  * @param state 探源与选择状态
  * @param onDismissRequest 关闭抽屉
@@ -128,10 +126,6 @@ fun PlaybackSourceSheet(
     val canStart = selected != null && selectedLine != null
     // 抽屉没有下拉手势：普通刷新只靠控制器本身就是完整成品，不必再套下拉容器
     val refreshState = rememberRefreshState(onRefresh)
-    // 播放按钮只有一个动作：可播则开始播放，不可播就当作重试走刷新闸门
-    val onPlayClick: () -> Unit = {
-        if (canStart) onConfirm() else refreshState.refresh()
-    }
 
     BottomSheet(
         visible = state.visible,
@@ -201,27 +195,30 @@ fun PlaybackSourceSheet(
             }
         }
 
-        // 底部一行：中间是播放按钮，两侧是普通小号标签 —— 左「插件源」（拼图）、右「刷新」
+        // 底部一行：左「插件源」纯图标按钮、中间播放纯图标按钮、右刷新圆钮
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = Theme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Tag(
-                style = TagStyle.Display,
-                icon = IconSource.Puzzle,
-                iconSize = IconSize.Small,
-                contentPadding = compactTagPadding(),
-                modifier = Modifier.semantics { contentDescription = "插件源" },
-            )
+            IconButton(
+                contentDescription = "插件源",
+                onClick = {},
+            ) {
+                MikomiIcon(
+                    source = IconSource.Puzzle,
+                    contentDescription = null,
+                    size = IconSize.Medium,
+                )
+            }
             SheetPlayButton(
                 canStart = canStart,
                 enabled = !state.isLoading,
-                onClick = onPlayClick,
+                onConfirm = onConfirm,
                 modifier = Modifier.weight(1f),
             )
-            RefreshTag(
+            RefreshButton(
                 refreshState = refreshState,
                 loading = state.isLoading,
             )
@@ -230,12 +227,12 @@ fun PlaybackSourceSheet(
 }
 
 /**
- * 右下角刷新标签：点一下走刷新闸门（与失败 / 空态的重试、不可播时的播放按钮共享单飞与冷却）。
- * 转圈只跟闸门刷新（`refreshState.isRefreshing`）：首次探测由骨架表达，标签不自己转；
- * 探测中 / 冷却期不可点，避免把「还在首次加载」看成标签自己在刷新。
+ * 右下角刷新圆钮：直接用 [IconButton] 成品，点一下走刷新闸门（与失败 / 空态的重试共享单飞与冷却）。
+ * 转圈只跟闸门刷新（`refreshState.isRefreshing`）：首次探测由骨架表达，圆钮不自己转；
+ * 探测中 / 冷却期禁用，避免把「还在首次加载」看成圆钮自己在刷新。
  */
 @Composable
-private fun RefreshTag(
+private fun RefreshButton(
     refreshState: RefreshState,
     loading: Boolean,
     modifier: Modifier = Modifier,
@@ -257,23 +254,19 @@ private fun RefreshTag(
             ),
         )
     }
-    Tag(
-        style = TagStyle.Display,
-        icon = IconSource.Refresh,
-        iconSize = IconSize.Small,
-        contentPadding = compactTagPadding(),
-        iconModifier = Modifier.graphicsLayer { rotationZ = angle.value },
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = !loading && refreshState.canRefresh,
-                role = Role.Button,
-                onClick = { refreshState.refresh() },
-            )
-            .semantics { contentDescription = "刷新" },
-    )
+    IconButton(
+        contentDescription = "刷新",
+        onClick = { refreshState.refresh() },
+        modifier = modifier,
+        enabled = !loading && refreshState.canRefresh,
+    ) {
+        MikomiIcon(
+            source = IconSource.Refresh,
+            contentDescription = null,
+            modifier = Modifier.graphicsLayer { rotationZ = angle.value },
+            size = IconSize.Medium,
+        )
+    }
 }
 
 /** 单条线路行：route 图标 + `线路N · 共 M 集` + 延迟 wifi 图标；点整行选中 */
@@ -365,41 +358,32 @@ private fun latencyColor(latencyMs: Long?): Color {
 }
 
 /**
- * 底部播放按钮：只有 `detail_play.json` 这只动画本身（没有背景、没有文字）。
- * 可播时点它开始播放；没有可播线路时压暗，点它走刷新闸门；加载中不可点。
+ * 底部播放圆钮：直接用 [IconButton] 的纯图标无背景形态（`detail_play.json` 原色，不上底色），
+ * 可播时点它开始播放；没有可播线路 / 探测中禁用并压暗，点击不会再刷新或重播动画。
+ * Lottie 只在进入组合时播一遍并停在末帧：点击不改变 playback、不换 key，因此不重播。
  */
 @Composable
 private fun SheetPlayButton(
     canStart: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit,
+    onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
+    IconButton(
+        contentDescription = "开始播放",
+        onClick = onConfirm,
+        modifier = modifier.alpha(if (canStart) 1f else DisabledPlayAlpha),
+        enabled = canStart && enabled,
+        style = IconButtonStyle.Plain,
+        size = PlayButtonSize,
     ) {
-        Box(
-            modifier = Modifier
-                .alpha(if (canStart) 1f else 0.35f)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                .semantics { contentDescription = if (canStart) "开始播放" else "重试" },
-        ) {
-            LottieIcon(
-                resId = ComponentR.raw.detail_play,
-                contentDescription = null,
-                size = PlayButtonSize,
-                tint = null,
-                playback = LottiePlayback.Play(),
-            )
-        }
+        LottieIcon(
+            resId = ComponentR.raw.detail_play,
+            contentDescription = null,
+            size = PlayButtonSize,
+            tint = null,
+            playback = LottiePlayback.Play(iterations = 1),
+        )
     }
 }
 

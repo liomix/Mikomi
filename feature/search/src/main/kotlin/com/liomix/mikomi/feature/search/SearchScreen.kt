@@ -3,19 +3,16 @@ package com.liomix.mikomi.feature.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.core.componentpro.OverscrollContainer
 import com.liomix.mikomi.feature.search.shared.SearchHistory
 import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
@@ -125,13 +123,11 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                // 历史区也放进可滚动容器：拖到边界时与建议区一样有系统过度滚动（拉伸拉扯感），
+                // 历史区与建议区共用同一套可滚动容器：短内容也有滚动余量，下拉有系统过度滚动拉扯感，
                 // 展开很多标签时也能滚得动
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+                OverscrollContainer(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
                 ) {
                     SearchHistory(
                         history = state.history,

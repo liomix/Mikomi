@@ -4,36 +4,27 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.componentpro.OverscrollContainer
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
-
-/**
- * 让内容永远「比视口长一点点」，滚动范围因此恒大于 0。
- *
- * `verticalScroll` 只在「自己能滚」时才把剩余位移交给过度滚动效果
- * （`canScrollForward/Backward` 有一个为真）。内容不满一屏的页面 `maxValue = 0`，
- * 拉伸回弹会整个消失 —— 表现就是短页面「拉不动」、长页面才有拉扯感。
- * 垫 1dp 把 `maxValue` 从 0 变成 1dp 就够放行，多出来的滚动距离肉眼不可见。
- */
-private val OverscrollSlop = 1.dp
 
 /**
  * 页面骨架：底色 + 顶栏（可选）+ 内容区，三件事只在这里做一次。
@@ -54,9 +45,9 @@ private val OverscrollSlop = 1.dp
  * 直接把内容铺满。顶栏高度由它自己量，页面不再估算。
  *
  * **内容区默认纵向滚动并带平台过度滚动效果**（Android 12+ 是拉伸，低版本是光晕）：
- * 由 [OverscrollSlop] 保证短内容也能拉出拉扯感。内容自带滚动容器
- * （`LazyVerticalGrid` / `LazyColumn`）的页面传 [scrollable] = false，避免两层同向滚动抢手势。
- * 需要按滚动进度驱动头部动效的页面（如头像进挖孔）可以从外部传同一个 [scrollState]。
+ * 滚动容器统一交给 [OverscrollContainer]（短内容垫 1dp 滚动余量，保证拉得出拉扯感）。
+ * 内容自带滚动容器（`LazyVerticalGrid` / `LazyColumn`）的页面传 [scrollable] = false，
+ * 避免两层同向滚动抢手势。需要按滚动进度驱动头部动效的页面（如头像进挖孔）可以从外部传同一个 [scrollState]。
  *
  * 槽位顺序：`topBar`（浮层毛玻璃，固定）→ `Spacer(顶栏高度)` → `content`。
  *
@@ -132,27 +123,24 @@ private fun BaseContent(
     contentWindowInsets: WindowInsets,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 视口高度只能在 verticalScroll 外侧量到：滚动之后量到的是内容总高
-    BoxWithConstraints(
+    // 滚动容器统一走 OverscrollContainer：视口高度在滚动外侧量，短内容垫 1dp 也能拉出过度滚动；
+    // 顶栏是浮在内容上方的毛玻璃，用上边距让出它的高度（放在滚动内容里跟着滚），
+    // 不另起 Spacer 子项，避免和 verticalArrangement 的间距再叠一层、让栏下多出一条缝
+    val layoutDirection = LocalLayoutDirection.current
+    val scrollContentPadding = PaddingValues(
+        start = contentPadding.calculateStartPadding(layoutDirection),
+        top = contentPadding.calculateTopPadding() + barHeight,
+        end = contentPadding.calculateEndPadding(layoutDirection),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+    OverscrollContainer(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(contentWindowInsets),
-    ) {
-        val viewportHeight = maxHeight
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
-                .then(
-                    if (scrollable) Modifier.heightIn(min = viewportHeight + OverscrollSlop) else Modifier,
-                )
-                .padding(contentPadding)
-                // 顶栏是浮在内容上方的毛玻璃：用上边距让出它的高度（放在滚动内容里跟着滚），
-                // 不用 Spacer 子项，避免和 verticalArrangement 的间距再叠一层、让栏下多出一条缝
-                .padding(top = barHeight),
-            verticalArrangement = verticalArrangement,
-        ) {
-            content()
-        }
-    }
+        scrollState = scrollState,
+        scrollable = scrollable,
+        verticalArrangement = verticalArrangement,
+        contentPadding = scrollContentPadding,
+        content = content,
+    )
 }

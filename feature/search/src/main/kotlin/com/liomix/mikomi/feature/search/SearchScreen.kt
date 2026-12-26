@@ -2,6 +2,7 @@ package com.liomix.mikomi.feature.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,14 +19,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
+import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.componentpro.OverscrollContainer
 import com.liomix.mikomi.feature.search.shared.SearchHistory
+import com.liomix.mikomi.feature.search.shared.SearchHot
 import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
 
@@ -36,7 +43,8 @@ import com.liomix.mikomi.feature.search.shared.SearchTopBar
  * 也该看得见那块毛玻璃，不像内容页要等正文滚到栏下才渐显。
  *
  * 内容区随输入切换：
- * - 输入为空：显示搜索历史（长按删除 / 两行收纳 / 清空）；
+ * - 输入为空：上半是搜索历史（长按删除 / 两行收纳 / 清空），下半是「Mikomi热搜」——
+ *   标题行右侧「日漫 / 国漫」胶囊 TabBar，下面宽幅模糊封面卡片；
  * - 输入非空：显示 Bangumi 搜索建议，匹配片段用主题色标出；点建议直接提交搜索；
  * - 提交（键盘搜索键、右侧「搜索」、点历史 / 建议）统一走 [submit]：记入历史并跳到结果页。
  *
@@ -48,12 +56,14 @@ import com.liomix.mikomi.feature.search.shared.SearchTopBar
  *   不会停留在刚提交词的搜索建议上；退场动画里框内仍保留提交词。
  *
  * @param onSearch 提交搜索回调：带着最终关键词导航到搜索结果二级页
+ * @param onAnimeClick 点热搜卡片：进入详情
  * @param onBackTakenChange 这一下返回是否由页面接管（建议列表显示中）：
  *   宿主据此让开，否则宿主更晚注册的返回处理器会先把搜索页弹掉
  */
 @Composable
 fun SearchScreen(
     onSearch: (String) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     onBackTakenChange: (Boolean) -> Unit = {},
@@ -62,6 +72,7 @@ fun SearchScreen(
     // 草稿由 ViewModel 持有：跟返回栈里的页面实例同寿命，不随组合生灭
     val queryState = viewModel.draft
     val typed by remember { derivedStateOf { queryState.text.toString() } }
+    var hotCategory by rememberSaveable { mutableStateOf(SearchHotCategory.Japanese) }
 
     // 输入变化交给 ViewModel 防抖拉建议；清空输入会立刻清候选
     LaunchedEffect(typed) { viewModel.onQueryChange(typed) }
@@ -127,6 +138,7 @@ fun SearchScreen(
                 // 展开很多标签时也能滚得动
                 OverscrollContainer(
                     modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
                     contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
                 ) {
                     SearchHistory(
@@ -134,6 +146,25 @@ fun SearchScreen(
                         onSearch = { keyword -> submit(keyword) },
                         onDelete = viewModel::removeHistory,
                         onClear = viewModel::clearHistory,
+                    )
+                    SearchHot(
+                        selectedCategory = hotCategory,
+                        onCategorySelect = { hotCategory = it },
+                        items = when (hotCategory) {
+                            SearchHotCategory.Japanese -> state.hotJapanese
+                            SearchHotCategory.Chinese -> state.hotChinese
+                        },
+                        // 详情页入场预览沿用统一的 Anime 载体：热搜图是宽幅封面，放进 banner 位
+                        onItemClick = { hot ->
+                            onAnimeClick(
+                                Anime(
+                                    id = hot.animeId,
+                                    title = hot.title,
+                                    bannerUrl = hot.coverUrl,
+                                ),
+                            )
+                        },
+                        isLoading = state.hotLoading,
                     )
                 }
             }

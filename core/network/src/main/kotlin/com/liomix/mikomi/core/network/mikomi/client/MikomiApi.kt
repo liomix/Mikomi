@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.network.mikomi.client
 
 import com.liomix.mikomi.core.network.mikomi.dto.CarouselListDto
+import com.liomix.mikomi.core.network.mikomi.dto.SearchHotListDto
 import retrofit2.http.GET
 
 /**
@@ -19,4 +20,13 @@ interface MikomiApi {
      */
     @GET("carousel/carousel.json")
     suspend fun getCarousels(): CarouselListDto
+
+    /**
+     * 搜索页热搜配置：`GET search-hot/search_hot.json`。
+     *
+     * 与轮播同属 Mikomi-Res 静态资源（自己维护的运营内容），不走 Bangumi；
+     * 改 JSON 并 push 后由 GitHub Pages 发布，App 按缓存 TTL 读取。
+     */
+    @GET("search-hot/search_hot.json")
+    suspend fun getSearchHots(): SearchHotListDto
 }

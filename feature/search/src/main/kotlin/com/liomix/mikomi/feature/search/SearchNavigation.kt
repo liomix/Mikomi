@@ -37,6 +37,7 @@ fun NavGraphBuilder.searchSection(
         SharedFlightHost(animatedVisibilityScope = this) {
             SearchScreen(
                 onSearch = onOpenResult,
+                onAnimeClick = onAnimeClick,
                 onBackTakenChange = onBackTakenChange,
             )
         }

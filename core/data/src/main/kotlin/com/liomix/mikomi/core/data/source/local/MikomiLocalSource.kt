@@ -6,18 +6,22 @@ import com.liomix.mikomi.core.data.source.local.mapper.toAnimeCredits
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeOrNull
 import com.liomix.mikomi.core.data.source.local.mapper.toCarousel
+import com.liomix.mikomi.core.data.source.local.mapper.toSearchHot
+import com.liomix.mikomi.core.data.source.local.mapper.toSearchHotEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toHomeAniSectionEntity
 import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
+import com.liomix.mikomi.core.database.dao.SearchHotDao
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.model.SearchHot
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.map
 class MikomiLocalSource @Inject constructor(
     private val homeAniSectionDao: HomeAniSectionDao,
     private val carouselDao: CarouselDao,
+    private val searchHotDao: SearchHotDao,
     private val animeDao: AnimeDao,
     private val animeCreditsDao: AnimeCreditsDao,
 ) {
@@ -108,6 +113,19 @@ class MikomiLocalSource @Inject constructor(
     /** 整批替换首页轮播缓存 */
     suspend fun replaceCarousel(items: List<Carousel>) {
         carouselDao.replaceAll(items = items.map { it.toCarouselEntity() })
+    }
+
+    /** 搜索页热搜缓存：按展示顺序订阅，未知分类的脏行直接跳过 */
+    fun observeSearchHot(): Flow<List<SearchHot>> =
+        searchHotDao.observeAll().map { entities -> entities.mapNotNull { it.toSearchHot() } }
+
+    /** 读取当前热搜缓存：刷新时与远端结果比对用 */
+    suspend fun searchHotSnapshot(): List<SearchHot> =
+        searchHotDao.getAll().mapNotNull { it.toSearchHot() }
+
+    /** 整批替换搜索页热搜缓存 */
+    suspend fun replaceSearchHot(items: List<SearchHot>) {
+        searchHotDao.replaceAll(items = items.map { it.toSearchHotEntity() })
     }
 
     /** 订阅某部番剧的角色与主创；本地还没写过时两段都是空列表 */

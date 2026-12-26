@@ -10,6 +10,7 @@ import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
+import com.liomix.mikomi.core.database.dao.SearchHotDao
 import com.liomix.mikomi.core.database.dao.WatchProgressDao
 import com.liomix.mikomi.core.database.dao.VideoSourceDao
 import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
@@ -18,6 +19,7 @@ import com.liomix.mikomi.core.database.entity.CarouselEntity
 import com.liomix.mikomi.core.database.entity.EpisodeEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
+import com.liomix.mikomi.core.database.entity.SearchHotEntity
 import com.liomix.mikomi.core.database.entity.WatchProgressEntity
 import com.liomix.mikomi.core.database.entity.VideoSourceEntity
 
@@ -30,9 +32,10 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         HomeAniSectionEntity::class,
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
+        SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -48,6 +51,8 @@ abstract class MikomiDatabase : RoomDatabase() {
     abstract fun homeAniSectionDao(): HomeAniSectionDao
 
     abstract fun carouselDao(): CarouselDao
+
+    abstract fun searchHotDao(): SearchHotDao
 
     abstract fun videoSourceDao(): VideoSourceDao
 
@@ -183,6 +188,21 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "`version` INTEGER NOT NULL, `baseUrl` TEXT NOT NULL, `json` TEXT NOT NULL, " +
                         "`enabled` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
                         "`builtIn` INTEGER NOT NULL, `edited` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
+        /**
+         * 9 → 10：新增搜索页热搜缓存表（Mikomi-Res 的 search-hot/search_hot.json）。
+         * 只建新表，不动既有的番剧 / 收藏 / 视频源数据；第一次进入搜索页按 TTL 拉取回写。
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `search_hot` " +
+                        "(`id` TEXT NOT NULL, `category` TEXT NOT NULL, `animeId` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `coverUrl` TEXT NOT NULL, `artUrl` TEXT, " +
+                        "`sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
                 )
             }
         }

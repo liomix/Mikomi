@@ -5,19 +5,31 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
+import com.liomix.mikomi.core.data.repository.SearchHotRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
+import com.liomix.mikomi.core.model.SearchHot
+import com.liomix.mikomi.core.model.SearchHotCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** 热搜两栏：按分类把本地缓存拆成日漫 / 国漫，各自保持 sort 顺序 */
+private data class HotFeed(
+    val japanese: List<SearchHot> = emptyList(),
+    val chinese: List<SearchHot> = emptyList(),
+)
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     searchRepository: SearchRepository,
     private val historyRepository: SearchHistoryRepository,
+    private val searchHotRepository: SearchHotRepository,
 ) : ViewModel() {
 
     /**
@@ -34,27 +46,41 @@ class SearchViewModel @Inject constructor(
     /** 草稿已随一次提交交出去：等搜索页离场时作废；没提交过的草稿（如旋转屏幕）保留 */
     private var draftSubmitted = false
 
+    /** 热搜来自 Mikomi-Res 静态资源：订阅本地缓存，按分类分栏 */
+    private val hotFeed: Flow<HotFeed> = searchHotRepository.observeSearchHot()
+        .map { list -> list.splitHot() }
+
     /**
-     * 页面状态 = 建议（加载器）+ 历史（持久仓储）。
+     * 页面状态 = 建议（加载器）+ 历史（持久仓储）+ 热搜（本地缓存）。
      *
      * 历史来自 [SearchHistoryRepository]：它跨页面、跨启动存活，退出搜索页回首页再进来不会丢。
-     * 初始值直接取仓储热流当前值，进来第一帧就是已保存的历史。
+     * 热搜由 [SearchHotRepository] 缓存优先：首帧先读 Room，没有本地数据时热搜区显示骨架，
+     * 自动首载（或手动刷新）成功回写后自然切到卡片。
      */
     val uiState: StateFlow<SearchUiState> = combine(
         suggestionLoader.suggestions,
         suggestionLoader.isLoading,
         historyRepository.history,
-    ) { suggestions, loading, history ->
+        hotFeed,
+    ) { suggestions, loading, history, hot ->
         SearchUiState(
             suggestions = suggestions,
             suggestionsLoading = loading,
             history = history,
+            hotJapanese = hot.japanese,
+            hotChinese = hot.chinese,
+            hotLoading = hot.japanese.isEmpty() && hot.chinese.isEmpty(),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = SearchUiState(history = historyRepository.history.value),
     )
+
+    init {
+        // 首次进入按 TTL 决定是否联网：本地缓存仍新就不发请求
+        viewModelScope.launch { searchHotRepository.refreshSearchHot(force = false) }
+    }
 
     /** 输入框文字变化：交给共享加载器防抖拉建议 */
     fun onQueryChange(input: String) = suggestionLoader.onQueryChange(input)
@@ -94,3 +120,9 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { historyRepository.clear() }
     }
 }
+
+/** 按分类分栏：保持仓库给好的展示顺序，不在这里再排序或截断 */
+private fun List<SearchHot>.splitHot(): HotFeed = HotFeed(
+    japanese = filter { it.category == SearchHotCategory.Japanese },
+    chinese = filter { it.category == SearchHotCategory.Chinese },
+)

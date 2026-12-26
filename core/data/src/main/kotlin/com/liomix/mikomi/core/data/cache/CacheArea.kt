@@ -18,4 +18,7 @@ enum class CacheArea(
 
     /** 首页轮播：运营位按半天更新，12 小时内用本地缓存 */
     HomeCarousel("home_carousel", 12 * 60 * 60 * 1000L),
+
+    /** 搜索页热搜：同为运营位，12 小时内用本地缓存 */
+    SearchHot("search_hot", 12 * 60 * 60 * 1000L),
 }

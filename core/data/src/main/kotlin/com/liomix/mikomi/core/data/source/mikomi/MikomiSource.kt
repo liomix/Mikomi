@@ -3,6 +3,7 @@ package com.liomix.mikomi.core.data.source.mikomi
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Carousel
+import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.network.mikomi.client.MikomiApi
 import com.liomix.mikomi.core.network.safeApiCall
 import javax.inject.Inject
@@ -22,4 +23,9 @@ class MikomiSource @Inject constructor(
     suspend fun getHomeCarousels(): DataResult<List<Carousel>> =
         safeApiCall { api.getCarousels() }
             .map { response -> response.carousels.map { it.toCarousel() } }
+
+    /** 搜索页热搜列表：读 `search-hot/search_hot.json` 并映射为领域模型（未知分类丢弃） */
+    suspend fun getSearchHots(): DataResult<List<SearchHot>> =
+        safeApiCall { api.getSearchHots() }
+            .map { response -> response.items.mapNotNull { it.toSearchHot() } }
 }

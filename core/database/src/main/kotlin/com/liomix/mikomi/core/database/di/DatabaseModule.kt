@@ -8,6 +8,7 @@ import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
+import com.liomix.mikomi.core.database.dao.SearchHotDao
 import com.liomix.mikomi.core.database.dao.WatchProgressDao
 import com.liomix.mikomi.core.database.dao.VideoSourceDao
 import dagger.Module
@@ -34,6 +35,7 @@ object DatabaseModule {
                 MikomiDatabase.MIGRATION_6_7,
                 MikomiDatabase.MIGRATION_7_8,
                 MikomiDatabase.MIGRATION_8_9,
+                MikomiDatabase.MIGRATION_9_10,
             )
             .build()
 
@@ -54,6 +56,9 @@ object DatabaseModule {
 
     @Provides
     fun provideCarouselDao(database: MikomiDatabase): CarouselDao = database.carouselDao()
+
+    @Provides
+    fun provideSearchHotDao(database: MikomiDatabase): SearchHotDao = database.searchHotDao()
 
     @Provides
     fun provideVideoSourceDao(database: MikomiDatabase): VideoSourceDao = database.videoSourceDao()

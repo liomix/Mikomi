@@ -1,2 +1,238 @@
 package com.liomix.mikomi.feature.search.shared
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.Image
+import com.liomix.mikomi.core.component.Skeleton
+import com.liomix.mikomi.core.component.SkeletonDirection
+import com.liomix.mikomi.core.component.SkeletonGroup
+import com.liomix.mikomi.core.component.TrimmedImage
+import com.liomix.mikomi.core.component.TabBar
+import com.liomix.mikomi.core.component.TabBarDefaults
+import com.liomix.mikomi.core.component.TabBarStyle
+import com.liomix.mikomi.core.model.SearchHot
+import com.liomix.mikomi.core.model.SearchHotCategory
+import com.liomix.mikomi.core.theme.Theme
+
+/** 分类 tab 上的中文标签（数据模型只管 key，展示文案留在页面层） */
+private val SearchHotCategory.label: String
+    get() = when (this) {
+        SearchHotCategory.Japanese -> "日漫"
+        SearchHotCategory.Chinese -> "国漫"
+    }
+
+/**
+ * 热搜卡片宽高比 17:6：以 360dp 屏下 328×116dp 为基准，宽度铺满内容区、高度随宽度等比。
+ * 手机与平板单列都保持同一比例，封面素材不会被拉伸或裁切。
+ */
+private const val HotCardAspectRatio = 328f / 116f
+
+/** 分类栏规格：高 32dp 贴合标题行（指示器高 20 与 titleSmall 行高一致），外轮廓用圆角方形而非半圆胶囊 */
+private val HotTabBarHeight = 32.dp
+private val HotTabBarCornerRadius = 8.dp
+
+/** 加载中骨架卡片的占位张数（与首屏常驻两张卡片一致） */
+private const val HotSkeletonCount = 2
+
+/** 艺术字可见高度占卡片高度的比例（360dp 基准下 44dp / 116dp），卡片放大时同步等比放大 */
+private const val HotArtHeightFraction = 44f / 116f
+
+/**
+ * 搜索页热搜区：标题行（左「Mikomi热搜」，右「日漫 / 国漫」方形 TabBar）+ 宽幅热搜卡片。
+ *
+ * 卡片尺寸按 [HotCardAspectRatio] 走，宽度随内容区、高度等比（平板单列不拉长不变形）。
+ * 卡片从下到上：
+ * 1. 清晰封面整张铺满（素材按同一比例出图）；
+ * 2. 左侧压一层左深右浅的黑色渐变承托文字；
+ * 3. 顶层放透明底标题艺术字（[SearchHot.artUrl]），裁掉透明留白后垂直居中、左缘对齐；
+ *    艺术字高度按卡片高度的 [HotArtHeightFraction] 等比，随卡片放大；没有艺术字时退回标题大字兜底。
+ *
+ * 只负责呈现与点击；分类切换由调用方持有（[selectedCategory] / [onCategorySelect]），
+ * 数据获取与缓存归页面 ViewModel 与数据层仓库。
+ *
+ * @param selectedCategory 当前选中的分类
+ * @param onCategorySelect 切换分类
+ * @param items 当前分类下的热搜条目
+ * @param onItemClick 点某张卡片
+ * @param isLoading 正在加载：铺骨架卡片
+ */
+@Composable
+internal fun SearchHot(
+    selectedCategory: SearchHotCategory,
+    onCategorySelect: (SearchHotCategory) -> Unit,
+    items: List<SearchHot>,
+    onItemClick: (SearchHot) -> Unit,
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Mikomi热搜",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            HotCategoryTabBar(
+                selectedCategory = selectedCategory,
+                onCategorySelect = onCategorySelect,
+            )
+        }
+
+        if (isLoading) {
+            SkeletonGroup {
+                repeat(HotSkeletonCount) { HotCardSkeleton() }
+            }
+        } else {
+            items.forEach { item ->
+                HotCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                )
+            }
+        }
+    }
+}
+
+/** 日漫 / 国漫切换：复用 TabBar 的 Pill 样式，方形圆角、宽按标签文字实测收窄，嵌在热搜标题行右侧 */
+@Composable
+private fun HotCategoryTabBar(
+    selectedCategory: SearchHotCategory,
+    onCategorySelect: (SearchHotCategory) -> Unit,
+) {
+    val categories = SearchHotCategory.entries
+    TabBar(
+        tabs = categories.map { it.label },
+        selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
+        onSelect = { index -> onCategorySelect(categories[index]) },
+        style = TabBarStyle.Pill,
+        height = HotTabBarHeight,
+        width = rememberHotTabWidth(),
+        cornerRadius = HotTabBarCornerRadius,
+    )
+}
+
+/** 栏宽 = 最长标签的胶囊宽 x 标签数 + 两侧内缩（与 TabBarDefaults 同一份几何） */
+@Composable
+private fun rememberHotTabWidth(): Dp {
+    val textStyle = MaterialTheme.typography.titleSmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(textStyle, density) {
+        val cellWidth = SearchHotCategory.entries.maxOf { category ->
+            with(density) {
+                measurer.measure(category.label, textStyle, maxLines = 1, softWrap = false).size.width.toDp()
+            } + TabBarDefaults.IndicatorPadding * 2
+        }
+        cellWidth * SearchHotCategory.entries.size + TabBarDefaults.IndicatorInset * 4
+    }
+}
+
+/**
+ * 单张热搜卡片，从下到上：清晰封面 → 压暗渐变 → 标题艺术字（或文字兜底）。
+ */
+@Composable
+private fun HotCard(
+    item: SearchHot,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = MaterialTheme.shapes.medium
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(HotCardAspectRatio)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
+        val artHeight = maxHeight * HotArtHeightFraction
+        // 底层：清晰封面整张铺满（素材已是卡片宽高比）
+        Image(
+            model = item.coverUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        // 左侧压暗保证白字可读，右侧渐透露出封面本身
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Black.copy(alpha = 0.62f),
+                            0.5f to Color.Black.copy(alpha = 0.28f),
+                            1f to Color.Black.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
+        )
+        // 顶层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底
+        val artUrl = item.artUrl
+        if (!artUrl.isNullOrBlank()) {
+            TrimmedImage(
+                model = artUrl,
+                contentDescription = item.title,
+                height = artHeight,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = Theme.spacing.lg, end = Theme.spacing.sm),
+            )
+        } else {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(horizontal = Theme.spacing.lg)
+                    .fillMaxWidth(0.62f),
+            )
+        }
+    }
+}
+
+/** 加载中的骨架卡片：与真卡片同比例、同圆角 */
+@Composable
+private fun HotCardSkeleton(modifier: Modifier = Modifier) {
+    Skeleton(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(HotCardAspectRatio),
+        direction = SkeletonDirection.Horizontal,
+        shape = MaterialTheme.shapes.medium,
+    )
+}

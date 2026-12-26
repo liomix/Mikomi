@@ -15,7 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +37,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.liomix.mikomi.core.component.Image
-import com.liomix.mikomi.core.component.Loading
+import com.liomix.mikomi.core.component.ImageLoadState
+import com.liomix.mikomi.core.component.R as ComponentR
+import com.liomix.mikomi.core.componentpro.Shatter
+import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Carousel
 import kotlin.math.abs
@@ -64,8 +72,20 @@ private const val AdjacentAlpha = 0.7f
  * 视觉上只有三件事：图、标题、底边擦除 —— 不压暗画面、不加评分胶囊、不摆指示器
  * （头图就几张，翻页本身看得见）。左右各留 `spacing.md` 页间距，滑动时露出下一张的窄边。
  *
- * 交互：`HorizontalPager` 硬切（snap，无动画无过冲）；自动播放只在 [autoPlay] 为真且多于一张时跑，
- * 规则见 [autoScroll]。页码与内容绑定：换了一组图就重新从第一张开始，不会让当前页码指到另一部番上。
+ * 默认图与远程轮播**互斥**，默认图只是一次性占位，不是常驻背景：
+ * 1. 数据未到 / 远程图还在路上：默认图（`carousel_default`）盖在最上层，不透明地撑住头图位；
+ *    下层 pager 已经把当前页图载好，但被默认图挡着，不露脸、不接受滑动、也不自动翻页；
+ * 2. 当前页远程图成功载入 → 触发 [Shatter]：抓帧那两帧里下层远程图已画好，
+ *    随后默认图整张粉成尘埃飘散（粒子层同时吃掉触摸）；
+ * 3. 粉碎播完回调里把默认图层摘掉，从此只剩远程轮播 —— 不叠两层、不常驻、不重播。
+ * 请求失败 / 没数据就一直停在占位帧，默认图兜底，不会露出空白。
+ *
+ * 底边擦除挂在整叠（远程 + 默认 + 粒子）外面：占位期默认图底边不会漏出下层，
+ * 标题离底边一档以上，不受 12dp 擦除带影响。
+ *
+ * 交互：`HorizontalPager` 硬切（snap，无动画无过冲）；自动播放只在揭示完成后、[autoPlay] 为真
+ * 且多于一张时跑，规则见 [autoScroll]。页码与内容绑定：换了一组图就重新从第一张开始。
+ * 默认图是否已揭示记在 `rememberSaveable`：懒网格把这一格回收后再滑回来，不会再把默认图盖回来。
  *
  * 高度由 [height] 决定（默认 [HomeCarouselDefaults.Height]），需要铺到状态栏后面时由调用方加高；
  * 宽度铺满父容器，出血到屏幕两侧由调用方用布局偏移处理 —— 轮播只按拿到的约束画。
@@ -74,9 +94,6 @@ private const val AdjacentAlpha = 0.7f
  * @param onAnimeClick 点了某张图，回调这张轮播项（[Carousel]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
  * @param showTitle 是否在图上显示标题（对应设置里的「隐藏标题」取反）；隐藏时仍由图片承担读屏描述
- *
- * 没有内容时在原位显示 [Loading]（默认素材 `loading_1.json`）；无论加载还是成功，
- * 容器高度都固定为 [height]，下方内容不会跳动。
  */
 @Composable
 fun HomeCarousel(
@@ -87,70 +104,108 @@ fun HomeCarousel(
     autoPlay: Boolean = true,
     showTitle: Boolean = true,
 ) {
-    if (items.isEmpty()) {
-        // 空列表保持加载态，且占满同一个 height：轮播位置和下方网格不因加载改变高度
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(height),
-            contentAlignment = Alignment.Center,
-        ) {
-            // 没有数据就一直保持加载态；Loading 默认播放 core:component 的 loading_1.json
-            Loading()
-        }
-        return
-    }
-
-    // 页码与内容绑定：id 序列变了就重建 pager，而不是沿用旧页码
     val ids = items.map { it.id }
-    key(ids) {
-        val pageCount = Int.MAX_VALUE
-        // 无限 pager 从「中段」起步，但中段本身不是逻辑第 0 页：
-        // 对齐到 size 的整数倍，取模后首帧恒为第一张
-        val startPage = pageCount / 2 / items.size * items.size
-        val pagerState = rememberPagerState(
-            initialPage = startPage,
-            pageCount = { pageCount },
-        )
+    // 默认图是否已经粉碎退场：一旦为真，默认层不再参与组合（与远程轮播互斥）
+    var revealed by rememberSaveable { mutableStateOf(false) }
+    val shatterState = rememberShatterState()
+    // 已成功载入的远程图地址：只用来按「当前页」判定揭晓时机
+    val loadedUrls = remember(ids) { mutableStateOf(emptySet<String>()) }
 
-        LaunchedEffect(autoPlay, items.size) {
-            if (!autoPlay || items.size <= 1) return@LaunchedEffect
-            autoScroll(pagerState)
-        }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height),
+    ) {
+        // 底边统一擦成页面底色：盖住远程轮播、默认图、尘化粒子三层
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .fadeOutBottom(BottomFadeHeight),
+        ) {
+            if (items.isNotEmpty()) {
+                // 页码与内容绑定：id 序列变了就重建 pager，而不是沿用旧页码
+                key(ids) {
+                    val pageCount = Int.MAX_VALUE
+                    // 无限 pager 从「中段」起步，但中段本身不是逻辑第 0 页：
+                    // 对齐到 size 的整数倍，取模后首帧恒为第一张
+                    val startPage = pageCount / 2 / items.size * items.size
+                    val pagerState = rememberPagerState(
+                        initialPage = startPage,
+                        pageCount = { pageCount },
+                    )
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = modifier
-                .fillMaxWidth()
-                .height(height),
-            pageSpacing = Theme.spacing.md,
-            // 相邻页预组合一页：滑动时已经是画好的图，而不是刚起请求的空白
-            beyondViewportPageCount = 1,
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapAnimationSpec = snap(),
-            ),
-        ) { page ->
-            val carousel = items[page.mod(items.size)]
-            CarouselItem(
-                carousel = carousel,
-                showTitle = showTitle,
-                onClick = { onAnimeClick(carousel) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(height)
-                    .graphicsLayer {
-                        // 用 currentPage 而不是 settledPage：拖到一半时缩放就跟手，不会松手才追上
-                        val pageOffset = (
-                            (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                            ).coerceIn(-1f, 1f)
-                        val fraction = 1f - abs(pageOffset)
-                        val scale = lerp(AdjacentScale, 1f, fraction)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = lerp(AdjacentAlpha, 1f, fraction)
-                    },
-            )
+                    // 当前页远程图已成功载入 → 立刻粉碎盖在上面的默认图
+                    val currentUrl = items[pagerState.currentPage.mod(items.size)].imageUrl
+                    val currentReady = currentUrl in loadedUrls.value
+                    LaunchedEffect(revealed, currentReady) {
+                        if (!revealed && currentReady) {
+                            shatterState.shatter()
+                        }
+                    }
+
+                    LaunchedEffect(autoPlay, revealed, items.size) {
+                        if (!autoPlay || !revealed || items.size <= 1) return@LaunchedEffect
+                        autoScroll(pagerState)
+                    }
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        // 默认图还盖着时 pager 在下面只负责载图，不接受滑动
+                        userScrollEnabled = revealed,
+                        pageSpacing = Theme.spacing.md,
+                        // 相邻页预组合一页：滑动时已经是画好的图，而不是刚起请求的空白
+                        beyondViewportPageCount = 1,
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = snap(),
+                        ),
+                    ) { page ->
+                        val carousel = items[page.mod(items.size)]
+                        CarouselItem(
+                            carousel = carousel,
+                            showTitle = showTitle,
+                            onLoaded = {
+                                val url = carousel.imageUrl
+                                if (url !in loadedUrls.value) loadedUrls.value = loadedUrls.value + url
+                            },
+                            onClick = { onAnimeClick(carousel) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(height)
+                                .graphicsLayer {
+                                    // 用 currentPage 而不是 settledPage：拖到一半时缩放就跟手，不会松手才追上
+                                    val pageOffset = (
+                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                        ).coerceIn(-1f, 1f)
+                                    val fraction = 1f - abs(pageOffset)
+                                    val scale = lerp(AdjacentScale, 1f, fraction)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = lerp(AdjacentAlpha, 1f, fraction)
+                                },
+                        )
+                    }
+                }
+            }
+
+            if (!revealed) {
+                // 默认图盖在最上层：不透明，占位期完全遮住下层远程轮播；
+                // 远程图就绪后由 Shatter 拍成贴图粉碎掉，播完整层摘除
+                Shatter(
+                    state = shatterState,
+                    onShattered = { revealed = true },
+                    modifier = Modifier.matchParentSize(),
+                ) {
+                    Image(
+                        model = ComponentR.drawable.carousel_default,
+                        // 纯占位图：不占读屏；有数据时由标题与远程图描述
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 }
@@ -182,6 +237,7 @@ private suspend fun PagerState.awaitIdle() {
 private fun CarouselItem(
     carousel: Carousel,
     showTitle: Boolean,
+    onLoaded: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -193,10 +249,11 @@ private fun CarouselItem(
             // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
             contentDescription = if (showTitle) null else carousel.title,
             contentScale = ContentScale.Crop,
-            // 底边按 alpha 擦掉，露出页面底色，而不是盖一层发雾的渐变
-            modifier = Modifier
-                .fillMaxSize()
-                .fadeOutBottom(BottomFadeHeight),
+            onLoadStateChange = { state ->
+                if (state == ImageLoadState.Success) onLoaded()
+            },
+            // 底边擦除由轮播整叠统一处理，这里原样铺满
+            modifier = Modifier.fillMaxSize(),
         )
         if (showTitle) {
             Text(

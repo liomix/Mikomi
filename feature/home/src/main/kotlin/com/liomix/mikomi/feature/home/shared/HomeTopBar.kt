@@ -35,6 +35,7 @@ import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.componentpro.searchPillFlight
 import com.liomix.mikomi.core.theme.GlassDefaults
 import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
@@ -180,21 +181,28 @@ private fun SearchEntry(
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
-        Glass(
-            role = GlassRole.Overlay,
-            alpha = glassAlpha,
-            shape = CircleShape,
-            color = glassColor,
-            modifier = Modifier.matchParentSize(),
-        )
-        SearchContent(
-            hint = hint,
-            iconColor = iconColor,
-            hintColor = hintColor,
+        // 搜索框外壳参与共享飞行：首页入口 → 搜索页顶栏搜索框，边界与胶囊形一起过渡
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = Theme.spacing.md),
-        )
+                .matchParentSize()
+                .searchPillFlight(),
+        ) {
+            Glass(
+                role = GlassRole.Overlay,
+                alpha = glassAlpha,
+                shape = CircleShape,
+                color = glassColor,
+                modifier = Modifier.matchParentSize(),
+            )
+            SearchContent(
+                hint = hint,
+                iconColor = iconColor,
+                hintColor = hintColor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = Theme.spacing.md),
+            )
+        }
     }
 }
 

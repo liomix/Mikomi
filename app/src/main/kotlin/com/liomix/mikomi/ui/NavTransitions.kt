@@ -21,13 +21,15 @@ import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.home.HomeRoute
 import com.liomix.mikomi.feature.player.PlayerRoute
+import com.liomix.mikomi.feature.search.SearchRoute
 
 /**
  * 页面转场的具名语义：按「从哪类页面到哪类页面」分流，不按某个具体页面写死。
  *
  * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入/推出；
  * - [Tab]：一级页之间（平级）—— 只交叉淡入淡出，不带方向位移；
- * - [Cover]：首页 ⇄ 详情页 —— 入场封面自己飞，页面只交叉淡入淡出；
+ * - [Cover]：首页 ⇄ 详情页（封面飞）、首页 ⇄ 搜索页（搜索框飞）—— 共享元素自己飞，
+ *   页面本体只交叉淡入淡出，不抢共享元素的运动方向；
  * - [Stage]：详情页 ⇄ 播放页 —— 播放页像舞台从下方升起盖在详情之上，详情原地淡出微退；
  *   返回时播放页下沉退回、详情原地淡入归位；
  * - [Fade]：设置里选了「淡入淡出」时，所有切换统一走纯淡入淡出。
@@ -100,7 +102,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.kindOf(): PageTransitionKind {
         if (pageMotion == PageMotion.Fade) return PageTransitionKind.Fade
-        if (isCoverPair()) return PageTransitionKind.Cover
+        if (isSharedFlightPair()) return PageTransitionKind.Cover
         if (isStagePair()) return PageTransitionKind.Stage
         val bothTopLevel = initialState.destination.topLevelIndex() >= 0 &&
             targetState.destination.topLevelIndex() >= 0
@@ -121,12 +123,14 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         const val StageExitScale = 0.98f
     }
 
-    /** 首页 ⇄ 详情页：封面走共享元素自己飞，页面本身只交叉淡入淡出 */
-    private fun AnimatedContentTransitionScope<NavBackStackEntry>.isCoverPair(): Boolean {
+    /** 首页 ⇄ 详情（封面飞）、首页 ⇄ 搜索（搜索框飞）：共享元素自己飞，页面本身只交叉淡入淡出 */
+    private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedFlightPair(): Boolean {
         val fromHome = initialState.destination.hasRoute<HomeRoute>()
         val toHome = targetState.destination.hasRoute<HomeRoute>()
         val fromDetail = initialState.destination.hasRoute<DetailRoute>()
         val toDetail = targetState.destination.hasRoute<DetailRoute>()
-        return (fromHome && toDetail) || (fromDetail && toHome)
+        val fromSearch = initialState.destination.hasRoute<SearchRoute>()
+        val toSearch = targetState.destination.hasRoute<SearchRoute>()
+        return (fromHome && (toDetail || toSearch)) || ((fromDetail || fromSearch) && toHome)
     }
 }

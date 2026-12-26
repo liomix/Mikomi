@@ -135,6 +135,7 @@ fun HomeScreen(
     onAnimeClick: (Anime) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     onProfileClick: () -> Unit,
+    onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -264,7 +265,7 @@ fun HomeScreen(
                     barAlpha = { topBarSolid.value },
                     bar = {
                         HomeTopBar(
-                            onSearchClick = {},
+                            onSearchClick = onSearchClick,
                             onProfileClick = onProfileClick,
                             solid = { topBarSolid.value },
                             showControlsOnScroll = state.showTopBarControlsOnScroll,

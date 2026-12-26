@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.home
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.EnterCoverHost
+import com.liomix.mikomi.core.componentpro.SharedFlightHost
 import com.liomix.mikomi.core.model.Anime
 import kotlinx.serialization.Serializable
 
@@ -17,13 +17,15 @@ fun NavGraphBuilder.homeSection(
     onAnimeClick: (Anime) -> Unit,
     onPlayEpisode: (animeId: String, episodeId: String) -> Unit,
     onProfileClick: () -> Unit,
+    onSearchClick: () -> Unit,
 ) {
     composable<HomeRoute> {
-        EnterCoverHost(animatedVisibilityScope = this) {
+        SharedFlightHost(animatedVisibilityScope = this) {
             HomeScreen(
                 onAnimeClick = onAnimeClick,
                 onPlayEpisode = onPlayEpisode,
                 onProfileClick = onProfileClick,
+                onSearchClick = onSearchClick,
             )
         }
     }

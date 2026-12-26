@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.detail
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.EnterCoverHost
+import com.liomix.mikomi.core.componentpro.SharedFlightHost
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,7 +28,7 @@ fun NavGraphBuilder.detailSection(
     ) -> Unit,
 ) {
     composable<DetailRoute> {
-        EnterCoverHost(animatedVisibilityScope = this) {
+        SharedFlightHost(animatedVisibilityScope = this) {
             DetailScreen(
                 onPlayEpisode = onPlayEpisode,
             )

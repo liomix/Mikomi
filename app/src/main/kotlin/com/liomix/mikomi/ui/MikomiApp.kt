@@ -51,7 +51,7 @@ import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
-import com.liomix.mikomi.core.componentpro.EnterCoverLayout
+import com.liomix.mikomi.core.componentpro.SharedFlightLayout
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
@@ -72,6 +72,8 @@ import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
 import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.profile.profileSection
+import com.liomix.mikomi.feature.search.SearchRoute
+import com.liomix.mikomi.feature.search.searchSection
 import com.liomix.mikomi.feature.settings.HomeDisplaySettingRoute
 import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
@@ -303,7 +305,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
             active = { showBar || toast.isVisible },
             content = {
                 CompositionLocalProvider(LocalPageTransitionSettled provides pageSettled) {
-                    EnterCoverLayout(modifier = Modifier.fillMaxSize()) {
+                    SharedFlightLayout(modifier = Modifier.fillMaxSize()) {
                         NavHost(
                             navController = navController,
                             startDestination = HomeRoute,
@@ -334,7 +336,11 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                         restoreState = true
                                     }
                                 },
+                                onSearchClick = {
+                                    navController.navigate(SearchRoute) { launchSingleTop = true }
+                                },
                             )
+                            searchSection()
                             mapSection(
                                 onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
                                 // 页面申请沉浸，宿主决定显隐；指示器的显隐反过来要读「栏现在看得见吗」

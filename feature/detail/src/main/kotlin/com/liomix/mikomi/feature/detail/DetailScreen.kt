@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.LocalToastState
@@ -34,7 +33,7 @@ import com.liomix.mikomi.feature.detail.shared.DetailCommentContent
 import com.liomix.mikomi.feature.detail.shared.DetailAniSummary
 import com.liomix.mikomi.feature.detail.shared.DetailAniSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
-import com.liomix.mikomi.feature.detail.shared.CreditDetailDrawer
+import com.liomix.mikomi.feature.detail.shared.CreditDetailSheet
 import com.liomix.mikomi.feature.detail.shared.DetailCreditsContent
 import com.liomix.mikomi.feature.detail.shared.DetailFloatingBar
 import com.liomix.mikomi.feature.detail.shared.DetailFloatingBarDefaults
@@ -48,7 +47,7 @@ import com.liomix.mikomi.feature.detail.shared.DetailOverviewContent
  * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [DetailAniSummary] 自己按状态栏让位。
  * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入。
  * 右下角悬浮栏 [DetailFloatingBar] 承接收藏 / 播放入口，收藏反馈由页面级 [Toast] 提示。
- * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailDrawer] 承接。
+ * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailSheet] 承接。
  * 评论标签自带列表滚动：切到评论时整页关掉外层滚动、把剩余高度交给评论区，避免同向嵌套滚动。
  */
 @Composable
@@ -118,7 +117,6 @@ fun DetailScreen(
                                 if (overviewError != null) {
                                     // 仅有入场预览（标题/封面）且基础数据拉取失败：头部保留，概览区给重试出口
                                     DetailErrorState(
-                                        message = overviewError,
                                         onRetry = viewModel::refresh,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -169,7 +167,6 @@ fun DetailScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     DetailErrorState(
-                        message = state.errorMessage,
                         onRetry = viewModel::refresh,
                     )
                 }
@@ -196,7 +193,7 @@ fun DetailScreen(
         }
 
 
-        CreditDetailDrawer(
+        CreditDetailSheet(
             state = state.creditDrawer,
             onDismissRequest = viewModel::dismissCreditDetail,
             onRetryDetail = viewModel::retryCreditDetail,
@@ -250,19 +247,13 @@ private fun TabContentBox(content: @Composable () -> Unit) {
 /** 基础数据加载失败：结论 + 原因 + 重试按钮，整页与概览区共用同一套呈现 */
 @Composable
 private fun DetailErrorState(
-    message: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        title = "加载失败",
-        description = message ?: "无法加载番剧信息",
-        action = {
-            Button(
-                text = "重试",
-                onClick = onRetry,
-            )
-        },
+        text = "加载失败",
+        actionText = "重试",
+        onAction = onRetry,
         modifier = modifier,
     )
 }

@@ -27,8 +27,7 @@ internal fun HistoryContent(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(),
     ) {
         EmptyState(
-            title = "暂无历史",
-            description = "看过的作品会显示在这里",
+            text = "暂无历史",
             modifier = Modifier.fillMaxSize(),
         )
     }

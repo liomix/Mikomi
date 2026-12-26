@@ -28,6 +28,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Maximize
 import io.github.lyxnx.compose.ui.tablericons.outline.Minimize
 import io.github.lyxnx.compose.ui.tablericons.outline.PlayerTrackNext
 import io.github.lyxnx.compose.ui.tablericons.outline.PlayerTrackPrev
+import io.github.lyxnx.compose.ui.tablericons.outline.Puzzle
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPause as FilledPlayerPause
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPlay as FilledPlayerPlay
 import io.github.lyxnx.compose.ui.tablericons.outline.CirclePlay
@@ -38,6 +39,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Map2
 import io.github.lyxnx.compose.ui.tablericons.outline.MapPin
 import io.github.lyxnx.compose.ui.tablericons.outline.Palette
 import io.github.lyxnx.compose.ui.tablericons.outline.PlayerPlay
+import io.github.lyxnx.compose.ui.tablericons.outline.Refresh
 import io.github.lyxnx.compose.ui.tablericons.outline.Route
 import io.github.lyxnx.compose.ui.tablericons.outline.Search
 import io.github.lyxnx.compose.ui.tablericons.outline.Settings
@@ -78,6 +80,10 @@ object IconSource {
     val Network: ImageVector by lazy { TablerIcons.Outline.Wifi }
     /** 云（视频源 / 云端资源） */
     val Cloud: ImageVector by lazy { TablerIcons.Outline.Cloud }
+    /** 拼图：插件源 */
+    val Puzzle: ImageVector by lazy { TablerIcons.Outline.Puzzle }
+    /** 刷新：重新探测 / 重新获取 */
+    val Refresh: ImageVector by lazy { TablerIcons.Outline.Refresh }
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     /**
      * 返回：无箭尾的单折角（`chevron-left` 的 svg 直搬：`M15 6l-6 6l6 6`，2 描边、圆头圆角）。

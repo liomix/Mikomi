@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -189,7 +190,6 @@ private fun EpisodeHeader(
     onOrderToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.small
     val ascending = order == EpisodeOrder.Ascending
     val rotation by animateFloatAsState(
         targetValue = if (ascending) 0f else 180f,
@@ -205,9 +205,9 @@ private fun EpisodeHeader(
             append(" 集")
         }
     }
-    // 排序胶囊与集数胶囊等高：图标 20 + 上下内边距 = 集数胶囊高度（实测文字行 + 默认上下留白）
+    // 排序胶囊是正圆、直径与集数胶囊等高：图标 20 + 四边内边距 = 集数胶囊高度（实测文字行 + 默认上下留白）
     val tagHeight = rememberHeaderTagHeight()
-    val sortVerticalPadding = ((tagHeight - IconSize.Medium.dp) / 2).coerceAtLeast(0.dp)
+    val sortPadding = ((tagHeight - IconSize.Medium.dp) / 2).coerceAtLeast(0.dp)
 
     Row(
         modifier = modifier
@@ -223,12 +223,9 @@ private fun EpisodeHeader(
             icon = IconSource.Sort,
             iconSize = IconSize.Medium,
             iconModifier = Modifier.rotate(rotation),
-            contentPadding = PaddingValues(
-                horizontal = Theme.spacing.sm,
-                vertical = sortVerticalPadding,
-            ),
+            contentPadding = PaddingValues(sortPadding),
             modifier = Modifier
-                .clip(shape)
+                .clip(CircleShape)
                 .clickable(role = Role.Button) {
                     onOrderToggle()
                     // 提示切换后的方向：当前正序 → 切完是倒序，反之亦然
@@ -247,8 +244,7 @@ private fun EpisodeHeader(
 private fun EpisodeHeaderSkeleton(modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.small
     val chipHeight = rememberHeaderTagHeight()
-    // 紧凑纯图标胶囊（排序）：宽 = 图标 20 + 两侧 sm
-    val sortChipWidth = IconSize.Medium.dp + Theme.spacing.sm * 2
+    // 排序胶囊为正圆：宽 = 高 = 集数胶囊高度
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -261,8 +257,8 @@ private fun EpisodeHeaderSkeleton(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.weight(1f))
         Skeleton(
-            modifier = Modifier.size(width = sortChipWidth, height = chipHeight),
-            shape = shape,
+            modifier = Modifier.size(chipHeight),
+            shape = CircleShape,
         )
     }
 }

@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.BottomDrawer
+import com.liomix.mikomi.core.component.BottomSheet
 import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
@@ -64,10 +64,10 @@ private const val LoadFailedTitle = "加载失败"
 private const val LoadFailedDefault = "请稍后重试"
 
 /**
- * 主创详情抽屉：点角色 / 主创卡片后从底边弹出的 [BottomDrawer]，两个标签——
+ * 主创详情抽屉：点角色 / 主创卡片后从底边弹出的 [BottomSheet]，两个标签——
  * 人物资料（肖像 + 名字 + 基本信息 + 简介）与吐槽箱（楼中楼评论）。
  *
- * 抽屉外壳、遮罩、拖拽与吸附由 [BottomDrawer] 负责，这里只排内容；
+ * 抽屉外壳、遮罩、拖拽与吸附由 [BottomSheet] 负责，这里只排内容；
  * 点击卡片时已带上该条目的名字与头像，所以打开的第一帧就能显示头部，
  * 只有「基本信息 / 简介」和「吐槽」两块各自等网络，各自的骨架、失败与重试互不阻塞。
  *
@@ -77,7 +77,7 @@ private const val LoadFailedDefault = "请稍后重试"
  * @param onRetryComments 吐槽加载失败后的重试
  */
 @Composable
-internal fun CreditDetailDrawer(
+internal fun CreditDetailSheet(
     state: CreditDrawerUiState,
     onDismissRequest: () -> Unit,
     onRetryDetail: () -> Unit,
@@ -85,14 +85,14 @@ internal fun CreditDetailDrawer(
     modifier: Modifier = Modifier,
 ) {
     val credit = state.credit
-    BottomDrawer(
+    BottomSheet(
         visible = state.visible,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         // 标签栏与内容区各自控制边距：标签栏要通栏，内容按区块缩进
         contentPadding = PaddingValues(),
     ) {
-        if (credit == null) return@BottomDrawer
+        if (credit == null) return@BottomSheet
         // 换一条主创时回到「人物资料」；同一条反复关闭再打开保留上次标签
         var selectedTab by rememberSaveable(credit.id) { mutableStateOf(CreditDrawerTab.Info) }
 

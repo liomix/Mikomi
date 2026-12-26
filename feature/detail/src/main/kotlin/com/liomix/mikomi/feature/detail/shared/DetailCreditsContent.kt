@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Avatar
-import com.liomix.mikomi.core.component.Button
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.Skeleton
@@ -93,14 +92,9 @@ internal fun DetailCreditsContent(
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
-                title = LoadFailedTitle,
-                description = errorMessage,
-                action = {
-                    Button(
-                        text = "重试",
-                        onClick = onRetry,
-                    )
-                },
+                text = LoadFailedTitle,
+                actionText = "重试",
+                onAction = onRetry,
             )
         }
 

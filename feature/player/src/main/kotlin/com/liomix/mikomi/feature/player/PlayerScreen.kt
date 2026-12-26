@@ -33,7 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.BottomDrawer
+import com.liomix.mikomi.core.component.BottomSheet
 import com.liomix.mikomi.core.component.ImmersiveSystemBars
 import com.liomix.mikomi.core.component.LandscapeOrientation
 import com.liomix.mikomi.core.component.LocalToastState
@@ -248,7 +248,7 @@ fun PlayerScreen(
         )
 
         // 全屏选集抽屉：复用剧集网格，选完留在全屏继续播
-        BottomDrawer(
+        BottomSheet(
             visible = isFullscreen && episodesSheetVisible,
             onDismissRequest = { episodesSheetVisible = false },
             contentPadding = PaddingValues(top = Theme.spacing.sm, bottom = Theme.spacing.lg),

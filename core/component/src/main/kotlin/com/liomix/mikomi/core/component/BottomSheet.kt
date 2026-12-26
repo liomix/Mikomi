@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** 底部抽屉的固定规格：吸附档位、阻尼、关闭阈值与外形，不另立主题令牌 */
-object BottomDrawerDefaults {
+object BottomSheetDefaults {
     /**
      * 默认两档吸附，取父容器高度的比例：
      * - 首档 60%：打开时停在这里；
@@ -101,12 +101,12 @@ private const val SnapEpsilon = 0.005f
  * @param content 抽屉内容；高度等于当前档位，超出自行滚动
  */
 @Composable
-fun BottomDrawer(
+fun BottomSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.extraLarge,
-    detents: List<Float> = BottomDrawerDefaults.Detents,
+    detents: List<Float> = BottomSheetDefaults.Detents,
     contentPadding: PaddingValues = PaddingValues(
         start = Theme.spacing.lg,
         end = Theme.spacing.lg,
@@ -157,7 +157,7 @@ fun BottomDrawer(
         // 手势期间手指累计的原始高度（未阻尼）：松手判定按它算，避免异步 snapTo 读到旧值
         var dragRawPx by remember { mutableFloatStateOf(0f) }
         val maxRawFraction = fractions.last() +
-            BottomDrawerDefaults.MaxOvershootFraction / BottomDrawerDefaults.DampingResistance
+            BottomSheetDefaults.MaxOvershootFraction / BottomSheetDefaults.DampingResistance
         val dragState = rememberDraggableState { delta ->
             // 向上拖 delta < 0 → 高度增加；向下拖反之
             dragRawPx = (dragRawPx - delta).coerceIn(0f, containerPx * maxRawFraction)
@@ -173,7 +173,7 @@ fun BottomDrawer(
                     alpha = (heightFraction.value / fractions.first()).coerceIn(0f, 1f)
                 }
                 .background(
-                    MaterialTheme.colorScheme.scrim.copy(alpha = BottomDrawerDefaults.ScrimAlpha),
+                    MaterialTheme.colorScheme.scrim.copy(alpha = BottomSheetDefaults.ScrimAlpha),
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -186,9 +186,9 @@ fun BottomDrawer(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .widthIn(max = BottomDrawerDefaults.MaxWidth)
+                .widthIn(max = BottomSheetDefaults.MaxWidth)
                 .fillMaxWidth()
-                .drawerHeight { heightFraction.value }
+                .sheetHeight { heightFraction.value }
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .draggable(
@@ -200,7 +200,7 @@ fun BottomDrawer(
                         dragRawPx = heightFraction.value * containerPx
                     },
                     onDragStopped = { velocity ->
-                        val flingPx = with(density) { BottomDrawerDefaults.FlingVelocity.toPx() }
+                        val flingPx = with(density) { BottomSheetDefaults.FlingVelocity.toPx() }
                         val current = dampedFraction(dragRawPx / containerPx, fractions)
                         val target = resolveDetent(
                             current = current,
@@ -219,7 +219,7 @@ fun BottomDrawer(
                     },
                 ),
         ) {
-            BottomDrawerHandle()
+            BottomSheetHandle()
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -234,7 +234,7 @@ fun BottomDrawer(
 
 /** 顶部拖动指示条：一条小圆角横杠，提示「这里可以拖」，命中区是整个面板 */
 @Composable
-private fun BottomDrawerHandle(modifier: Modifier = Modifier) {
+private fun BottomSheetHandle(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -243,8 +243,8 @@ private fun BottomDrawerHandle(modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .width(BottomDrawerDefaults.HandleWidth)
-                .height(BottomDrawerDefaults.HandleHeight)
+                .width(BottomSheetDefaults.HandleWidth)
+                .height(BottomSheetDefaults.HandleHeight)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.outlineVariant),
         )
@@ -255,7 +255,7 @@ private fun BottomDrawerHandle(modifier: Modifier = Modifier) {
  * 抽屉高度 = 父容器高度 × 当前比例。放在布局阶段读取比例：
  * 拖动时只触发布局，不触发整个抽屉重组。
  */
-private fun Modifier.drawerHeight(fraction: () -> Float): Modifier = layout { measurable, constraints ->
+private fun Modifier.sheetHeight(fraction: () -> Float): Modifier = layout { measurable, constraints ->
     val height = (constraints.maxHeight * fraction().coerceAtLeast(0f))
         .roundToInt()
         .coerceIn(0, constraints.maxHeight)
@@ -277,8 +277,8 @@ private fun dampedFraction(
 ): Float {
     val max = detents.last()
     if (rawFraction <= max) return rawFraction.coerceAtLeast(0f)
-    val overshoot = (rawFraction - max) * BottomDrawerDefaults.DampingResistance
-    return max + minOf(overshoot, BottomDrawerDefaults.MaxOvershootFraction)
+    val overshoot = (rawFraction - max) * BottomSheetDefaults.DampingResistance
+    return max + minOf(overshoot, BottomSheetDefaults.MaxOvershootFraction)
 }
 
 /**
@@ -305,7 +305,7 @@ private fun resolveDetent(
         // 向上甩：落到上一档，已经到顶就停在最高档
         velocity < -flingPx -> detents.firstOrNull { it > current + SnapEpsilon } ?: highest
         // 慢放：拖过最低档一半直接关闭，否则就近吸附
-        current < lowest * BottomDrawerDefaults.DismissFraction -> null
+        current < lowest * BottomSheetDefaults.DismissFraction -> null
         else -> detents.minByOrNull { abs(it - current) }
     }
 }

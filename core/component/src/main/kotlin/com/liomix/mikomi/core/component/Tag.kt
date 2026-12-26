@@ -54,6 +54,8 @@ private val GlassTagColor: () -> Color = { Color.Black }
  *   底色固定黑、内容固定白，不随日 / 夜主题翻转 —— 它压在视频 / 图片上，对比度不能看主题脸色；
  *   行为同样由调用方通过 modifier 显式附加（如无波纹点击），默认按最小触控尺寸（24 图标 + 四边 md）。
  *
+ * 外形按内容自动区分：**纯图标直接做成正圆**（内边距缺省时四边等宽）；图标 + 文字 / 纯文字用圆角方形。
+ *
  * 需要在胶囊内给某一段文字单独上色时，用接收 [AnnotatedString] 的重载。
  *
  * @param text 标签文字；只放图标时可不传（此时 [icon] 必传）
@@ -144,11 +146,19 @@ private fun TagContent(
         require(!selected && onClick == null) { "展示标签不接收 selected / onClick" }
     }
 
+    val pureIcon = label == null
+    val resolvedIconSize = iconSize ?: when (style) {
+        TagStyle.Selectable -> IconSize.Medium
+        TagStyle.Display -> IconSize.Small
+        TagStyle.Glass -> IconSize.Large
+    }
     val scheme = MaterialTheme.colorScheme
-    val resolvedShape = shape ?: when (style) {
-        TagStyle.Selectable -> MaterialTheme.shapes.medium
-        TagStyle.Display -> MaterialTheme.shapes.small
-        TagStyle.Glass -> CircleShape
+    // 纯图标一律正圆；带文字才按形态用圆角方形（毛玻璃固定圆形）
+    val resolvedShape = shape ?: when {
+        glass -> CircleShape
+        pureIcon -> CircleShape
+        selectable -> MaterialTheme.shapes.medium
+        else -> MaterialTheme.shapes.small
     }
     val background by animateColorAsState(
         targetValue = when {
@@ -169,10 +179,19 @@ private fun TagContent(
         animationSpec = tween(Theme.motion.quickMs),
         label = "tag-content",
     )
-    val padding = contentPadding ?: if (glass) {
-        PaddingValues(Theme.spacing.md)
-    } else {
-        PaddingValues(
+    val padding = contentPadding ?: when {
+        glass -> PaddingValues(Theme.spacing.md)
+        // 纯图标要正圆：四边等宽；可点选的要撑到最小触控尺寸（正圆）
+        pureIcon -> {
+            val side = if (selectable) {
+                ((Theme.dimension.minTouchTarget - resolvedIconSize.dp) / 2)
+                    .coerceAtLeast(Theme.spacing.xs)
+            } else {
+                Theme.spacing.sm
+            }
+            PaddingValues(side)
+        }
+        else -> PaddingValues(
             horizontal = Theme.spacing.md,
             vertical = Theme.spacing.sm,
         )
@@ -228,11 +247,7 @@ private fun TagContent(
                     source = icon,
                     contentDescription = null,
                     modifier = iconModifier,
-                    size = iconSize ?: when (style) {
-                        TagStyle.Selectable -> IconSize.Medium
-                        TagStyle.Display -> IconSize.Small
-                        TagStyle.Glass -> IconSize.Large
-                    },
+                    size = resolvedIconSize,
                     tint = contentColor,
                 )
             }

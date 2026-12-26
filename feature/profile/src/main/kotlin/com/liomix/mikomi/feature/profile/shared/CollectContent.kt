@@ -27,8 +27,7 @@ internal fun CollectContent(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(),
     ) {
         EmptyState(
-            title = "暂无收藏",
-            description = "收藏的作品会显示在这里",
+            text = "暂无收藏",
             modifier = Modifier.fillMaxSize(),
         )
     }

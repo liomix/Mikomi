@@ -13,49 +13,56 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.theme.Theme
 
 /** 空状态的默认档位 */
 object EmptyStateDefaults {
-    /** 120dp：插画要看得清脸，又不能大到把「为什么空」那两行字挤到屏外 */
+    /** 120dp：插画要看得清脸，又不能大到把「为什么空」那一行字挤到屏外 */
     val IllustrationSize = 120.dp
 }
 
 /**
- * 空状态：一张插画 + 一句结论 + 一句解释 + 一个可选的动作。
+ * 空状态：一张插画 + 一句「结论，请动作」。
  *
- * 素材默认 [R.raw.empty]，配色与加载动画同一套（同一位角色的系列贴纸）。
+ * 句式固定为「[text]，请[actionText]」：
+ * - [text] 说明发生了什么：「加载失败」「暂无收藏」；
+ * - 「请」和前半句一样是普通文字，只有 [actionText]（如「重试」）由主题色标识可点，
+ *   点击直接触发 [onAction]（不另起按钮）。没有出路时只传 [text]。
  *
- * ## 为什么分成三层文字
- * - [title] 是**结论**：「还没有收藏」——一句话说清发生了什么；
- * - [description] 是**解释**：「点作品页的爱心就会出现在这里」——告诉用户怎么办；
- * - [action] 是**出口**：重试、去逛逛。空状态最怕只说了「没有」却没给出路。
+ * 只用一行话把空态说完：插画已经交代情绪，不再叠第二行解释。
  *
- * 三层都可省：只给 [title] 就是一句话；不给 [action] 就没有按钮。但不要用 [description]
- * 去重复 [title] 的意思，两行说同一件事比一行更让人烦。
- *
- * ## 尺寸与位置
  * 和 [Loading] 同一个约定：自身只占内容大小，铺满还是占一角由 `modifier` 决定。
  * 左右各留 `spacing.lg`，长句不会贴着屏幕边折行。
  *
- * @param title 结论，单行也好多行也好，居中
- * @param description 解释，可省
+ * @param text 结论前半句，如「加载失败」
+ * @param actionText 可点击的动作词，如「重试」（前面自动补「请」，整句如「加载失败，请重试」）；需与 [onAction] 成对出现
+ * @param onAction 点击动作词触发（如真去重试）
  * @param illustrationRes `res/raw` 下的循环动画
  * @param illustrationSize 插画的边长
- * @param action 动作槽位（如「重试」按钮），可省
  */
 @Composable
 fun EmptyState(
-    title: String,
+    text: String,
     modifier: Modifier = Modifier,
-    description: String? = null,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
     @RawRes illustrationRes: Int = R.raw.empty,
     illustrationSize: Dp = EmptyStateDefaults.IllustrationSize,
-    action: (@Composable () -> Unit)? = null,
 ) {
+    require((actionText == null) == (onAction == null)) {
+        "EmptyState 的 actionText 与 onAction 必须成对出现"
+    }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.padding(horizontal = Theme.spacing.lg),
@@ -72,25 +79,46 @@ fun EmptyState(
             )
             Spacer(Modifier.height(Theme.spacing.lg))
             Text(
-                text = title,
+                text = emptyStateSentence(
+                    text = text,
+                    actionText = actionText,
+                    actionColor = MaterialTheme.colorScheme.primary,
+                    onAction = onAction,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (description != null) {
-                Spacer(Modifier.height(Theme.spacing.sm))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (action != null) {
-                Spacer(Modifier.height(Theme.spacing.xl))
-                action()
-            }
+        }
+    }
+}
+
+/**
+ * 拼出「xxxx，请yyy」：整句普通文字，「请」不参与着色，只有动作词 [actionText]
+ * 由主题色 + 半粗体标出可点，点击直接走 [onAction]。
+ */
+private fun emptyStateSentence(
+    text: String,
+    actionText: String?,
+    actionColor: Color,
+    onAction: (() -> Unit)?,
+): AnnotatedString = buildAnnotatedString {
+    append(text)
+    if (actionText != null && onAction != null) {
+        append("，请")
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = "empty-state-action",
+                styles = TextLinkStyles(
+                    style = SpanStyle(
+                        color = actionColor,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                ),
+                linkInteractionListener = { onAction() },
+            ),
+        ) {
+            append(actionText)
         }
     }
 }

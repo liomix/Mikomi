@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -346,13 +345,16 @@ private fun CollapseTag(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 方形圆角：与 +x 文字标签同一档 shapes.small，不做成纯图标默认的圆形
+    val shape = MaterialTheme.shapes.small
     Tag(
         style = TagStyle.Display,
         icon = IconSource.Collapse,
         iconSize = IconSize.Medium,
         contentPadding = PaddingValues(Theme.spacing.sm),
+        shape = shape,
         modifier = modifier
-            .clip(CircleShape)
+            .clip(shape)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,

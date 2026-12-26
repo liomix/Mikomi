@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -123,9 +125,12 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
+                // 历史区也放进可滚动容器：拖到边界时与建议区一样有系统过度滚动（拉伸拉扯感），
+                // 展开很多标签时也能滚得动
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
                 ) {
                     SearchHistory(

@@ -180,9 +180,13 @@ class BangumiSource @Inject constructor(
                 offset = 0,
             )
         }.map { response ->
-            response.data.mapNotNull { dto ->
-                dto.nameCn.ifBlank { dto.name }.trim().takeIf { it.isNotBlank() }
-            }.distinct()
+            response.data
+                // 只留标题（中文名或原名任一）与关键词相像的条目，滤掉服务端按别名 / 简介命中的噪声
+                .filter { dto -> SearchMatch.matches(keyword, dto.nameCn, dto.name) }
+                .mapNotNull { dto ->
+                    dto.nameCn.ifBlank { dto.name }.trim().takeIf { it.isNotBlank() }
+                }
+                .distinct()
         }
 
     /**

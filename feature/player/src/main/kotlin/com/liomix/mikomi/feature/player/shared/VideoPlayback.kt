@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.map
  * @param onToggleScale 全屏填充画面切换
  * @param onEpisodesClick 全屏选集
  * @param isResolving 正在解析播放地址：画面区进入黑底状态层并显示「正在解析...」
+ * @param surfaceVisible 画面本体是否可见：页面退场 / 切后台时由页面置 false，把原生 Surface 立刻收起
  * @param contentOverlay 画面内容层插槽：压在视频画面上、但在状态与控件之下（隐藏 WebView 等）
  */
 @Composable
@@ -89,6 +90,7 @@ fun VideoPlayback(
     onToggleScale: () -> Unit,
     onEpisodesClick: () -> Unit,
     isResolving: Boolean = false,
+    surfaceVisible: Boolean = true,
     modifier: Modifier = Modifier,
     contentOverlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -108,6 +110,7 @@ fun VideoPlayback(
             controller = controller,
             modifier = Modifier.fillMaxSize(),
             scale = scale,
+            visible = surfaceVisible,
         )
         // 2. 内容层：外部运行内容（隐藏 WebView），在画面之上、状态与控件之下
         contentOverlay()

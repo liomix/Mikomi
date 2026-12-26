@@ -1,5 +1,6 @@
 package com.liomix.mikomi.core.media.player
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,12 +32,17 @@ enum class VideoScale {
  *
  * 不要给这个 `AndroidView` 加 key，也不要在别处再组合一份：Surface 一旦重建，
  * 切全屏 / 出错重试时就会黑一帧。
+ *
+ * @param visible 画面是否可见：原生 `SurfaceView` 由系统单独合成，**不跟随** Compose 的淡出 / 位移等
+ *   过渡动效；页面退场（返回上一页）或切后台时必须立刻把它收起来，否则视频会滞留在新页面上
+ *   （表现为返回详情页时播放画面还浮在上面）。用 `INVISIBLE` 而不是 `GONE`：不触发重新布局。
  */
 @Composable
 fun PlayerSurface(
     controller: PlaybackController,
     modifier: Modifier = Modifier,
     scale: VideoScale = VideoScale.Fit,
+    visible: Boolean = true,
 ) {
     AndroidView(
         factory = { context ->
@@ -48,6 +54,8 @@ fun PlayerSurface(
         update = { view ->
             view.resizeMode = scale.resizeMode
             if (view.player !== controller.exoPlayer) view.player = controller.exoPlayer
+            val target = if (visible) View.VISIBLE else View.INVISIBLE
+            if (view.visibility != target) view.visibility = target
         },
         onRelease = { view -> view.player = null },
         modifier = modifier,

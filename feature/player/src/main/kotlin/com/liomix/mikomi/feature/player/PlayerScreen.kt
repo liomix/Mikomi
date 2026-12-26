@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -28,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.BottomDrawer
 import com.liomix.mikomi.core.component.ImmersiveSystemBars
@@ -85,6 +89,27 @@ fun PlayerScreen(
     ImmersiveSystemBars(enabled = isFullscreen)
     LandscapeOrientation(enabled = isFullscreen)
     BackHandler(enabled = isFullscreen) { isFullscreen = false }
+
+    // 原生画面（SurfaceView）不跟随 Compose 的页面退场过渡：页面退场 / 切后台那一刻就把画面收起，
+    // 否则返回详情页时视频会滞留在详情页上（表现为 VideoPlayback 还浮在详细页）。
+    // 只在「进过 RESUMED 再掉下去」时收起：进入本页的进场动画期间保持可见，不闪一下黑。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var surfaceVisible by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val lifecycle = lifecycleOwner.lifecycle
+        var wasResumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val observer = LifecycleEventObserver { _, _ ->
+            val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (resumed) {
+                wasResumed = true
+                surfaceVisible = true
+            } else if (wasResumed) {
+                surfaceVisible = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     val selectedEpisode = state.episodes.firstOrNull { it.id == state.selectedEpisodeId }
     val episodeSubtitle = buildString {
@@ -177,6 +202,7 @@ fun PlayerScreen(
             },
             onEpisodesClick = { episodesSheetVisible = true },
             isResolving = state.phase is PlayerPhase.Resolving || state.phase is PlayerPhase.Starting,
+            surfaceVisible = surfaceVisible,
             modifier = if (isFullscreen) {
                 Modifier.fillMaxSize()
             } else {

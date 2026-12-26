@@ -321,13 +321,18 @@ private fun PickerSkeleton(modifier: Modifier = Modifier) {
             modifier = modifier,
             verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
         ) {
-            // 源标签占位
-            Skeleton(
-                modifier = Modifier
-                    .fillMaxWidth(0.4f)
-                    .height(48.dp),
-                shape = MaterialTheme.shapes.medium,
-            )
+            // 源标签占位：与真实源标签行一致居中（一枚占位代表一行源）
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Skeleton(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(48.dp),
+                    shape = MaterialTheme.shapes.medium,
+                )
+            }
             repeat(2) {
                 Skeleton(
                     modifier = Modifier

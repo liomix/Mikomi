@@ -78,6 +78,7 @@ import com.liomix.mikomi.feature.settings.ThemeRoute
 import com.liomix.mikomi.feature.settings.homeDisplaySettingSection
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
+import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -266,9 +267,9 @@ private fun AppNavigation(pageMotion: PageMotion) {
     // 返回按页守卫：页面退场过渡期间仍留在组合里，同一位置的连点会再次触发它的 onBack，
     // 无守卫的 `popBackStack()` 会把下面一页也弹掉（连点主题页左上角会一路退回首页）。
     // 只有当前落点仍是这一页时才退，否则视为过渡期的陈旧回调直接忽略。
-    fun backFrom(route: Any): () -> Unit = {
+    fun backFrom(route: KClass<*>): () -> Unit = {
         val current = navController.currentDestination
-        if (current != null && current.hierarchy.any { it.hasRoute(route::class) }) {
+        if (current != null && current.hierarchy.any { it.hasRoute(route) }) {
             navController.popBackStack()
         }
     }
@@ -364,9 +365,9 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                     )
                                 },
                             )
-                            playerSection(onBack = backFrom(PlayerRoute))
+                            playerSection(onBack = backFrom(PlayerRoute::class))
                             settingsSection(
-                                onBack = backFrom(SettingsRoute),
+                                onBack = backFrom(SettingsRoute::class),
                                 onOpenTheme = {
                                     navController.navigate(ThemeRoute) { launchSingleTop = true }
                                 },
@@ -374,8 +375,8 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                     navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
                                 },
                             )
-                            themeSection(onBack = backFrom(ThemeRoute))
-                            homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute))
+                            themeSection(onBack = backFrom(ThemeRoute::class))
+                            homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute::class))
                         }
                     }
                 }

@@ -7,8 +7,12 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Immutable
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -16,6 +20,7 @@ import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.home.HomeRoute
+import com.liomix.mikomi.feature.player.PlayerRoute
 
 /**
  * 页面转场的具名语义：按「从哪类页面到哪类页面」分流，不按某个具体页面写死。
@@ -23,9 +28,11 @@ import com.liomix.mikomi.feature.home.HomeRoute
  * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入/推出；
  * - [Tab]：一级页之间（平级）—— 只交叉淡入淡出，不带方向位移；
  * - [Cover]：首页 ⇄ 详情页 —— 入场封面自己飞，页面只交叉淡入淡出；
+ * - [Stage]：详情页 ⇄ 播放页 —— 播放页像舞台从下方升起盖在详情之上，详情原地淡出微退；
+ *   返回时播放页下沉退回、详情原地淡入归位；
  * - [Fade]：设置里选了「淡入淡出」时，所有切换统一走纯淡入淡出。
  */
-private enum class PageTransitionKind { Push, Tab, Cover, Fade }
+private enum class PageTransitionKind { Push, Tab, Cover, Stage, Fade }
 
 /**
  * 默认页面转场系统：全 App 唯一一处配置（挂在 `NavHost` 上），页面自己不写任何转场。
@@ -37,7 +44,10 @@ private enum class PageTransitionKind { Push, Tab, Cover, Fade }
  * 视觉口径：
  * - 层级进入：新页从右侧轻推入（位移约屏宽 1/6）并淡入，旧页向左微移（约 1/8）并淡出；
  * - 返回：完全逆过程（旧页回到左侧、当前页退回右侧）；
- * - 平级切换：交叉淡入淡出，没有方向暗示，底栏保持不动。
+ * - 平级切换：交叉淡入淡出，没有方向暗示，底栏保持不动；
+ * - 详情 ⇄ 播放：播放页从下方升起（约屏高 1/10）并淡入，详情原地淡出微缩 0.98；
+ *   返回反向（播放页下沉退出、详情原地淡入归位）—— 纵向「升 / 退」符合「进入观看舞台」的语义，
+ *   也不与横向层级的 Push 混淆。
  */
 @Immutable
 class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
@@ -48,6 +58,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
                 fadeIn(tween(durationMs, easing = easing))
+            PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
+                slideInVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
             PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
                 slideInHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
         }
@@ -57,6 +69,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
                 fadeOut(tween(durationMs, easing = easing))
+            PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
+                scaleOut(tween(durationMs, easing = easing), targetScale = StageExitScale)
             PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
                 slideOutHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
         }
@@ -66,6 +80,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
                 fadeIn(tween(durationMs, easing = easing))
+            PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
+                scaleIn(tween(durationMs, easing = easing), initialScale = StageExitScale)
             PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
                 slideInHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
         }
@@ -75,6 +91,8 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
                 fadeOut(tween(durationMs, easing = easing))
+            PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
+                slideOutVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
             PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
                 slideOutHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
         }
@@ -83,9 +101,24 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.kindOf(): PageTransitionKind {
         if (pageMotion == PageMotion.Fade) return PageTransitionKind.Fade
         if (isCoverPair()) return PageTransitionKind.Cover
+        if (isStagePair()) return PageTransitionKind.Stage
         val bothTopLevel = initialState.destination.topLevelIndex() >= 0 &&
             targetState.destination.topLevelIndex() >= 0
         return if (bothTopLevel) PageTransitionKind.Tab else PageTransitionKind.Push
+    }
+
+    /** 详情页 ⇄ 播放页：播放页像舞台从下方升起，详情原地淡出微退 */
+    private fun AnimatedContentTransitionScope<NavBackStackEntry>.isStagePair(): Boolean {
+        val fromDetail = initialState.destination.hasRoute<DetailRoute>()
+        val toDetail = targetState.destination.hasRoute<DetailRoute>()
+        val fromPlayer = initialState.destination.hasRoute<PlayerRoute>()
+        val toPlayer = targetState.destination.hasRoute<PlayerRoute>()
+        return (fromDetail && toPlayer) || (fromPlayer && toDetail)
+    }
+
+    /** 详情退后 / 归位时的轻微缩放：只退一点，不露出底边又不失纵深 */
+    private companion object {
+        const val StageExitScale = 0.98f
     }
 
     /** 首页 ⇄ 详情页：封面走共享元素自己飞，页面本身只交叉淡入淡出 */

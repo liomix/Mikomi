@@ -52,6 +52,7 @@ include(":core:layout")
 
 // 业务特性：彼此隔离，只经由导航契约通信
 include(":feature:home")
+include(":feature:search")
 include(":feature:map")
 include(":feature:detail")
 include(":feature:player")

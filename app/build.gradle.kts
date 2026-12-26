@@ -33,6 +33,7 @@ android {
 dependencies {
     // 组装层：只依赖 feature 的导航契约，不触碰 feature 内部实现
     add("implementation", project(":feature:home"))
+    add("implementation", project(":feature:search"))
     add("implementation", project(":feature:map"))
     add("implementation", project(":feature:detail"))
     add("implementation", project(":feature:player"))

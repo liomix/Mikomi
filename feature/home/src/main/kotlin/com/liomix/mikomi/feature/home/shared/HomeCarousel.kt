@@ -1,8 +1,10 @@
 package com.liomix.mikomi.feature.home.shared
 
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -35,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
@@ -44,6 +47,9 @@ import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Carousel
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -62,15 +68,20 @@ private val BottomFadeHeight = 12.dp
 /** 自动翻页间隔：15s 才翻一次，用户多数时间在看下面的网格，翻太勤会把视线一直往回拽 */
 private const val AUTO_SCROLL_INTERVAL_MS = 15_000L
 
-/** 相邻页留出的窄边：滑动时能看到下一张，读成「一叠可以滑的图」 */
-private const val AdjacentScale = 0.92f
-private const val AdjacentAlpha = 0.7f
+/** 图内视差比例：图比页签慢 6%，同时按偏移放大同量避免露边 */
+private const val ImageParallax = 0.06f
 
+/** 标题错峰：离中心时下沉 6dp，随页靠近上浮落位；透明度用 fraction² 晚入早退 */
+private val TitleSettleShift = 6.dp
+
+/** 自动翻页时长：比手滑落地慢得多，像镜头缓缓推过去，而不是甩过去 */
+private const val AutoScrollMillis = 620
 /**
  * 首页轮播：整张封面铺满，标题直接压在图上，底边渐隐成页面底色。
  *
  * 视觉上只有三件事：图、标题、底边擦除 —— 不压暗画面、不加评分胶囊、不摆指示器
- * （头图就几张，翻页本身看得见）。左右各留 `spacing.md` 页间距，滑动时露出下一张的窄边。
+ * （头图就几张，翻页本身看得见）。整页贴边铺满、页间零间距、邻页不缩不淡：
+ * 静止时屏上只有一张满宽图，不会在两侧切出底色白边；滑动时两页直接贴边交接。
  *
  * 默认图与远程轮播**互斥**，默认图只是一次性占位，不是常驻背景：
  * 1. 数据未到 / 远程图还在路上：默认图（`carousel_default`）盖在最上层，不透明地撑住头图位；
@@ -83,8 +94,12 @@ private const val AdjacentAlpha = 0.7f
  * 底边擦除挂在整叠（远程 + 默认 + 粒子）外面：占位期默认图底边不会漏出下层，
  * 标题离底边一档以上，不受 12dp 擦除带影响。
  *
- * 交互：`HorizontalPager` 硬切（snap，无动画无过冲）；自动播放只在揭示完成后、[autoPlay] 为真
- * 且多于一张时跑，规则见 [autoScroll]。页码与内容绑定：换了一组图就重新从第一张开始。
+ * 整页跟手滑动，不靠邻页缩放/透明或页间距做假层次（那两道叠出来就是一条纯底色白边）：
+ * 同一份拖拽进度只驱动区内的图内视差与标题错峰 —— 画面比页签慢 6%、向中心收拢并等比放大补边，
+ * 标题用平方曲线晚入早退并下沉 6dp 后上浮落位。松手统一用无回弹的减速曲线落地
+ * （`tween(standardMs, enterEasing)`），不再硬切；自动翻页只在揭示完成后、[autoPlay] 为真且多于一张时跑，
+ * 慢一档（[AutoScrollMillis]），静止满 [AUTO_SCROLL_INTERVAL_MS] 才翻，规则见 [autoScroll]。
+ * 页码与内容绑定：换了一组图就重新从第一张开始。
  * 默认图是否已揭示记在 `rememberSaveable`：懒网格把这一格回收后再滑回来，不会再把默认图盖回来。
  *
  * 高度由 [height] 决定（默认 [HomeCarouselDefaults.Height]），需要铺到状态栏后面时由调用方加高；
@@ -111,11 +126,13 @@ fun HomeCarousel(
     // 已成功载入的远程图地址：只用来按「当前页」判定揭晓时机
     val loadedUrls = remember(ids) { mutableStateOf(emptySet<String>()) }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(height),
     ) {
+        // 视差用像素位移：页宽就是轮的满宽
+        val pageWidthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
         // 底边统一擦成页面底色：盖住远程轮播、默认图、尘化粒子三层
         Box(
             modifier = Modifier
@@ -143,9 +160,19 @@ fun HomeCarousel(
                         }
                     }
 
-                    LaunchedEffect(autoPlay, revealed, items.size) {
-                        if (!autoPlay || !revealed || items.size <= 1) return@LaunchedEffect
-                        autoScroll(pagerState)
+                    val latestAutoPlay by rememberUpdatedState(autoPlay)
+                    val motion = Theme.motion
+                    // 揭示完成 && 页在屏内：自动翻页才允许；条件变化不重启协程，只切开关
+                    LaunchedEffect(items.size) {
+                        if (items.size <= 1) return@LaunchedEffect
+                        autoScroll(
+                            pagerState = pagerState,
+                            enabled = { revealed && latestAutoPlay },
+                            pageSpec = tween(
+                                durationMillis = AutoScrollMillis,
+                                easing = motion.enterEasing,
+                            ),
+                        )
                     }
 
                     HorizontalPager(
@@ -153,37 +180,37 @@ fun HomeCarousel(
                         modifier = Modifier.fillMaxSize(),
                         // 默认图还盖着时 pager 在下面只负责载图，不接受滑动
                         userScrollEnabled = revealed,
-                        pageSpacing = Theme.spacing.md,
                         // 相邻页预组合一页：滑动时已经是画好的图，而不是刚起请求的空白
                         beyondViewportPageCount = 1,
                         flingBehavior = PagerDefaults.flingBehavior(
                             state = pagerState,
-                            snapAnimationSpec = snap(),
+                            // 松手减速落到整页：不用默认弹簧，避免回弹/过冲，也不硬切
+                            snapAnimationSpec = tween(
+                                durationMillis = motion.standardMs,
+                                easing = motion.enterEasing,
+                            ),
                         ),
                     ) { page ->
                         val carousel = items[page.mod(items.size)]
+                        // 相对页偏移：0 = 居中，正数 = 向左滑出，负数 = 从右滑入；只在绘制阶段读
+                        val pageOffset: () -> Float = {
+                            ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                .coerceIn(-1f, 1f)
+                        }
                         CarouselItem(
                             carousel = carousel,
                             showTitle = showTitle,
+                            pageOffset = pageOffset,
+                            pageWidthPx = pageWidthPx,
                             onLoaded = {
                                 val url = carousel.imageUrl
                                 if (url !in loadedUrls.value) loadedUrls.value = loadedUrls.value + url
                             },
                             onClick = { onAnimeClick(carousel) },
+                            // 整页自身不缩放不淡出：两页贴边交接，不留底色缝
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(height)
-                                .graphicsLayer {
-                                    // 用 currentPage 而不是 settledPage：拖到一半时缩放就跟手，不会松手才追上
-                                    val pageOffset = (
-                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                        ).coerceIn(-1f, 1f)
-                                    val fraction = 1f - abs(pageOffset)
-                                    val scale = lerp(AdjacentScale, 1f, fraction)
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = lerp(AdjacentAlpha, 1f, fraction)
-                                },
+                                .height(height),
                         )
                     }
                 }
@@ -213,18 +240,35 @@ fun HomeCarousel(
 /**
  * 自动翻页三条规则：
  * 1. 静止满 [AUTO_SCROLL_INTERVAL_MS] 才翻，翻完重新计时；
- * 2. 计时中用户一碰（`isScrollInProgress` 变真）本轮作废，从松手重新计；
+ * 2. 计时中用户一碰（`isScrollInProgress` 变真）或页面离开视口（[enabled] 变假）本轮作废，
+ *    满足条件后重新计时；
  * 3. 到点时用户还按着，等他松手再翻，而不是放弃这一轮。
+ *
+ * 翻页本身用 [pageSpec] 缓缓滑到下一页，不再是瞬移；被用户手势抢占时让位给手滑，
+ * 只有协程本身被取消（离开组合）才向外抛。
  */
-private suspend fun autoScroll(pagerState: PagerState) {
+private suspend fun autoScroll(
+    pagerState: PagerState,
+    enabled: () -> Boolean,
+    pageSpec: AnimationSpec<Float>,
+) {
     while (true) {
         pagerState.awaitIdle()
+        if (!enabled()) {
+            snapshotFlow { enabled() }.first { it }
+            continue
+        }
         val interrupted = withTimeoutOrNull(AUTO_SCROLL_INTERVAL_MS) {
-            snapshotFlow { pagerState.isScrollInProgress }.first { it }
+            snapshotFlow { pagerState.isScrollInProgress || !enabled() }.first { it }
         }
         if (interrupted != null) continue
         pagerState.awaitIdle()
-        pagerState.scrollToPage(pagerState.settledPage + 1)
+        try {
+            pagerState.animateScrollToPage(pagerState.settledPage + 1, animationSpec = pageSpec)
+        } catch (e: CancellationException) {
+            // 先确认是不是本协程被取消（离开组合）；不是则只是被用户手势抢占，让位后重新计时
+            currentCoroutineContext().ensureActive()
+        }
     }
 }
 
@@ -237,6 +281,8 @@ private suspend fun PagerState.awaitIdle() {
 private fun CarouselItem(
     carousel: Carousel,
     showTitle: Boolean,
+    pageOffset: () -> Float,
+    pageWidthPx: Int,
     onLoaded: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -244,17 +290,35 @@ private fun CarouselItem(
     Box(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
-        Image(
-            model = carousel.imageUrl,
-            // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
-            contentDescription = if (showTitle) null else carousel.title,
-            contentScale = ContentScale.Crop,
-            onLoadStateChange = { state ->
-                if (state == ImageLoadState.Success) onLoaded()
-            },
-            // 底边擦除由轮播整叠统一处理，这里原样铺满
-            modifier = Modifier.fillMaxSize(),
-        )
+        // 视差层会放大 + 平移：先裁到本页范围，别让画面溢进页间距
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds(),
+        ) {
+            Image(
+                model = carousel.imageUrl,
+                // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
+                contentDescription = if (showTitle) null else carousel.title,
+                contentScale = ContentScale.Crop,
+                onLoadStateChange = { state ->
+                    if (state == ImageLoadState.Success) onLoaded()
+                },
+                // 底边擦除由轮播整叠统一处理，这里铺满；进度只在绘制阶段读
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val offset = pageOffset()
+                        val pull = abs(offset)
+                        // 画面比页慢 6%：向中心收拢，同时等比放大同量（两边各多 6%×偏移）
+                        // 盖住平移露出的边；偏移归零回到原比例、原位
+                        val zoom = 1f + 2f * ImageParallax * pull
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = offset * ImageParallax * pageWidthPx
+                    },
+            )
+        }
         if (showTitle) {
             Text(
                 text = carousel.title,
@@ -265,6 +329,12 @@ private fun CarouselItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    .graphicsLayer {
+                        // 标题错峰：出页先退、入页晚到（平方曲线），并从上浮 6dp 落位
+                        val fraction = (1f - abs(pageOffset())).coerceIn(0f, 1f)
+                        alpha = fraction * fraction
+                        translationY = (1f - fraction) * TitleSettleShift.toPx()
+                    }
                     .padding(Theme.spacing.lg),
             )
         }

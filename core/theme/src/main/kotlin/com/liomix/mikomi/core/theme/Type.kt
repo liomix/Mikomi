@@ -22,10 +22,12 @@ internal val defaultTypography = Typography().run {
         titleMedium = titleMedium.copy(fontWeight = FontWeight.Medium),
         bodyLarge = bodyLarge.copy(lineHeight = 24.sp),
         bodyMedium = bodyMedium.copy(lineHeight = 21.sp),
+        // 行高显式定 20sp：文字入底后高度可算（20 + 内边距），标签 / 按钮等容器不必再猜字体度量
         labelLarge = TextStyle(
             fontFamily = FontFamily.Default,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
+            lineHeight = 20.sp,
             letterSpacing = 0.1.sp,
         ),
     )

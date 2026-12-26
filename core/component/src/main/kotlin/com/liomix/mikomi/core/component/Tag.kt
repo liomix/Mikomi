@@ -21,10 +21,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
@@ -182,12 +184,18 @@ private fun TagContent(
     val padding = contentPadding ?: when {
         glass -> PaddingValues(Theme.spacing.md)
         // 纯图标要正圆：四边等宽；可点选的要撑到最小触控尺寸（正圆）
+        // 纯图标要正圆 / 正方：四边等宽。可点选的撑到最小触控尺寸；
+        // 展示标签与带文字的展示标签等高 —— 文字标签高 = labelLarge 行高 + 上下 sm，
+        // 图标标签用同一总高反算四边内边距（随字体缩放同步），两者天然对齐，不等调用方补尺寸
         pureIcon -> {
             val side = if (selectable) {
                 ((Theme.dimension.minTouchTarget - resolvedIconSize.dp) / 2)
                     .coerceAtLeast(Theme.spacing.xs)
             } else {
-                Theme.spacing.sm
+                val labelHeight = with(LocalDensity.current) {
+                    MaterialTheme.typography.labelLarge.lineHeight.toDp()
+                }
+                Theme.spacing.sm + ((labelHeight - resolvedIconSize.dp) / 2).coerceAtLeast(0.dp)
             }
             PaddingValues(side)
         }

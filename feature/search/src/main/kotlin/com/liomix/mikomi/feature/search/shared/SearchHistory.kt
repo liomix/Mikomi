@@ -3,7 +3,6 @@ package com.liomix.mikomi.feature.search.shared
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -339,19 +338,21 @@ private fun OverflowTag(
     )
 }
 
-/** 收起圆钮：展开后接在标签流末尾，外形是与 +x 同高的圆形展示 Tag（chevron-up），点击收回收起态 */
+/**
+ * 收起圆钮：展开后接在标签流末尾（chevron-up），点击收回收起态。
+ * 方形圆角（shapes.small，与 +x 文字标签同形）；不传内边距 —— 展示纯图标 Tag 自己按
+ * labelLarge 行高反算四边内边距，与文字历史标签等高、四边等宽。
+ */
 @Composable
 private fun CollapseTag(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 方形圆角：与 +x 文字标签同一档 shapes.small，不做成纯图标默认的圆形
     val shape = MaterialTheme.shapes.small
     Tag(
         style = TagStyle.Display,
         icon = IconSource.Collapse,
         iconSize = IconSize.Medium,
-        contentPadding = PaddingValues(Theme.spacing.sm),
         shape = shape,
         modifier = modifier
             .clip(shape)

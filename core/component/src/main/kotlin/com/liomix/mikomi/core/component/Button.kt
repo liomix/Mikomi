@@ -10,12 +10,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,8 +60,16 @@ import com.liomix.mikomi.core.theme.Theme
 
 /** 按钮的固定尺寸。按钮自己的规则留在这里，不另立令牌。 */
 object ButtonDefaults {
-    /** 主按钮最小高度，同时也是触控高度；圆形图标按钮的默认直径也取这一档 */
-    val Height = 48.dp
+    /** 圆形图标按钮的默认直径（紧凑档）；需要更醒目 / 更大命中区时显式传 size */
+    val Height = 40.dp
+
+    /**
+     * 方形按钮四边统一的默认内边距：文字 / 图标到背景上下左右距离完全相同。
+     *
+     * 方形按钮不设固定高度 —— 高度 = 内容行高 + 2 × padding，正常字号约 20dp 行高时
+     * 正好约 40dp（与圆形默认直径同档），字号放大时四周仍等距。
+     */
+    val Padding = 10.dp
 
     /** 前导图标：与 14sp 文字同排时 20 刚好略高于字身，不抢文字的主位 */
     val LeadingIconSize = IconSize.Medium
@@ -158,6 +166,10 @@ private fun buttonIndication(hasBackground: Boolean): Indication? =
  * 随色相旋钮与日 / 夜自动成立；不走实时毛玻璃，任何背景上都不会糊成一片。
  * 禁用态在原内容色上淡化。彩色图标需要保留原色时，由调用方自行处理（文字按钮图标都是单色矢量）。
  *
+ * 方形底的四边留白严格相等：不设固定高度，内容（文字 + 可选前导图标）四周统一加 [padding]
+ * （默认 [ButtonDefaults.Padding]，正常字号下约成 40dp 方形按钮）—— 文字 / 图标到背景
+ * 上下左右的距离完全相同；字号放大时高度随内容自然撑开，四边仍保持等距。
+ *
  * 按压反馈有两层：整块缩到 90%、松手带回弹（只作用于绘制层，不参与布局）；同时
  * {clickable} 的水波纹被 `clip(shape)` 一起裁进圆角 —— 形变是手感、水波纹是此刻按在哪，
  * 少一层都会显得按钮没反应。文字按钮始终有底色，所以始终带水波纹，且命中区就是这块方形底本身。
@@ -171,6 +183,7 @@ private fun buttonIndication(hasBackground: Boolean): Indication? =
  * @param onClick 点击回调
  * @param enabled 吞掉点击并淡化内容
  * @param leadingIcon 前导图标（如返回箭头），可省
+ * @param padding 四边统一内边距；紧凑场景（如播放页顶栏）可整体传更小一档，四边仍等距
  */
 @Composable
 fun Button(
@@ -179,6 +192,7 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    padding: Dp = ButtonDefaults.Padding,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
@@ -197,10 +211,10 @@ fun Button(
                 }
                 .clip(shape)
                 .background(scheme.primaryContainer)
-                .heightIn(min = ButtonDefaults.Height)
                 // 点击挂在已裁剪的背景之内：触控范围 = 底色本身，波纹天然是圆角
                 .buttonClick(interaction, indication, enabled, onClick)
-                .padding(horizontal = Theme.spacing.xl),
+                // 四边同一个值：文字 / 图标到背景上下左右等距
+                .padding(padding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -225,7 +239,7 @@ fun Button(
 
 /**
  * 圆形纯图标按钮（形态 1 – 3）：按 [style] 取唯一的底色与内容色，尺寸默认取
- * [ButtonDefaults.Height]（48dp 触控下限），醒目的主操作（如 88dp 播放钮）才显式传更大值。
+ * [ButtonDefaults.Height]（40dp），醒目的主操作（如 88dp 播放钮）才显式传更大值。
  *
  * - [IconButtonStyle.Plain]：无背景，内容沿用所在处的 `LocalContentColor`（顶栏裸图标）；
  * - [IconButtonStyle.Tinted]（默认）：圆形 `primaryContainer` 底 + `onPrimaryContainer` 内容；
@@ -235,13 +249,16 @@ fun Button(
  * 与 [Button] 共用同一套按压缩放（90% + 回弹）与点击区规则：**只有有背景的形态才显示水波纹**
  * （[Plain] 无背景，只留按压缩放）；触控范围就是背景外接范围（直径 = [size]），圆角/圆形裁剪
  * 把波纹一起收在底色内；禁用态吞掉点击并淡化内容。
+ * 带开关状态的按钮（如弹幕开关）传 [toggle]：改用 `toggleable`，读屏按开关而非普通动作朗读，
+ * 点击仍是同一个 [onClick]，其余样式 / 交互 / 尺寸规则完全一致。
  * 内容色已通过 [LocalContentColor] 注入，里面的 [MikomiIcon] / `LottieIcon` 不写颜色就会自动跟随。
  *
  * @param contentDescription 读屏念出来的动作名（如「收藏」「播放」）
- * @param onClick 点击回调
+ * @param onClick 点击回调（[toggle] 非空时即开关切换回调）
  * @param enabled 吞掉点击并淡化内容
  * @param style 形态：无背景 / 淡主题色圆底 / 白玻璃 / 黑玻璃
  * @param size 圆形直径，也是触控边长
+ * @param toggle 非空表示这是开关按钮：值为当前开关状态，语义为 `Role.Switch`
  * @param content 圆内居中的图标内容
  */
 @Composable
@@ -252,6 +269,7 @@ fun IconButton(
     enabled: Boolean = true,
     style: IconButtonStyle = IconButtonStyle.Tinted,
     size: Dp = ButtonDefaults.Height,
+    toggle: Boolean? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -291,7 +309,20 @@ fun IconButton(
                     },
                 )
                 // 点击与圆形底色同界：整块 size 就是背景直径，波纹沿圆裁在底色内
-                .buttonClick(interaction, indication, enabled, onClick)
+                .then(
+                    if (toggle != null) {
+                        Modifier.toggleable(
+                            value = toggle,
+                            interactionSource = interaction,
+                            indication = indication,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = { onClick() },
+                        )
+                    } else {
+                        Modifier.buttonClick(interaction, indication, enabled, onClick)
+                    },
+                )
                 .semantics { this.contentDescription = contentDescription },
             contentAlignment = Alignment.Center,
         ) {

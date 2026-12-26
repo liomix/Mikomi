@@ -56,9 +56,6 @@ private val SeekBarFullHeight = 20.dp
 /** 全屏按钮的纵向触控高：24dp 图标上下各留 6dp，比行内的 48dp 触控盒矮一档（横屏更好贴边） */
 private val FullscreenControlHeight = 36.dp
 
-/** 右缘玻璃圆钮的直径：24dp 图标 + 四边 md（与原先玻璃标签同尺寸） */
-private val GlassTagButtonSize = 56.dp
-
 /**
  * 全屏返回图标的尺寸：按几何占比对齐其他 24dp 图标。
  *
@@ -325,7 +322,7 @@ private fun FullscreenIconButton(
 
 /**
  * 右缘的模拟毛玻璃圆钮：直接用 [IconButton] 的黑玻璃形态（固定黑底 + 白色 24dp 图标），
- * 圆径沿用原玻璃标签的 56dp（24 图标 + 四边 md）。
+ * 圆径取按钮组件默认值（40dp），不另传 size。
  */
 @Composable
 private fun GlassTagButton(
@@ -339,7 +336,6 @@ private fun GlassTagButton(
         onClick = onClick,
         modifier = modifier,
         style = IconButtonStyle.GlassBlack,
-        size = GlassTagButtonSize,
     ) {
         MikomiIcon(
             source = icon,

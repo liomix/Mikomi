@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,11 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -42,12 +38,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Container
+import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.Tag
-import com.liomix.mikomi.core.component.TagStyle
 import com.liomix.mikomi.core.component.icon.IconSource
+import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.player.EpisodeItem
@@ -72,10 +69,10 @@ private val CountTagSkeletonWidth = 76.dp
  * 播放页「剧集」标签内容：头部一行（左排序胶囊、右「共 N 集」标签）+ 选集网格。
  *
  * 头部：
- * - 左侧总集数用非选择器 [Tag] 显示「共 N 集」，其中集数数字用主题色（富文本）；
- * - 右侧排序按钮用非选择器 [Tag] 包裹 `IconSource.Sort`（与弹幕 / 源名胶囊同一套外形），
- *   正序朝上、倒序翻转 180°；点击切换方向并弹 Toast 说明切到了哪一序；
- *   它的内边距按「与集数胶囊等高」反算（内边距收窄、图标 20，高度 = 集数文字行高 + 上下默认留白）。
+ * - 左侧总集数用只读 [Tag] 显示「共 N 集」，其中集数数字用主题色（富文本）；
+ * - 右侧排序按钮用 [IconButton] 包裹 `IconSource.Sort`（纯图标圆形淡主题色底），
+ *   正序朝上、倒序翻转 180°；圆径按左侧集数 Tag 实测高度取值，两枚控件等高；
+ *   点击切换方向并弹 Toast 说明切到了哪一序。
  *
  * 网格：[GridCells.Adaptive] 按最小卡宽自适应列数（手机 3 列、宽屏更多），
  * 排序在组件内按集号稳定排序，页面只声明方向与回调。
@@ -205,9 +202,8 @@ private fun EpisodeHeader(
             append(" 集")
         }
     }
-    // 排序胶囊是正圆、直径与集数胶囊等高：图标 20 + 四边内边距 = 集数胶囊高度（实测文字行 + 默认上下留白）
+    // 排序按钮是正圆、直径与左侧集数 Tag 等高：集数胶囊高度实测得出
     val tagHeight = rememberHeaderTagHeight()
-    val sortPadding = ((tagHeight - IconSize.Medium.dp) / 2).coerceAtLeast(0.dp)
 
     Row(
         modifier = modifier
@@ -217,25 +213,23 @@ private fun EpisodeHeader(
     ) {
         Tag(text = countLabel)
         Spacer(Modifier.weight(1f))
-        // 展示型 Tag 不接收 onClick：行为由 modifier 显式附加（与弹幕胶囊同一做法）
-        Tag(
-            style = TagStyle.Display,
-            icon = IconSource.Sort,
-            iconSize = IconSize.Medium,
-            iconModifier = Modifier.rotate(rotation),
-            contentPadding = PaddingValues(sortPadding),
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(role = Role.Button) {
-                    onOrderToggle()
-                    // 提示切换后的方向：当前正序 → 切完是倒序，反之亦然
-                    toast.show(if (ascending) "已切换为倒序" else "已切换为正序")
-                }
-                .semantics {
-                    contentDescription =
-                        if (ascending) "正序，点击切换为倒序" else "倒序，点击切换为正序"
-                },
-        )
+        // 排序按钮：纯图标圆形淡主题色按钮；图标随方向翻转 180°
+        IconButton(
+            contentDescription = if (ascending) "正序，点击切换为倒序" else "倒序，点击切换为正序",
+            onClick = {
+                onOrderToggle()
+                // 提示切换后的方向：当前正序 → 切完是倒序，反之亦然
+                toast.show(if (ascending) "已切换为倒序" else "已切换为正序")
+            },
+            size = tagHeight,
+        ) {
+            MikomiIcon(
+                source = IconSource.Sort,
+                contentDescription = null,
+                modifier = Modifier.rotate(rotation),
+                size = IconSize.Medium,
+            )
+        }
     }
 }
 

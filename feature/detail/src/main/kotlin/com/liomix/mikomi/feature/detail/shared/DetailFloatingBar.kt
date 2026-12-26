@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.ButtonDefaults
 import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.LottieIcon
@@ -28,11 +27,14 @@ import com.liomix.mikomi.core.theme.Theme
 
 /** 悬浮按钮组的固定规格：两个按钮等大、各自独立成圆 */
 internal object DetailFloatingBarDefaults {
+    /** 单个圆钮的直径：浮在封面上的主操作，比按钮组件默认 40dp 大一档，显式传 size */
+    val ButtonSize = 56.dp
+
     /** 两个圆钮之间的垂直间距（与 `Theme.spacing.lg` 同档） */
     val Gap = 16.dp
 
-    /** 整组占用的高度：两个圆钮（[IconButton] 默认高度）+ 中间间距 */
-    val TotalHeight = ButtonDefaults.Height * 2 + Gap
+    /** 整组占用的高度：两个圆钮 + 中间间距 */
+    val TotalHeight = ButtonSize * 2 + Gap
 
     /** 收藏 Lottie 素材是 512 画布、可见图形约占七成，36dp 盒子约等于 25dp 可见 */
     val CollectIconSize = 36.dp
@@ -45,7 +47,7 @@ internal object DetailFloatingBarDefaults {
  * 详情页右下角的悬浮操作按钮组：收藏 + 播放，两个圆钮**垂直排列、各自独立**，只放图标不写文字。
  *
  * 每颗都直接用 [IconButton]（淡主题色正圆底 `primaryContainer` + 图标 `onPrimaryContainer`），
- * 不共享底板，尺寸、按压缩放、水波纹与全 App 其它圆钮同一套规则；这里不再自定义圆钮规格。
+ * 不共享底板，按压缩放、水波纹与全 App 其它圆钮同一套规则；只有直径显式取 56dp（不用默认 40dp）。
  * 播放按钮用 `detail_play` 矢量动画（素材原色）：**只在入场时播一遍**并停在末帧，点击不重播，
  * 点击动作直接交给 [onPlayClick]。
  *
@@ -147,6 +149,7 @@ private fun CollectButton(
             onFavoriteChange(target)
         },
         modifier = modifier,
+        size = DetailFloatingBarDefaults.ButtonSize,
     ) {
         when {
             playing -> {
@@ -198,6 +201,7 @@ private fun PlayButton(
         contentDescription = "播放",
         onClick = onClick,
         modifier = modifier,
+        size = DetailFloatingBarDefaults.ButtonSize,
     ) {
         LottieIcon(
             resId = ComponentR.raw.detail_play,

@@ -194,7 +194,9 @@ private fun HotCard(
         // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
         val artHeight = maxHeight * HotArtHeightFraction
         // 封面层（底图 + 压暗渐变）作为共享封面素材：热搜图是宽幅（17:6），
-        // 进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面
+        // 进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面。
+        // 圆角裁切必须挂在共享节点本身上（enterCoverFlight 之后）：进共享转场后节点会被提到 overlay，
+        // 外层 BoxWithConstraints 的 clip(shape) 不再跟着走，只挂外层就会在飞行时长出直角。
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -202,7 +204,8 @@ private fun HotCard(
                     flightKey = item.flightKey,
                     coverShape = CoverShape.Wide,
                     shape = shape,
-                ),
+                )
+                .clip(shape),
         ) {
             // 底层：清晰封面整张铺满（素材已是卡片宽高比）
             Image(

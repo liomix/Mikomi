@@ -219,10 +219,13 @@ private fun EnterCoverFrame(
         } else {
             Modifier
         }
+        // 圆角裁切同样挂在共享节点本身上：共享转场把节点提到 overlay 时父级 clip 不再跟随，
+        // 节点自带 clip(shape) 才能让等比封面与宽幅入口两端都保持圆角、不露出直角边
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .then(flightModifier),
+                .then(flightModifier)
+                .clip(shape),
         ) {
             content()
         }

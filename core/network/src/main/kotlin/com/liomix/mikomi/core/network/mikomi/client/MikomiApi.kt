@@ -13,7 +13,7 @@ import retrofit2.http.GET
 interface MikomiApi {
 
     /**
-     * 首页轮播列表：`GET carousel/carousel.json`。
+     * 首页轮播列表：`GET carousel/carousel.json`（稳定文件名，配置更新直接覆盖并 push）。
      *
      * 数据源就是 **Git 仓库**：在 Mikomi-Res 里改 `carousel/carousel.json` 并 push，
      * Pages 重新发布后 App 即可读到；不走 Bangumi，也没有其他来源。

@@ -7,6 +7,11 @@ package com.liomix.mikomi.core.model
  * - [Wide]：宽幅运营图（首页轮播 24:19、热搜卡片 17:6）。与详情页封面异构，只飞容器边界、两端内容各自裁切后淡换，
  *   不把宽图硬缩进竖版封面框里变形。
  */
+/**
+ * 路由（`DetailRoute`）的可序列化字段，release 混淆时必须保留类名（见 `app/proguard-rules.pro`）：
+ * kotlinx.serialization 的默认 `serialName` 就是全限定名，R8 改名后反序列化会按旧名找不到枚举
+ * （`Cannot find class with name "…CoverShape"`），冷启动即崩。
+ */
 enum class CoverShape {
     Poster,
     Wide,

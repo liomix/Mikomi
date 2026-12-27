@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -312,12 +313,13 @@ private fun CarouselItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val coverShape = MaterialTheme.shapes.medium
     val coverFlight = if (flightKey != null) {
         Modifier.enterCoverFlight(
             flightKey = flightKey,
             coverShape = CoverShape.Wide,
-            shape = coverShape,
+            // 轮播整页出血、静止时是直角：飞行起点保持直角（不让圆角在起跳瞬间突然冒出来），
+            // 只有最后一段淡入的详情封面带 12dp 圆角，两端圆角靠换场自然衔接；返回时相反
+            shape = RectangleShape,
         )
     } else {
         Modifier

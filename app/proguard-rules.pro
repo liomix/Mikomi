@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# 路由序列化参数里的枚举：kotlinx.serialization 默认用全限定名做 serialName，
+# R8 改名后 SavedState 恢复路由会找不到类（Release 冷启动崩溃）；保留类名与成员
+-keep class com.liomix.mikomi.core.model.CoverShape { *; }

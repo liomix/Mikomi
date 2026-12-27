@@ -1,7 +1,6 @@
 package com.liomix.mikomi.core.network.di
 
 import com.liomix.mikomi.core.network.mikomi.client.MikomiApi
-import com.liomix.mikomi.core.network.mirror.MirrorInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,9 +15,10 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 /**
  * Mikomi 自有静态资源的网络装配：只负责 [MikomiApi]。
  *
- * 资源托管在 GitHub Pages（公开只读、无鉴权），复用 [NetworkBaseModule] 的共享
- * OkHttpClient / Json，并挂上 [MirrorInterceptor]：先走默认镜像，失败自动回源；
- * 不与其他 Retrofit 绑定混在一起。
+ * 两个接口都是运营配置 JSON（`carousel.json` / `search_hot.json`）：体积极小但要求**改完即生效**，
+ * 所以直接走规范源（GitHub Pages），不挂镜像拦截器 —— 镜像/CDN 回源有缓存，
+ * 之前轮播改了 JSON 推上去，设备经镜像拿到的仍是旧配置；镜像只留给 Coil 加载的大体积图片素材。
+ * 复用 [NetworkBaseModule] 的共享 OkHttpClient / Json。
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,17 +32,10 @@ object MikomiNetworkModule {
     fun provideMikomiApi(
         baseClient: OkHttpClient,
         json: Json,
-        mirrorInterceptor: MirrorInterceptor,
-    ): MikomiApi {
-        // 派生 client 再加镜像拦截器：共享的 baseClient 不挂轮播专用规则
-        val client = baseClient.newBuilder()
-            .addInterceptor(mirrorInterceptor)
-            .build()
-        return Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(MikomiApi::class.java)
-    }
+    ): MikomiApi = Retrofit.Builder()
+        .baseUrl(BASE_URL)
+        .client(baseClient)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(MikomiApi::class.java)
 }

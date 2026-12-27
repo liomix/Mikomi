@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -47,6 +46,7 @@ import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.EnterCover
 import com.liomix.mikomi.core.componentpro.coverImageUrl
 import com.liomix.mikomi.core.componentpro.enterTitleFlight
+import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
@@ -61,16 +61,6 @@ private val BackdropBlurRadius = 40.dp
 
 /** 头图上次要文字的透明度 */
 private const val HeaderSecondaryAlpha = 0.9f
-
-/**
- * 把入口声明的横向取景中心（0..1，0 贴左 / 0.5 居中 / 1 贴右）换算成 Compose 的对齐参数。
- *
- * [BiasAlignment] 的取值域是 -1..1（0 才是居中），这是唯一做这次换算的地方：
- * 业务侧只写 0..1 比例，不再在展示层直接填 -1..1，避免把 0.5 当居中却得到偏右 75% 的坑。
- * 纵向恒居中（宽幅/竖版图在本头部里纵向都不溢出，不受取景影响）。
- */
-private fun CoverCrop.toAlignment(): Alignment =
-    BiasAlignment(horizontalBias = horizontal * 2f - 1f, verticalBias = 0f)
 
 /**
  * 详情页自绘头部：高斯模糊头图铺满背景 + 左对齐动漫标题 + 下方摘要（左竖版封面、右首播 / 排名 / 评分）。
@@ -103,7 +93,7 @@ fun DetailAniSummary(
     // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
     val coverPainter = rememberImagePainter(backdrop)
     // 背景与封面共用同一份由入口声明的取景中心：轮播、热搜图尺寸不同，各按各的构图裁
-    val imageAlignment = previewCrop.toAlignment()
+    val imageAlignment = previewCrop.toImageAlignment()
 
     Box(
         modifier = modifier

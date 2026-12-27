@@ -46,8 +46,10 @@ import com.liomix.mikomi.core.componentpro.Shatter
 import com.liomix.mikomi.core.componentpro.enterCoverFlight
 import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.componentpro.rememberShatterState
+import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.coverCrop
 import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
@@ -334,6 +336,8 @@ private fun CarouselItem(
                 // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
                 contentDescription = if (showTitle) null else carousel.title,
                 contentScale = ContentScale.Crop,
+                // 转场中节点被压窄成详情封面比例时，与详情端用同一取景中心，两端裁出同一块画面
+                alignment = carousel.coverCrop.toImageAlignment(),
                 onLoadStateChange = { state ->
                     if (state == ImageLoadState.Success) onLoaded()
                 },

@@ -36,7 +36,9 @@ import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.componentpro.enterCoverFlight
 import com.liomix.mikomi.core.componentpro.enterTitleFlight
+import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.coverCrop
 import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
@@ -207,11 +209,14 @@ private fun HotCard(
                 )
                 .clip(shape),
         ) {
-            // 底层：清晰封面整张铺满（素材已是卡片宽高比）
+            // 底层：清晰封面整张铺满（素材已是卡片宽高比）。
+            // 静止时不裁切，取景中心无感；转场中节点被压窄成详情封面比例时，用与详情同一份取景中心，
+            // 两端裁出同一块画面，交叉淡换才不会有画面左右错位
             Image(
                 model = item.coverUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = item.coverCrop.toImageAlignment(),
                 modifier = Modifier.matchParentSize(),
             )
             // 左侧压暗保证白字可读，右侧渐透露出封面本身

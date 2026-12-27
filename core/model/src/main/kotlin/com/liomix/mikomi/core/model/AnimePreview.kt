@@ -79,6 +79,20 @@ val Carousel.flightKey: String
 val SearchHot.flightKey: String
     get() = searchHotFlightKey(id)
 
+/** 轮播封面在详情裁切时的取景中心（入口卡片转场缩窄时也用同一份，两端裁到同一块画面） */
+val Carousel.coverCrop: CoverCrop
+    get() = CarouselCoverCrop
+
+/** 热搜封面在详情裁切时的取景中心（入口卡片与详情端共用同一份） */
+val SearchHot.coverCrop: CoverCrop
+    get() = SearchHotCoverCrop
+
+/** 轮播图 24:19：裁进 2:3 后仍保留约一半宽度，取景接近居中 */
+private val CarouselCoverCrop = CoverCrop(0.50f)
+
+/** 热搜图 17:6：只剩约四分之一宽度可见，人物主体偏右，取景需要比轮播明显更靠右 */
+private val SearchHotCoverCrop = CoverCrop(0.75f)
+
 /** 竖版海报卡片（首页网格 / 搜索结果）的入场素材：卡片上那张竖版封面直接当封面图 */
 fun Anime.toPreview(): AnimePreview = AnimePreview(
     animeId = id,
@@ -95,8 +109,7 @@ fun Carousel.toPreview(): AnimePreview = AnimePreview(
     title = title,
     bannerUrl = imageUrl,
     coverShape = CoverShape.Wide,
-    // 轮播图 24:19：裁进 2:3 后仍保留约一半宽度，取景接近居中、略偏右
-    coverCrop = CoverCrop(0.50f),
+    coverCrop = coverCrop,
 )
 
 /** 热搜卡片的入场素材：宽幅运营图（17:6）放进横幅位，共享转场走边界飞行 */
@@ -106,6 +119,5 @@ fun SearchHot.toPreview(): AnimePreview = AnimePreview(
     title = title,
     bannerUrl = coverUrl,
     coverShape = CoverShape.Wide,
-    // 热搜图 17:6：只剩约四分之一宽度可见，人物主体偏右，取景需要比轮播明显更靠右
-    coverCrop = CoverCrop(0.75f),
+    coverCrop = coverCrop,
 )

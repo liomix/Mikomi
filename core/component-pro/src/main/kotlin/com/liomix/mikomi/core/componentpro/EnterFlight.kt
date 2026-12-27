@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
@@ -22,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.theme.Theme
@@ -113,21 +115,30 @@ private fun rememberStandardBoundsTransform(): BoundsTransform {
 }
 
 /**
- * 宽幅入口两端内容的换场：目标先淡入到实，来源再退场。
+ * 宽幅入口两端内容的换场：**整个边界飞行期间保持来源内容不动，最后一段才换到目标内容**。
  *
- * 两张半透明图交叉叠在一起会透出背后页面（画面发雾、变淡），返回时轮播图最明显；
- * 把两段错开——前 [Theme.motion.quickMs] 来源保持不透明、目标淡入铺实，最后一段才让来源退掉——
- * 任何一帧都有一张实底，只在实底上换画，不发雾也不露底。时长与边界飞行（标准页面时长）对齐。
+ * 两张半透明图交叉叠在一起会透出背后页面（画面发雾、变淡）；而目标内容过早淡入，
+ * 又会让最终形态（如返回时的热搜卡片）在转场结束前就提前显形、看起来像叠了一层图。
+ * 现在前 `standardMs - quickMs` 保持来源不透明、仅边界在变；最后 `quickMs` 才在实底上完成换画，
+ * 目标内容铺满的瞬间正好等于转场结束。时长与边界飞行（标准页面时长）对齐。
  */
 @Composable
 private fun rememberWideContentFade(): Pair<EnterTransition, ExitTransition> {
     val motion = Theme.motion
     return remember(motion) {
-        val enter = fadeIn(animationSpec = tween(motion.quickMs, easing = motion.enterEasing))
+        val swapDelayMs = (motion.standardMs - motion.quickMs).coerceAtLeast(0)
+        val swapMs = (motion.standardMs - swapDelayMs).coerceAtLeast(0)
+        val enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = swapMs,
+                delayMillis = swapDelayMs,
+                easing = motion.enterEasing,
+            ),
+        )
         val exit = fadeOut(
             animationSpec = tween(
-                durationMillis = (motion.standardMs - motion.quickMs).coerceAtLeast(0),
-                delayMillis = motion.quickMs,
+                durationMillis = swapMs,
+                delayMillis = swapDelayMs,
                 easing = motion.enterEasing,
             ),
         )
@@ -231,6 +242,15 @@ private fun EnterCoverFrame(
         }
     }
 }
+
+/**
+ * 把入口声明的横向取景中心（0..1，0 贴左 / 0.5 居中 / 1 贴右）换算成图片的对齐参数。
+ *
+ * [BiasAlignment] 的取值域是 -1..1（0 才是居中），这是唯一做这次换算的地方：
+ * 业务侧只写 0..1 比例，展示层统一经这里用；入口卡片与详情封面共用同一份，转场缩窄时裁的是同一块画面。
+ */
+fun CoverCrop.toImageAlignment(): Alignment =
+    BiasAlignment(horizontalBias = horizontal * 2f - 1f, verticalBias = 0f)
 
 /**
  * 入场封面与详情头部背景共用的一张图：优先 coverUrl（首页卡片已加载并落盘），

@@ -94,7 +94,7 @@ class DetailViewModel @Inject constructor(
         val shown = when {
             anime == null -> previewAnime
             previewAnime == null -> anime
-            else -> anime.preferPreviewMedia(previewAnime)
+            else -> anime.preferPreviewMaterial(previewAnime)
         }
         val creditsError = (creditLoad as? CreditsLoad.Failed)?.message?.takeIf { credits.isEmpty }
         DetailUiState(
@@ -414,10 +414,12 @@ private data class TabsUi(
 private fun Anime.keyword(): String = title.ifBlank { originalTitle.orEmpty() }
 
 /**
- * 保留入场预览的图片媒体：文本等事实用最新数据，[Anime.coverUrl] / [Anime.bannerUrl]
- * 沿用用户点进来的那张图（首页卡片两者本就相同，轮播 / 热搜则避免换图导致头部黑闪）。
+ * 保留入场素材的标题与图片：共享标题 / 共享封面落地就是用户点进来的那一份（轮播 / 热搜的运营标题与配图），
+ * 数据回来后不换字也不换图，标题不会落地又变成另一行（Bangumi 标题）；其余事实字段用最新数据。
+ * [Anime.coverUrl] / [Anime.bannerUrl] 沿用入口那张图（首页卡片两者本就相同，轮播 / 热搜避免换图导致头部黑闪）。
  */
-private fun Anime.preferPreviewMedia(preview: Anime): Anime = copy(
+private fun Anime.preferPreviewMaterial(preview: Anime): Anime = copy(
+    title = preview.title.ifBlank { title },
     coverUrl = preview.coverUrl ?: preview.bannerUrl ?: coverUrl,
     bannerUrl = preview.bannerUrl ?: bannerUrl,
 )

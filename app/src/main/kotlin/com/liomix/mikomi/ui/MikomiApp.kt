@@ -214,11 +214,10 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 }
 
 /**
- * 系统栏图标明暗只有宿主一个决定者：按当前落点路由（[pageBarIcons]）与主题立刻给口径。
+ * 系统栏图标明暗唯一入口：状态栏与导航栏各写各的。
  *
- * 页面不再自己保存 / 还原窗口外观 —— 那样退场页要等转场动画结束、离开组合时才还原，
- * 返回时动画期间一直是旧页的浅色图标压在浅色首页 / 轮播图上，动画结束才翻成深色，看起来就是闪一下。
- * `enableEdgeToEdge()` 只在启动时按系统深色模式定一次外观，之后手动切主题也要这里跟着改。
+ * 分成两条 effect 而不是合在一条：导航栏口径变化（如首页 ⇄ 详情）时不该顺带把没变的状态栏
+ * 再写一遍 —— 部分机型对同一值重写系统栏外观也会闪一下；口径没变就完全不碰窗口。
  */
 @Composable
 private fun SystemBarAppearance(
@@ -227,20 +226,28 @@ private fun SystemBarAppearance(
 ) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
-    LaunchedEffect(activity, view, statusBarDarkIcons, navigationBarDarkIcons) {
-        val controller = WindowCompat.getInsetsController(activity.window, view)
-        controller.isAppearanceLightStatusBars = statusBarDarkIcons
-        controller.isAppearanceLightNavigationBars = navigationBarDarkIcons
+    LaunchedEffect(activity, view, statusBarDarkIcons) {
+        WindowCompat.getInsetsController(activity.window, view).isAppearanceLightStatusBars =
+            statusBarDarkIcons
+    }
+    LaunchedEffect(activity, view, navigationBarDarkIcons) {
+        WindowCompat.getInsetsController(activity.window, view).isAppearanceLightNavigationBars =
+            navigationBarDarkIcons
     }
 }
 
 /**
  * 页面固定的系统栏图标明暗（`null` = 跟着主题明暗走）。
  *
- * 状态栏：首页与详情页**统一浅色（白色）图标** —— 首页顶上是轮播图、详情是深纱头图，
- * 两边来回图标不换色，就不会在转场时翻一下；其余页面按背景前提（地图浅底深色、播放随全屏），
- * 没写的交回主题。
- * 导航栏：首页要留给手势条可见（浅色首页配深色手势条，交回主题），其余同页面口径。
+ * 状态栏按「栏后面实际是什么」定，**只有顶区背景与主题无关的页面才写死**：
+ * - 详情页：深纱头图铺到状态栏后面（深浅主题都如此）→ 固定浅色（白色）图标；
+ * - 巡礼地图：站点永远是浅色底 → 固定深色图标；
+ * - 播放页：行内是白底 → 深色图标；全屏看视频系统栏滑出 → 浅色图标；
+ * - 首页及其余页面（搜索 / 搜索结果 / 我的 / 设置 / 主题等）：背后就是跟主题走的画面 / 页面底色 →
+ *   交回主题（浅色主题深色图标、深色主题浅色图标）。首页不再写死白色：浅色主题下它就是浅底，
+ *   该黑就得黑，从别的跟主题的页回首页也不会翻色。
+ *
+ * 导航栏贴页面底部底色：同样交回主题；只有地图（浅底）与播放（行内白底 / 全屏视频）例外。
  */
 private data class PageBarIcons(
     val statusBarDark: Boolean?,
@@ -251,13 +258,9 @@ private fun pageBarIcons(
     route: NavDestination?,
     playerFullscreen: Boolean,
 ): PageBarIcons = when {
-    route?.hasRoute<HomeRoute>() == true -> PageBarIcons(
-        statusBarDark = false,
-        navigationBarDark = null,
-    )
     route?.hasRoute<DetailRoute>() == true -> PageBarIcons(
         statusBarDark = false,
-        navigationBarDark = false,
+        navigationBarDark = null,
     )
     route?.hasRoute<MapRoute>() == true -> PageBarIcons(
         statusBarDark = true,
@@ -308,7 +311,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
     }
     val showBar = isTopLevel && (!mapImmersive || barPeek)
 
-    // ## 系统栏图标：宿主统一决定，按落点路由立刻切换
+    // ## 系统栏图标：宿主统一决定，按落点路由切换
     // 播放页全屏会隐藏系统栏、滑出时用浅色图标：页面只上报全屏事实，明暗口径仍由这里按路由算。
     // 离开播放页时复位，下次进播放页从行内（深色图标）起步。
     var playerFullscreen by remember { mutableStateOf(false) }

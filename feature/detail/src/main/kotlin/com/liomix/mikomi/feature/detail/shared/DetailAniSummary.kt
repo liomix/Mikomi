@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonGroup
-import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.rememberImagePainter
 import com.liomix.mikomi.core.component.EnterStart
@@ -47,6 +46,7 @@ import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.EnterCover
 import com.liomix.mikomi.core.componentpro.coverImageUrl
+import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.theme.Theme
@@ -92,8 +92,7 @@ fun DetailAniSummary(
     isFactsLoading: Boolean = false,
     previewCoverShape: CoverShape = CoverShape.Poster,
 ) {
-    // 头图上是深纱 + 白字，状态栏图标进页临时换成白色（离页恢复）
-    StatusBarIcons(dark = false)
+    // 头图上是深纱 + 白字，状态栏图标用浅色——由 app 按落点路由统一决定（见宿主的状态栏口径）
     val backdrop = anime.coverImageUrl
     // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
     val coverPainter = rememberImagePainter(backdrop)
@@ -126,11 +125,16 @@ fun DetailAniSummary(
                     bottom = Theme.spacing.lg,
                 ),
         ) {
+            // 标题自身就是共享标题的落点：不铺满宽度，共享边界贴着文字本身（超长时仍被父宽截住再滚动），
+            // 入口那边有标题就飞进来，没有（如轮播隐藏标题）也不影响这里照常显示
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.enterTitleFlight(
+                    animeId = anime.id,
+                    coverShape = previewCoverShape,
+                ),
             )
             Spacer(Modifier.height(Theme.spacing.lg))
             SummaryBody(

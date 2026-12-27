@@ -38,6 +38,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -67,6 +68,7 @@ import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.detail.detailSection
 import com.liomix.mikomi.feature.home.HomeRoute
 import com.liomix.mikomi.feature.home.homeSection
+import com.liomix.mikomi.feature.map.MapRoute
 import com.liomix.mikomi.feature.map.mapSection
 import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
@@ -184,7 +186,6 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
                 hue = settings.accentHue,
                 glass = glass,
             ) {
-                SystemBarAppearance()
                 Box(
                     modifier = Modifier.drawWithContent {
                         // 平时直接画；只有日夜切换抓旧帧时才录这一层。整屏录制放每帧会白白多一次离屏
@@ -213,21 +214,60 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 }
 
 /**
- * 系统栏图标跟着 App 当前明暗走，而不是只看系统：
- * `enableEdgeToEdge()` 只在启动时按系统深色模式定一次外观，之后在应用里手动切主题它不会跟 ——
- * 浅底配浅色图标等于没有状态栏。取 `Theme.isDark`（已把「跟随系统」解析完），
- * 地图页那种临时改状态栏的页面自己保存/恢复，离开时回到这里设的值。
+ * 系统栏图标明暗只有宿主一个决定者：按当前落点路由（[pageBarIcons]）与主题立刻给口径。
+ *
+ * 页面不再自己保存 / 还原窗口外观 —— 那样退场页要等转场动画结束、离开组合时才还原，
+ * 返回时动画期间一直是旧页的浅色图标压在浅色首页 / 轮播图上，动画结束才翻成深色，看起来就是闪一下。
+ * `enableEdgeToEdge()` 只在启动时按系统深色模式定一次外观，之后手动切主题也要这里跟着改。
  */
 @Composable
-private fun SystemBarAppearance() {
+private fun SystemBarAppearance(
+    statusBarDarkIcons: Boolean,
+    navigationBarDarkIcons: Boolean,
+) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
-    val dark = Theme.isDark
-    LaunchedEffect(activity, view, dark) {
+    LaunchedEffect(activity, view, statusBarDarkIcons, navigationBarDarkIcons) {
         val controller = WindowCompat.getInsetsController(activity.window, view)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
+        controller.isAppearanceLightStatusBars = statusBarDarkIcons
+        controller.isAppearanceLightNavigationBars = navigationBarDarkIcons
     }
+}
+
+/**
+ * 页面固定的系统栏图标明暗（`null` = 跟着主题明暗走）。
+ *
+ * 状态栏：首页与详情页**统一浅色（白色）图标** —— 首页顶上是轮播图、详情是深纱头图，
+ * 两边来回图标不换色，就不会在转场时翻一下；其余页面按背景前提（地图浅底深色、播放随全屏），
+ * 没写的交回主题。
+ * 导航栏：首页要留给手势条可见（浅色首页配深色手势条，交回主题），其余同页面口径。
+ */
+private data class PageBarIcons(
+    val statusBarDark: Boolean?,
+    val navigationBarDark: Boolean?,
+)
+
+private fun pageBarIcons(
+    route: NavDestination?,
+    playerFullscreen: Boolean,
+): PageBarIcons = when {
+    route?.hasRoute<HomeRoute>() == true -> PageBarIcons(
+        statusBarDark = false,
+        navigationBarDark = null,
+    )
+    route?.hasRoute<DetailRoute>() == true -> PageBarIcons(
+        statusBarDark = false,
+        navigationBarDark = false,
+    )
+    route?.hasRoute<MapRoute>() == true -> PageBarIcons(
+        statusBarDark = true,
+        navigationBarDark = true,
+    )
+    route?.hasRoute<PlayerRoute>() == true -> PageBarIcons(
+        statusBarDark = !playerFullscreen,
+        navigationBarDark = !playerFullscreen,
+    )
+    else -> PageBarIcons(statusBarDark = null, navigationBarDark = null)
 }
 
 @Composable
@@ -267,6 +307,20 @@ private fun AppNavigation(pageMotion: PageMotion) {
         }
     }
     val showBar = isTopLevel && (!mapImmersive || barPeek)
+
+    // ## 系统栏图标：宿主统一决定，按落点路由立刻切换
+    // 播放页全屏会隐藏系统栏、滑出时用浅色图标：页面只上报全屏事实，明暗口径仍由这里按路由算。
+    // 离开播放页时复位，下次进播放页从行内（深色图标）起步。
+    var playerFullscreen by remember { mutableStateOf(false) }
+    LaunchedEffect(currentDestination) {
+        if (currentDestination?.hasRoute<PlayerRoute>() != true) playerFullscreen = false
+    }
+    val baseDarkIcons = !Theme.isDark
+    val pageBars = pageBarIcons(currentDestination, playerFullscreen)
+    SystemBarAppearance(
+        statusBarDarkIcons = pageBars.statusBarDark ?: baseDarkIcons,
+        navigationBarDarkIcons = pageBars.navigationBarDark ?: baseDarkIcons,
+    )
 
     // 返回按页守卫：页面退场过渡期间仍留在组合里，同一位置的连点会再次触发它的 onBack，
     // 无守卫的 `popBackStack()` 会把下面一页也弹掉（连点主题页左上角会一路退回首页）。
@@ -375,7 +429,10 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                     )
                                 },
                             )
-                            playerSection(onBack = backFrom(PlayerRoute::class))
+                            playerSection(
+                                onBack = backFrom(PlayerRoute::class),
+                                onFullscreenChange = { playerFullscreen = it },
+                            )
                             settingsSection(
                                 onBack = backFrom(SettingsRoute::class),
                                 onOpenTheme = {

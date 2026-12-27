@@ -44,6 +44,7 @@ import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.Shatter
 import com.liomix.mikomi.core.componentpro.enterCoverFlight
+import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
@@ -105,8 +106,8 @@ private const val AutoScrollMillis = 620
  * 3. 粉碎播完回调里把默认图层摘掉，从此只剩远程轮播 —— 不叠两层、不常驻、不重播。
  * 请求失败 / 没数据就一直停在占位帧，默认图兜底，不会露出空白。
  *
- * 底边擦除挂在整叠（远程 + 默认 + 粒子）外面：占位期默认图底边不会漏出下层，
- * 标题离底边一档以上，不受 12dp 擦除带影响。
+ * 底边擦除按可见层各自挂：远程每页的封面图（在共享飞行的节点层里，飞行中也带着同一道擦除）、
+ * 默认图与粒子层；标题离底边一档以上，不受 12dp 擦除带影响。
  *
  * 整页跟手滑动，不靠邻页缩放/透明或页间距做假层次（那两道叠出来就是一条纯底色白边）：
  * 同一份拖拽进度只驱动区内的图内视差与标题错峰 —— 画面比页签慢 6%、向中心收拢并等比放大补边，
@@ -148,11 +149,11 @@ fun HomeCarousel(
     ) {
         // 视差用像素位移：页宽就是轮的满宽
         val pageWidthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
-        // 底边统一擦成页面底色：盖住远程轮播、默认图、尘化粒子三层
+        // 底边渐隐挂到每张图自己身上（见下）：共享转场录制的是 Image 这一层，
+        // 若还留在整叠外面，飞行期间不参与擦除、落地才突然出现，底边会闪一下
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .fadeOutBottom(BottomFadeHeight),
+                .fillMaxSize(),
         ) {
             if (items.isNotEmpty()) {
                 // 页码与内容绑定：id 序列变了就重建 pager，而不是沿用旧页码
@@ -235,7 +236,10 @@ fun HomeCarousel(
                 Shatter(
                     state = shatterState,
                     onShattered = { revealed = true },
-                    modifier = Modifier.matchParentSize(),
+                    // 默认图与粒子层继承同一条底边渐隐（原先整叠统一擦，现按可见层各自擦）
+                    modifier = Modifier
+                        .matchParentSize()
+                        .fadeOutBottom(BottomFadeHeight),
                 ) {
                     Image(
                         model = ComponentR.drawable.carousel_default,
@@ -318,8 +322,9 @@ private fun CarouselItem(
                 onLoadStateChange = { state ->
                     if (state == ImageLoadState.Success) onLoaded()
                 },
-                // 底边擦除由轮播整叠统一处理，这里铺满；进度只在绘制阶段读。
-                // 轮播是宽幅运营图（24:19），进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面
+                // 底边渐隐放进共享层里（在 enterCoverFlight 之后），飞行中与落地后都有同一道擦除；
+                // 共享转场把匹配到的节点提到覆盖层，父级的擦除不会跟着走，所以不能留在外面。
+                // 进度只在绘制阶段读
                 modifier = Modifier
                     .fillMaxSize()
                     .enterCoverFlight(
@@ -327,6 +332,7 @@ private fun CarouselItem(
                         coverShape = CoverShape.Wide,
                         shape = coverShape,
                     )
+                    .fadeOutBottom(BottomFadeHeight)
                     .graphicsLayer {
                         val offset = pageOffset()
                         val pull = abs(offset)
@@ -355,7 +361,10 @@ private fun CarouselItem(
                         alpha = fraction * fraction
                         translationY = (1f - fraction) * TitleSettleShift.toPx()
                     }
-                    .padding(Theme.spacing.lg),
+                    .padding(Theme.spacing.lg)
+                    // 标题与封面分开登记：标题飞自己的边界（宽幅入口节奏与封面同步），
+                    // 隐藏标题时不登记，详情页照常显示自己的标题
+                    .enterTitleFlight(animeId = carousel.animeId, coverShape = CoverShape.Wide),
             )
         }
     }

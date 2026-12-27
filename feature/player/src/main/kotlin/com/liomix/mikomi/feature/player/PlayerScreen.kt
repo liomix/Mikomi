@@ -42,10 +42,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.BottomSheet
-import com.liomix.mikomi.core.component.ImmersiveSystemBars
+import com.liomix.mikomi.core.component.ImmersiveSystemBar
 import com.liomix.mikomi.core.component.LandscapeOrientation
 import com.liomix.mikomi.core.component.LocalToastState
-import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
 import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.model.video.CandidateOrigin
@@ -72,12 +71,16 @@ private const val VIDEO_ASPECT_RATIO = 16f / 9f
  * 切全屏不黑一帧；页面内容（标签栏 / 选集）只作为舞台下面的占位，全屏时不再组合。
  *
  * 状态栏：行内白底黑字（页面最底层画白条）；全屏隐藏系统栏，滑出时用浅色图标。
+ * 图标明暗由宿主按落点路由与全屏状态统一决定，页面只上报全屏事实（[onFullscreenChange]）。
  * 根 `Box` 最上层挂与详情页共用的 [PlaybackSourceSheet]（换源）与全屏选集抽屉。
+ *
+ * @param onFullscreenChange 全屏切换回调：宿主据此切换状态栏图标明暗（唯一决定者）
  */
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onFullscreenChange: (Boolean) -> Unit = {},
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,13 +105,13 @@ fun PlayerScreen(
             viewModel.onPlaybackErrorShown()
         }
     }
-    // 退出全屏时收掉只属于全屏的选集抽屉
+    // 退出全屏时收掉只属于全屏的选集抽屉；全屏状态上报宿主，状态栏图标明暗由宿主统一决定
     LaunchedEffect(isFullscreen) {
         if (!isFullscreen) episodesSheetVisible = false
+        onFullscreenChange(isFullscreen)
     }
 
-    StatusBarIcons(dark = !isFullscreen)
-    ImmersiveSystemBars(enabled = isFullscreen)
+    ImmersiveSystemBar(enabled = isFullscreen)
     LandscapeOrientation(enabled = isFullscreen)
     BackHandler(enabled = isFullscreen) { isFullscreen = false }
 

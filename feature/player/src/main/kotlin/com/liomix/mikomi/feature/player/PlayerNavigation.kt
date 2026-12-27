@@ -18,8 +18,12 @@ data class PlayerRoute(
 
 fun NavGraphBuilder.playerSection(
     onBack: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit = {},
 ) {
     composable<PlayerRoute> {
-        PlayerScreen(onBack = onBack)
+        PlayerScreen(
+            onBack = onBack,
+            onFullscreenChange = onFullscreenChange,
+        )
     }
 }

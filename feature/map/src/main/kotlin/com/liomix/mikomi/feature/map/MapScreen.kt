@@ -41,7 +41,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
 import kotlinx.coroutines.delay
 import com.liomix.mikomi.core.component.Loading
-import com.liomix.mikomi.core.component.StatusBarIcons
 import com.liomix.mikomi.core.component.R
 import com.liomix.mikomi.core.component.suppressBackdrop
 import com.liomix.mikomi.core.theme.Theme
@@ -131,10 +130,8 @@ fun MapScreen(
     // 所以先跟背景源说一声 —— 这一屏的玻璃退回假玻璃，别的页照旧
     suppressBackdrop()
 
-    // 地图铺到状态栏下之后，状态栏图标得转深色：地图永远是浅色底，深色主题下系统给的是
-    // 浅色图标，压在浅色地图上等于看不见。离页恢复原值，别的页面仍按主题走
-    StatusBarIcons(dark = true)
-
+    // 地图铺到状态栏下：站点永远是浅色底，状态栏图标固定深色——
+    // 由 app 按落点路由统一决定（见宿主的状态栏口径），页面不自己改窗口外观
     var loading by remember { mutableStateOf(true) }
     var map by remember { mutableStateOf<MapWebView?>(null) }
     var focused by remember { mutableStateOf(false) }

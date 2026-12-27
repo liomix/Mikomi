@@ -5,6 +5,7 @@ import androidx.navigation.compose.composable
 import com.liomix.mikomi.core.componentpro.SharedFlightHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.posterFlightKey
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,6 +24,11 @@ data class DetailRoute(
      * 共享封面转场据此选「整块缩放」还是「边界飞行」；没有入场预览时无意义。
      */
     val previewCoverShape: CoverShape = CoverShape.Poster,
+    /**
+     * 入场素材的共享转场归属 key（如 `carousel:carousel-01` / `search-hot:xxx` / `poster:xxx`）：
+     * 由入口发给具体条目、随路由带来，详情页只按它配对；没有入场预览时为 null（不登记共享转场）。
+     */
+    val previewFlightKey: String? = null,
 ) {
     /** 从任一封面入口上交的入场素材直接构造详情路由 */
     constructor(preview: AnimePreview) : this(
@@ -31,6 +37,7 @@ data class DetailRoute(
         previewCoverUrl = preview.coverUrl,
         previewBannerUrl = preview.bannerUrl,
         previewCoverShape = preview.coverShape,
+        previewFlightKey = preview.flightKey,
     )
 
     /** 路由里拆开的预览字段拼回一份入场素材；没有预览（个人页 / 地图等入口）时为 null */
@@ -38,6 +45,8 @@ data class DetailRoute(
         get() = previewTitle?.let { title ->
             AnimePreview(
                 animeId = animeId,
+                // 旧路由（升级前保存的）没带归属时退回海报卡归属：只影响共享转场，预览展示照常
+                flightKey = previewFlightKey ?: posterFlightKey(animeId),
                 title = title,
                 coverUrl = previewCoverUrl,
                 bannerUrl = previewBannerUrl,

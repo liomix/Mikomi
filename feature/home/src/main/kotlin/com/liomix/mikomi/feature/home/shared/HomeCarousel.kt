@@ -48,6 +48,7 @@ import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -218,6 +219,10 @@ fun HomeCarousel(
                             showTitle = showTitle,
                             pageOffset = pageOffset,
                             pageWidthPx = pageWidthPx,
+                            // 只有当前显示的页登记共享转场：无限 pager 会预组合左右相邻页，
+                            // 2 张图时两侧邻页按 mod 都落在同一张上，同 key 出现两份会把彼此当成共享配对，
+                            // 在别的页面转场时把轮播图画到插值位置闪一下
+                            flightKey = if (page == pagerState.currentPage) carousel.flightKey else null,
                             onLoaded = {
                                 val url = carousel.imageUrl
                                 if (url !in loadedUrls.value) loadedUrls.value = loadedUrls.value + url
@@ -300,11 +305,21 @@ private fun CarouselItem(
     showTitle: Boolean,
     pageOffset: () -> Float,
     pageWidthPx: Int,
+    flightKey: String?,
     onLoaded: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coverShape = MaterialTheme.shapes.medium
+    val coverFlight = if (flightKey != null) {
+        Modifier.enterCoverFlight(
+            flightKey = flightKey,
+            coverShape = CoverShape.Wide,
+            shape = coverShape,
+        )
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
@@ -327,11 +342,7 @@ private fun CarouselItem(
                 // 进度只在绘制阶段读
                 modifier = Modifier
                     .fillMaxSize()
-                    .enterCoverFlight(
-                        animeId = carousel.animeId,
-                        coverShape = CoverShape.Wide,
-                        shape = coverShape,
-                    )
+                    .then(coverFlight)
                     .fadeOutBottom(BottomFadeHeight)
                     .graphicsLayer {
                         val offset = pageOffset()
@@ -364,7 +375,7 @@ private fun CarouselItem(
                     .padding(Theme.spacing.lg)
                     // 标题与封面分开登记：标题飞自己的边界（宽幅入口节奏与封面同步），
                     // 隐藏标题时不登记，详情页照常显示自己的标题
-                    .enterTitleFlight(animeId = carousel.animeId, coverShape = CoverShape.Wide),
+                    .enterTitleFlight(flightKey = flightKey, coverShape = CoverShape.Wide),
             )
         }
     }

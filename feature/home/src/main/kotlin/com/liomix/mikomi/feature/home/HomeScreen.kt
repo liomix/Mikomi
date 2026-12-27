@@ -55,7 +55,6 @@ import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.LocalBottomBarInset
 import com.liomix.mikomi.core.model.AnimePreview
-import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.toPreview
 import com.liomix.mikomi.feature.home.shared.HomeAction
 import com.liomix.mikomi.feature.home.shared.HomeActionBar
@@ -295,18 +294,8 @@ fun HomeScreen(
                                 ) {
                                     HomeCarousel(
                                         items = state.carousel,
-                                        onAnimeClick = { carousel ->
-                                            // 轮播是宽幅运营图（24:19）：封面形态显式声明为 Wide，
-                                            // 详情端据此走边界飞行，而不是把宽图硬缩进 2:3 封面框
-                                            onAnimeClick(
-                                                AnimePreview(
-                                                    animeId = carousel.animeId,
-                                                    title = carousel.title,
-                                                    bannerUrl = carousel.imageUrl,
-                                                    coverShape = CoverShape.Wide,
-                                                ),
-                                            )
-                                        },
+                                        // 轮播条目自带归属 key（按轮播条目 id），点进详情与详情端配对
+                                        onAnimeClick = { carousel -> onAnimeClick(carousel.toPreview()) },
                                         autoPlay = carouselVisible,
                                         showTitle = !state.hideCarouselTitle,
                                     )

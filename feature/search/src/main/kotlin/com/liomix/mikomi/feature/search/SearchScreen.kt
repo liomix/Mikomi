@@ -28,8 +28,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.model.AnimePreview
-import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.SearchHotCategory
+import com.liomix.mikomi.core.model.toPreview
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.componentpro.OverscrollContainer
 import com.liomix.mikomi.feature.search.shared.SearchHistory
@@ -155,18 +155,8 @@ fun SearchScreen(
                             SearchHotCategory.Japanese -> state.hotJapanese
                             SearchHotCategory.Chinese -> state.hotChinese
                         },
-                        // 热搜卡片是宽幅运营图（17:6）：放进 banner 位并显式声明封面形态为 Wide，
-                        // 详情端据此走边界飞行，而不是把宽图硬缩进 2:3 封面框
-                        onItemClick = { hot ->
-                            onAnimeClick(
-                                AnimePreview(
-                                    animeId = hot.animeId,
-                                    title = hot.title,
-                                    bannerUrl = hot.coverUrl,
-                                    coverShape = CoverShape.Wide,
-                                ),
-                            )
-                        },
+                        // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
+                        onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
                         isLoading = state.hotLoading,
                     )
                 }

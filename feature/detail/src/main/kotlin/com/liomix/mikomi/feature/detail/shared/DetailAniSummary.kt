@@ -84,6 +84,7 @@ private val DetailImageAlignment = BiasAlignment(0.68f, 0.5f)
  *
  * @param anime 要展示的番剧；缺失字段（日期 / 排名 / 评分）显示 [MissingValue]
  * @param previewCoverShape 入场封面在原入口的形态：决定共享封面是整块缩放还是边界飞行
+ * @param previewFlightKey 入场素材的共享转场归属；无入场预览时为 null（封面 / 标题都不登记）
  */
 @Composable
 fun DetailAniSummary(
@@ -91,6 +92,7 @@ fun DetailAniSummary(
     modifier: Modifier = Modifier,
     isFactsLoading: Boolean = false,
     previewCoverShape: CoverShape = CoverShape.Poster,
+    previewFlightKey: String? = null,
 ) {
     // 头图上是深纱 + 白字，状态栏图标用浅色——由 app 按落点路由统一决定（见宿主的状态栏口径）
     val backdrop = anime.coverImageUrl
@@ -125,14 +127,14 @@ fun DetailAniSummary(
                     bottom = Theme.spacing.lg,
                 ),
         ) {
-            // 标题自身就是共享标题的落点：不铺满宽度，共享边界贴着文字本身（超长时仍被父宽截住再滚动），
-            // 入口那边有标题就飞进来，没有（如轮播隐藏标题）也不影响这里照常显示
+            // 标题不铺满宽度：宽幅入口有共享标题时边界贴着文字本身（超长仍被父宽截住再滚动）；
+            // 等比海报入口只有封面整块飞入，标题不参与共享转场（enterTitleFlight 按形态直接跳过）
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
                 modifier = Modifier.enterTitleFlight(
-                    animeId = anime.id,
+                    flightKey = previewFlightKey,
                     coverShape = previewCoverShape,
                 ),
             )
@@ -142,6 +144,7 @@ fun DetailAniSummary(
                 isFactsLoading = isFactsLoading,
                 painter = coverPainter,
                 previewCoverShape = previewCoverShape,
+                previewFlightKey = previewFlightKey,
             )
         }
     }
@@ -213,6 +216,7 @@ private fun SummaryBody(
     isFactsLoading: Boolean,
     painter: Painter,
     previewCoverShape: CoverShape,
+    previewFlightKey: String?,
     modifier: Modifier = Modifier,
 ) {
     // 随页面进入立即起播，与封面飞行共用同一段窗口；数据晚到时按当前进度原地接上，不补播
@@ -231,6 +235,7 @@ private fun SummaryBody(
             painter = painter,
             alignment = DetailImageAlignment,
             coverShape = previewCoverShape,
+            flightKey = previewFlightKey,
         )
         // 与封面顶端留一点呼吸：文字行框自带行距，不靠 padding 追平封面圆角
         val factsModifier = Modifier

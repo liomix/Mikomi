@@ -37,6 +37,7 @@ import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.componentpro.enterCoverFlight
 import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
@@ -198,7 +199,7 @@ private fun HotCard(
             modifier = Modifier
                 .matchParentSize()
                 .enterCoverFlight(
-                    animeId = item.animeId,
+                    flightKey = item.flightKey,
                     coverShape = CoverShape.Wide,
                     shape = shape,
                 ),
@@ -236,7 +237,7 @@ private fun HotCard(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)
-                    .enterTitleFlight(animeId = item.animeId, coverShape = CoverShape.Wide),
+                    .enterTitleFlight(flightKey = item.flightKey, coverShape = CoverShape.Wide),
             )
         } else {
             Text(
@@ -249,7 +250,7 @@ private fun HotCard(
                     .align(Alignment.CenterStart)
                     .padding(horizontal = Theme.spacing.lg)
                     .fillMaxWidth(0.62f)
-                    .enterTitleFlight(animeId = item.animeId, coverShape = CoverShape.Wide),
+                    .enterTitleFlight(flightKey = item.flightKey, coverShape = CoverShape.Wide),
             )
         }
     }

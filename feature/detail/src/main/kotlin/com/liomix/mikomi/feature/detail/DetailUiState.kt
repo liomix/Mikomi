@@ -22,6 +22,8 @@ data class DetailUiState(
      * 共享封面转场据此选「竖版海报整块缩放」或「宽幅运营图边界飞行」。
      */
     val previewCoverShape: CoverShape = CoverShape.Poster,
+    /** 入场素材的共享转场归属 key；没有入场预览时为 null（不登记共享转场） */
+    val previewFlightKey: String? = null,
     /** 角色 & 主创；本地还没有缓存时两段都是空列表 */
     val credits: AnimeCredits = AnimeCredits(),
     /** 角色 & 主创还在等首批数据（有旧缓存时为 false，直接展示旧值） */

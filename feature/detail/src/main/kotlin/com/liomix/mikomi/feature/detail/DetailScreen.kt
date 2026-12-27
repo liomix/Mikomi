@@ -107,6 +107,7 @@ fun DetailScreen(
                         anime = anime,
                         isFactsLoading = state.isFactsLoading,
                         previewCoverShape = state.previewCoverShape,
+                        previewFlightKey = state.previewFlightKey,
                     )
                     DetailTabBar(
                         selectedTab = selectedTab,

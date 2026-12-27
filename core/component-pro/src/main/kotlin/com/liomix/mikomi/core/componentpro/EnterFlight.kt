@@ -23,16 +23,22 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.theme.Theme
 
-/** 共享封面两端配对的 key：入口与详情用同一番剧 id 登记，不在两边各写一份字符串 */
-private fun enterCoverKey(animeId: String) = "enter-cover:$animeId"
+/**
+ * 共享封面两端配对的 key：只认入口发给「具体条目」的归属 [flightKey]，不按番剧 id 猜。
+ *
+ * 同一部番剧可能同时出现在轮播、海报网格、热搜里，轮播也可能换图再上一张——
+ * 归属唯一，各入口的封面/标题才不会互相配对、互相拖进转场。形态只决定怎么飞，不负责区分身份。
+ */
+private fun enterCoverKey(flightKey: String) = "enter-cover:$flightKey"
 
-/** 共享标题两端配对的 key：入口有可共享的标题（文字或艺术字）才登记，详情端始终可落地 */
-private fun enterTitleKey(animeId: String) = "enter-title:$animeId"
+/** 共享标题两端配对的 key：与封面共用同一份归属 key（只有宽幅入口参与标题飞行） */
+private fun enterTitleKey(flightKey: String) = "enter-title:$flightKey"
 
 /**
- * 入场封面的共享飞行注册口：入口端与详情端都调它，只声明「这张封面在原入口是什么形态」，
+ * 入场封面的共享飞行注册口：入口端与详情端都调它，只声明「这个入口的这张封面是什么形态」，
  * 怎么飞由这里按几何统一定：
  *
  * - [CoverShape.Poster]：两端同构（2:3 海报 → 2:3 详情封面），整块内容跟着边界等比缩放，
@@ -42,21 +48,24 @@ private fun enterTitleKey(animeId: String) = "enter-title:$animeId"
  *
  * 不在 [SharedFlightHost] 里时两个分支都退化成普通内容，不改变外观。
  *
- * @param animeId 番剧 id，两端共用
- * @param coverShape 封面在原入口的形态；详情端传入场素材声明的形态
+ * @param flightKey 入口条目的归属 key，两端共用（见 `AnimePreview.flightKey`）
+ * @param coverShape 封面在原入口的形态
  * @param shape 飞行中裁切形状，与落点一致（圆角不会在飞行中跳）
  */
 @Composable
 fun Modifier.enterCoverFlight(
-    animeId: String,
+    flightKey: String,
     coverShape: CoverShape,
     shape: Shape,
 ): Modifier = when (coverShape) {
-    CoverShape.Poster -> sharedFlightElement(key = enterCoverKey(animeId), shape = shape)
+    CoverShape.Poster -> sharedFlightElement(
+        key = enterCoverKey(flightKey),
+        shape = shape,
+    )
     CoverShape.Wide -> {
         val (enter, exit) = rememberWideContentFade()
         sharedFlightBounds(
-            key = enterCoverKey(animeId),
+            key = enterCoverKey(flightKey),
             shape = shape,
             boundsTransform = rememberStandardBoundsTransform(),
             enter = enter,
@@ -66,35 +75,31 @@ fun Modifier.enterCoverFlight(
 }
 
 /**
- * 入场标题的共享飞行注册口：入口标题（海报卡标题 / 轮播标题 / 热搜艺术字）与详情标题用同一番剧 id 配对。
+ * 入场标题的共享飞行注册口：**只参与宽幅入口**（轮播标题 / 热搜艺术字）与详情标题的配对。
  *
- * 标题两端字号、颜色、甚至形态（文字 / 艺术字图片）都可以不同，所以只飞容器边界、两端内容交叉淡换，
- * 不缩放文字本身。节奏跟同一入口的封面同一档，两件事同起同落：
- * - 竖版海报入口：沿用宿主默认（进入 `coverEnterMs` 与详情区块入场对齐，返回 `standardMs`）；
- * - 宽幅运营图入口：显式 `standardMs`，与封面的边界飞行同步。
+ * 等比海报入口只有封面整块飞入，标题不动：海报卡标题在封面下方的页面上、字号与颜色也不同，
+ * 跟着飞过去反而像两行字在中间换位；传 [CoverShape.Poster]（或任何非宽幅形态 / 没有入场素材）时
+ * 直接返回 this，不登记、不改动标题，详情端传了同一个形态也自然落空、照常原位显示。
  *
+ * 宽幅入口的标题两端字号、颜色、甚至形态（文字 / 艺术字图片）都可以不同，所以只飞容器边界、
+ * 两端内容在实底上换画，不缩放文字本身，节奏与同一入口的封面同起同落（标准页面时长）。
  * 入口没有可共享的标题（如轮播关掉标题显示）就不登记，详情端照常显示自己的标题。
  *
- * @param animeId 番剧 id，两端共用
- * @param coverShape 同一入口封面的形态：只用来对齐飞行节奏
+ * @param flightKey 入口条目的归属 key，两端共用；null（没有入场预览）时不登记
+ * @param coverShape 同一入口封面的形态：只有宽幅形态才让标题参与
  */
 @Composable
-fun Modifier.enterTitleFlight(animeId: String, coverShape: CoverShape): Modifier =
-    if (coverShape == CoverShape.Wide) {
-        val (enter, exit) = rememberWideContentFade()
-        sharedFlightBounds(
-            key = enterTitleKey(animeId),
-            shape = RectangleShape,
-            boundsTransform = rememberStandardBoundsTransform(),
-            enter = enter,
-            exit = exit,
-        )
-    } else {
-        sharedFlightBounds(
-            key = enterTitleKey(animeId),
-            shape = RectangleShape,
-        )
-    }
+fun Modifier.enterTitleFlight(flightKey: String?, coverShape: CoverShape): Modifier {
+    if (flightKey == null || coverShape != CoverShape.Wide) return this
+    val (enter, exit) = rememberWideContentFade()
+    return sharedFlightBounds(
+        key = enterTitleKey(flightKey),
+        shape = RectangleShape,
+        boundsTransform = rememberStandardBoundsTransform(),
+        enter = enter,
+        exit = exit,
+    )
+}
 
 /** 宽幅入口的封面 / 标题共用标准页面节奏：与页面交叉淡入同起同落（同搜索胶囊） */
 @Composable
@@ -145,8 +150,13 @@ fun EnterCover(
     anime: Anime,
     modifier: Modifier = Modifier,
     onLoadStateChange: ((ImageLoadState) -> Unit)? = null,
+    flightKey: String? = anime.flightKey,
 ) {
-    EnterCoverFrame(anime = anime, modifier = modifier, coverShape = CoverShape.Poster) {
+    EnterCoverFrame(
+        modifier = modifier,
+        coverShape = CoverShape.Poster,
+        flightKey = flightKey,
+    ) {
         Image(
             model = anime.coverImageUrl,
             contentDescription = null,
@@ -163,6 +173,7 @@ fun EnterCover(
  * [alignment] 用于宽幅横图裁进竖版封面时选裁切窗口（人物在右侧就贴右），默认居中。
  * [coverShape] 是这张封面在**原入口**的形态（由入场素材声明）：竖版海报走整块缩放，
  * 宽幅运营图走边界飞行，见 [enterCoverFlight]。
+ * [flightKey] 是入口条目的归属 key（详情端传入场素材带来的那份）；null（没有入场预览）时不登记共享转场。
  */
 @Composable
 fun EnterCover(
@@ -171,8 +182,13 @@ fun EnterCover(
     painter: Painter,
     alignment: Alignment = Alignment.Center,
     coverShape: CoverShape = CoverShape.Poster,
+    flightKey: String? = anime.flightKey,
 ) {
-    EnterCoverFrame(anime = anime, modifier = modifier, coverShape = coverShape) {
+    EnterCoverFrame(
+        modifier = modifier,
+        coverShape = coverShape,
+        flightKey = flightKey,
+    ) {
         Image(
             painter = painter,
             contentDescription = null,
@@ -185,9 +201,9 @@ fun EnterCover(
 
 @Composable
 private fun EnterCoverFrame(
-    anime: Anime,
     modifier: Modifier,
     coverShape: CoverShape,
+    flightKey: String?,
     content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
@@ -197,10 +213,16 @@ private fun EnterCoverFrame(
             .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
             .clip(shape),
     ) {
+        // 没有可配对的归属（如直接从个人页 / 地图进详情）就不登记，免得和别处的同番剧封面误配
+        val flightModifier = if (flightKey != null) {
+            Modifier.enterCoverFlight(flightKey = flightKey, coverShape = coverShape, shape = shape)
+        } else {
+            Modifier
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .enterCoverFlight(animeId = anime.id, coverShape = coverShape, shape = shape),
+                .then(flightModifier),
         ) {
             content()
         }

@@ -48,6 +48,7 @@ import com.liomix.mikomi.core.componentpro.EnterCover
 import com.liomix.mikomi.core.componentpro.coverImageUrl
 import com.liomix.mikomi.core.componentpro.enterTitleFlight
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.theme.Theme
 import java.util.Locale
@@ -62,13 +63,14 @@ private val BackdropBlurRadius = 40.dp
 private const val HeaderSecondaryAlpha = 0.9f
 
 /**
- * 头部背景与左侧封面的取景重心：横向偏右约 2/3、纵向居中。
+ * 把入口声明的横向取景中心（0..1，0 贴左 / 0.5 居中 / 1 贴右）换算成 Compose 的对齐参数。
  *
- * 从热搜卡片进来的宽幅横图人物通常偏右（居中裁切会切掉人物，贴最右又会只剩袖子）；
- * 以 0.68 横向重心开裁切窗口，背景和 2:3 小封面都能框住人物核心区域；
- * 竖版海报横向本来就不裁切，这个横向重心对它们没有影响。
+ * [BiasAlignment] 的取值域是 -1..1（0 才是居中），这是唯一做这次换算的地方：
+ * 业务侧只写 0..1 比例，不再在展示层直接填 -1..1，避免把 0.5 当居中却得到偏右 75% 的坑。
+ * 纵向恒居中（宽幅/竖版图在本头部里纵向都不溢出，不受取景影响）。
  */
-private val DetailImageAlignment = BiasAlignment(0.68f, 0.5f)
+private fun CoverCrop.toAlignment(): Alignment =
+    BiasAlignment(horizontalBias = horizontal * 2f - 1f, verticalBias = 0f)
 
 /**
  * 详情页自绘头部：高斯模糊头图铺满背景 + 左对齐动漫标题 + 下方摘要（左竖版封面、右首播 / 排名 / 评分）。
@@ -85,6 +87,7 @@ private val DetailImageAlignment = BiasAlignment(0.68f, 0.5f)
  * @param anime 要展示的番剧；缺失字段（日期 / 排名 / 评分）显示 [MissingValue]
  * @param previewCoverShape 入场封面在原入口的形态：决定共享封面是整块缩放还是边界飞行
  * @param previewFlightKey 入场素材的共享转场归属；无入场预览时为 null（封面 / 标题都不登记）
+ * @param previewCrop 入场封面的横向取景中心（入口按自己图片的尺寸与构图声明）；无预览时居中
  */
 @Composable
 fun DetailAniSummary(
@@ -93,11 +96,14 @@ fun DetailAniSummary(
     isFactsLoading: Boolean = false,
     previewCoverShape: CoverShape = CoverShape.Poster,
     previewFlightKey: String? = null,
+    previewCrop: CoverCrop = CoverCrop.Center,
 ) {
     // 头图上是深纱 + 白字，状态栏图标用浅色——由 app 按落点路由统一决定（见宿主的状态栏口径）
     val backdrop = anime.coverImageUrl
     // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
     val coverPainter = rememberImagePainter(backdrop)
+    // 背景与封面共用同一份由入口声明的取景中心：轮播、热搜图尺寸不同，各按各的构图裁
+    val imageAlignment = previewCrop.toAlignment()
 
     Box(
         modifier = modifier
@@ -109,8 +115,8 @@ fun DetailAniSummary(
                 painter = coverPainter,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                // 宽幅横图裁进头部时按重心偏右取景，保证人物核心区域留在画面内
-                alignment = DetailImageAlignment,
+                // 全屏模糊头图与左侧封面同一取景，视觉上是同一块画面被放大/裁窄
+                alignment = imageAlignment,
                 modifier = Modifier
                     .matchParentSize()
                     .blur(BackdropBlurRadius, BlurredEdgeTreatment.Rectangle),
@@ -145,6 +151,7 @@ fun DetailAniSummary(
                 painter = coverPainter,
                 previewCoverShape = previewCoverShape,
                 previewFlightKey = previewFlightKey,
+                imageAlignment = imageAlignment,
             )
         }
     }
@@ -217,6 +224,7 @@ private fun SummaryBody(
     painter: Painter,
     previewCoverShape: CoverShape,
     previewFlightKey: String?,
+    imageAlignment: Alignment,
     modifier: Modifier = Modifier,
 ) {
     // 随页面进入立即起播，与封面飞行共用同一段窗口；数据晚到时按当前进度原地接上，不补播
@@ -233,7 +241,7 @@ private fun SummaryBody(
             anime = anime,
             modifier = Modifier.weight(1f),
             painter = painter,
-            alignment = DetailImageAlignment,
+            alignment = imageAlignment,
             coverShape = previewCoverShape,
             flightKey = previewFlightKey,
         )

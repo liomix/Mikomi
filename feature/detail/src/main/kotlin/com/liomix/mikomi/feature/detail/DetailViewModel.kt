@@ -13,6 +13,7 @@ import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
+import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CreditKind
 import com.liomix.mikomi.core.model.video.SourceProbe
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +52,8 @@ class DetailViewModel @Inject constructor(
     private val previewAnime: Anime? = route.preview?.toAnime()
     /** 入口条目的共享转场归属：只有入口给了才和入口端配对，直接进详情（无预览）为 null */
     private val previewFlightKey: String? = route.preview?.flightKey
+    /** 入场封面的取景中心：跟着入口声明的图片尺寸走，无预览时居中 */
+    private val previewCrop = route.preview?.coverCrop ?: CoverCrop.Center
 
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -104,6 +107,7 @@ class DetailViewModel @Inject constructor(
             isFactsLoading = anime == null && loading,
             previewCoverShape = route.previewCoverShape,
             previewFlightKey = previewFlightKey,
+            previewCrop = previewCrop,
             credits = credits,
             // 空内容且还没成功加载过才显示骨架；失败后交给错误态，有缓存直接展示旧值
             isCreditsLoading = credits.isEmpty &&
@@ -125,6 +129,7 @@ class DetailViewModel @Inject constructor(
             isFactsLoading = previewAnime != null,
             previewCoverShape = route.previewCoverShape,
             previewFlightKey = previewFlightKey,
+            previewCrop = previewCrop,
         ),
     )
 

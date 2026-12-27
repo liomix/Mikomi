@@ -108,6 +108,7 @@ fun DetailScreen(
                         isFactsLoading = state.isFactsLoading,
                         previewCoverShape = state.previewCoverShape,
                         previewFlightKey = state.previewFlightKey,
+                        previewCrop = state.previewCrop,
                     )
                     DetailTabBar(
                         selectedTab = selectedTab,

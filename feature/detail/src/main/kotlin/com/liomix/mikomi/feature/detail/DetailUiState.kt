@@ -5,6 +5,7 @@ import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
 import com.liomix.mikomi.core.model.Comment
+import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.Episode
@@ -24,6 +25,8 @@ data class DetailUiState(
     val previewCoverShape: CoverShape = CoverShape.Poster,
     /** 入场素材的共享转场归属 key；没有入场预览时为 null（不登记共享转场） */
     val previewFlightKey: String? = null,
+    /** 入场封面的横向取景中心（各入口按自己图片尺寸声明）；无预览时居中 */
+    val previewCrop: CoverCrop = CoverCrop.Center,
     /** 角色 & 主创；本地还没有缓存时两段都是空列表 */
     val credits: AnimeCredits = AnimeCredits(),
     /** 角色 & 主创还在等首批数据（有旧缓存时为 false，直接展示旧值） */

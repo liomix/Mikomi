@@ -4,6 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.liomix.mikomi.core.componentpro.SharedFlightHost
 import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.posterFlightKey
 import kotlinx.serialization.Serializable
@@ -29,6 +30,11 @@ data class DetailRoute(
      * 由入口发给具体条目、随路由带来，详情页只按它配对；没有入场预览时为 null（不登记共享转场）。
      */
     val previewFlightKey: String? = null,
+    /**
+     * 入场封面在详情头部的横向取景中心（0..1，见 [com.liomix.mikomi.core.model.CoverCrop]）：
+     * 不同入口的图尺寸不同、裁掉的比例和主体位置都不同，由入口随素材一起声明；没带时按居中。
+     */
+    val previewCropX: Float? = null,
 ) {
     /** 从任一封面入口上交的入场素材直接构造详情路由 */
     constructor(preview: AnimePreview) : this(
@@ -38,6 +44,7 @@ data class DetailRoute(
         previewBannerUrl = preview.bannerUrl,
         previewCoverShape = preview.coverShape,
         previewFlightKey = preview.flightKey,
+        previewCropX = preview.coverCrop.horizontal,
     )
 
     /** 路由里拆开的预览字段拼回一份入场素材；没有预览（个人页 / 地图等入口）时为 null */
@@ -51,6 +58,7 @@ data class DetailRoute(
                 coverUrl = previewCoverUrl,
                 bannerUrl = previewBannerUrl,
                 coverShape = previewCoverShape,
+                coverCrop = previewCropX?.let { CoverCrop(it) } ?: CoverCrop.Center,
             )
         }
 }

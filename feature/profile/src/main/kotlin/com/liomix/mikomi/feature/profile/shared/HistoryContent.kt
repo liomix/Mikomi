@@ -1,7 +1,11 @@
 package com.liomix.mikomi.feature.profile.shared
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -239,12 +243,25 @@ private fun HistoryRow(
     modifier: Modifier = Modifier,
 ) {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .onGloballyPositioned { coordinates = it }
-            .pointerInput(item.animeId) {
+            // 不用 clickable 是因为要拿长按落点；水波纹用同一套 PressInteraction 自己驱动，
+            // 保留与 clickable 一致的点按 / 长按反馈（容器已按圆角裁剪，波纹自然收在卡片里）
+            .indication(interactionSource = interactionSource, indication = indication)
+            .pointerInput(item.animeId, interactionSource) {
                 detectTapGestures(
+                    onPress = { pressOffset ->
+                        val press = PressInteraction.Press(pressOffset)
+                        interactionSource.emit(press)
+                        val released = tryAwaitRelease()
+                        interactionSource.emit(
+                            if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                        )
+                    },
                     onTap = { onClick() },
                     onLongPress = { local ->
                         // 本地坐标换算成窗口坐标，交给弹窗做「跟手」定位

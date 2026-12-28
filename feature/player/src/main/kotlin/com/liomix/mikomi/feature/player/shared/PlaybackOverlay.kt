@@ -88,15 +88,6 @@ internal val SideControlInset = (ControlTouchSize - SideControlHitWidth) / 2
  */
 internal val ControlIconInset = (ControlTouchSize - IconSize.Medium.dp) / 2
 
-/**
- * 返回箭头的图标档位：按 svg 几何算出来对齐其他控件。
- *
- * 其他控件图标（更多 / 全屏 / 播放 / 暂停）的可见高度约占各自框的 18/24，
- * 按 [IconSize.Medium]（20dp）的框 → 约 15dp；返回折线只占 14/24（y 6..18 加 2 描边），
- * 同样 20dp 的框里只有约 11.7dp，显得小一圈。要齐平：20 × 18 / 14 ≈ 25.7 → 取 26dp。
- */
-internal val BackIconSize = IconSize(26.dp)
-
 /** 播放页加载动画尺寸：比通用 LoadingDefaults.Size(64dp) 小一档，压在画面上不抢画面 */
 internal val PlayerLoadingSize = 48.dp
 

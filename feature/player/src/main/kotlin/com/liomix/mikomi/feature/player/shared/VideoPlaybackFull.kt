@@ -57,15 +57,6 @@ private val SeekBarFullHeight = 20.dp
 private val FullscreenControlHeight = 36.dp
 
 /**
- * 全屏返回图标的尺寸：按几何占比对齐其他 24dp 图标。
- *
- * 其他图标可见高度约占 24 视框的 18/24 → 24dp 框里约 18dp；
- * 返回折线只占 14/24（y 6..18 加 2 描边），要齐平：24 × 18 / 14 ≈ 30.9 → 取 31dp。
- * （与行内 `BackIconSize` 同一套算法，只是基准图标从 20dp 换成了 24dp。）
- */
-private val FullscreenBackIconSize = IconSize(31.dp)
-
-/**
  * 全屏播放控件层：覆盖整屏、压在舞台的画面与状态层之上。
  *
  * 版式照全屏播放的习惯排：
@@ -260,7 +251,6 @@ private fun FullscreenTopBar(
             FullscreenIconButton(
                 icon = IconSource.Back,
                 contentDescription = "返回",
-                iconSize = FullscreenBackIconSize,
                 onClick = onBack,
             )
             Text(

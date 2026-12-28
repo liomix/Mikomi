@@ -232,7 +232,6 @@ private fun InlineTopBar(
             icon = IconSource.Back,
             contentDescription = "返回",
             modifier = Modifier.padding(start = SideControlInset),
-            iconSize = BackIconSize,
             hitWidth = SideControlHitWidth,
             onClick = {
                 onInteraction()

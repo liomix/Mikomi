@@ -97,11 +97,12 @@ object IconSource {
     val Check: ImageVector by lazy { TablerIcons.Outline.Check }
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     /**
-     * 返回：无箭尾的单折角（`chevron-left` 的 svg 直搬：`M15 6l-6 6l6 6`，2 描边、圆头圆角）。
+     * 返回：无箭尾的单折角（`chevron-left` 的 svg 直搬：2 描边、圆头圆角）。
      *
-     * 不取库里的现成版、自己按 svg 建：几何占比透明，调用方才能算清该放大到多少 ——
-     * 它的可见高度只占 24 视框的 14（y 6..18 加 2 描边），比其它图标（约占 18）细一圈，
-     * 同样大小的框里会显得小；要齐平得按 18 / 14 放大。
+     * 原始折线只占 24 视框的 14（y 6..18 加 2 描边），而库里其它图标可见高度约占 18，
+     * 同框里会显小一圈；所以这里把折线与描边绕中心等比放大 18 / 14（可视高度 3..21），
+     * 调用方照常传 [com.liomix.mikomi.core.theme.IconSize] 档位就能与同档其它图标齐平，
+     * 不必再由各页自行放大图标框。
      */
     val Back: ImageVector by lazy {
         ImageVector.Builder(
@@ -112,9 +113,10 @@ object IconSource {
             viewportHeight = 24f,
         ).apply {
             addPath(
-                pathData = addPathNodes("M15 6l-6 6l6 6"),
+                // M15 6l-6 6l6 6 绕中心 (12,12) 放大 18/14
+                pathData = addPathNodes("M15.857 4.286l-7.714 7.714l7.714 7.714"),
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2f,
+                strokeLineWidth = 2.5714f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             )

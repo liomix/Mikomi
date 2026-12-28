@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.Refresh
+import com.liomix.mikomi.core.component.SkeletonGroup
+import com.liomix.mikomi.core.component.rememberRefreshState
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.SearchHotCategory
@@ -74,6 +77,8 @@ fun SearchScreen(
     val queryState = viewModel.draft
     val typed by remember { derivedStateOf { queryState.text.toString() } }
     var hotCategory by rememberSaveable { mutableStateOf(SearchHotCategory.Japanese) }
+    // 下拉刷新控制器：只刷新热搜卡片（强制忽略热搜缓存 TTL），与历史 / 建议无关
+    val hotRefreshState = rememberRefreshState { viewModel.refreshHot() }
 
     // 输入变化交给 ViewModel 防抖拉建议；清空输入会立刻清候选
     LaunchedEffect(typed) { viewModel.onQueryChange(typed) }
@@ -135,30 +140,42 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                // 历史区与建议区共用同一套可滚动容器：短内容也有滚动余量，下拉有系统过度滚动拉扯感，
-                // 展开很多标签时也能滚得动
-                OverscrollContainer(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
-                    contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
-                ) {
-                    SearchHistory(
-                        history = state.history,
-                        onSearch = { keyword -> submit(keyword) },
-                        onDelete = viewModel::removeHistory,
-                        onClear = viewModel::clearHistory,
-                    )
-                    SearchHot(
-                        selectedCategory = hotCategory,
-                        onCategorySelect = { hotCategory = it },
-                        items = when (hotCategory) {
-                            SearchHotCategory.Japanese -> state.hotJapanese
-                            SearchHotCategory.Chinese -> state.hotChinese
-                        },
-                        // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
-                        onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
-                        isLoading = state.hotLoading,
-                    )
+                // 空输入态（历史 + 热搜）包下拉刷新：只有这一态能下拉，建议列表不接手势；
+                // 刷新动作只重拉热搜卡片数据，不碰搜索历史与建议
+                SkeletonGroup {
+                    Refresh(
+                        state = hotRefreshState,
+                        // 内容区已经让开顶栏（外层按 barHeight 下移），指示器直接落在顶栏下方即可
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // 历史区与建议区共用同一套可滚动容器：短内容也有滚动余量，下拉有系统过度滚动拉扯感，
+                        // 展开很多标签时也能滚得动
+                        OverscrollContainer(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pullStretch(),
+                            verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
+                            contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+                        ) {
+                            SearchHistory(
+                                history = state.history,
+                                onSearch = { keyword -> submit(keyword) },
+                                onDelete = viewModel::removeHistory,
+                                onClear = viewModel::clearHistory,
+                            )
+                            SearchHot(
+                                selectedCategory = hotCategory,
+                                onCategorySelect = { hotCategory = it },
+                                items = when (hotCategory) {
+                                    SearchHotCategory.Japanese -> state.hotJapanese
+                                    SearchHotCategory.Chinese -> state.hotChinese
+                                },
+                                // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
+                                onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
+                                isLoading = state.hotLoading,
+                            )
+                        }
+                    }
                 }
             }
         }

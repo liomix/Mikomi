@@ -82,6 +82,14 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { searchHotRepository.refreshSearchHot(force = false) }
     }
 
+    /**
+     * 下拉刷新热搜：强制忽略缓存 TTL 重新拉 Mikomi 静态 JSON；
+     * 只刷新热搜卡片数据，不动搜索历史与当前建议。
+     */
+    suspend fun refreshHot() {
+        searchHotRepository.refreshSearchHot(force = true)
+    }
+
     /** 输入框文字变化：交给共享加载器防抖拉建议 */
     fun onQueryChange(input: String) = suggestionLoader.onQueryChange(input)
 

@@ -11,7 +11,7 @@ import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
 import com.liomix.mikomi.core.database.dao.SearchHotDao
-import com.liomix.mikomi.core.database.dao.WatchProgressDao
+import com.liomix.mikomi.core.database.dao.WatchHistoryDao
 import com.liomix.mikomi.core.database.dao.VideoSourceDao
 import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
 import com.liomix.mikomi.core.database.entity.AnimeEntity
@@ -20,7 +20,7 @@ import com.liomix.mikomi.core.database.entity.EpisodeEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
 import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
 import com.liomix.mikomi.core.database.entity.SearchHotEntity
-import com.liomix.mikomi.core.database.entity.WatchProgressEntity
+import com.liomix.mikomi.core.database.entity.WatchHistoryEntity
 import com.liomix.mikomi.core.database.entity.VideoSourceEntity
 
 @Database(
@@ -28,14 +28,14 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         AnimeEntity::class,
         AnimeCreditsEntity::class,
         EpisodeEntity::class,
-        WatchProgressEntity::class,
+        WatchHistoryEntity::class,
         HomeAniSectionEntity::class,
         HomeAniSectionMetaEntity::class,
         CarouselEntity::class,
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 10,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -46,7 +46,7 @@ abstract class MikomiDatabase : RoomDatabase() {
 
     abstract fun episodeDao(): EpisodeDao
 
-    abstract fun watchProgressDao(): WatchProgressDao
+    abstract fun watchHistoryDao(): WatchHistoryDao
 
     abstract fun homeAniSectionDao(): HomeAniSectionDao
 
@@ -203,6 +203,32 @@ abstract class MikomiDatabase : RoomDatabase() {
                         "(`id` TEXT NOT NULL, `category` TEXT NOT NULL, `animeId` TEXT NOT NULL, " +
                         "`title` TEXT NOT NULL, `coverUrl` TEXT NOT NULL, `artUrl` TEXT, " +
                         "`sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
+        /**
+         * 10 → 11：观看进度占位表换成正式的观看历史表。
+         * 旧表从未被写入，直接删除并按新结构重建；新增视频源名一列供历史卡片展示。
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `watch_progress`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `watch_history` " +
+                        "(`animeId` TEXT NOT NULL, `episodeId` TEXT NOT NULL, `animeTitle` TEXT NOT NULL, " +
+                        "`episodeNumber` INTEGER NOT NULL, `coverUrl` TEXT, `sourceName` TEXT NOT NULL, " +
+                        "`positionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`animeId`))",
+                )
+            }
+        }
+
+        /** 11 → 12：观看历史补线路名一列，历史卡片展示「视频源-线路」 */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `watch_history` ADD COLUMN `lineName` TEXT NOT NULL DEFAULT ''",
                 )
             }
         }

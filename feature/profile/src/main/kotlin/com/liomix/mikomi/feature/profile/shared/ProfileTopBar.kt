@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,8 +13,6 @@ import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
-import com.liomix.mikomi.core.component.icon.IconSource
-import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.theme.IconSize
 
@@ -52,7 +49,7 @@ fun ProfileTopBar(
             // 进页面自动演一遍，播完停在末帧；点击只负责跳转，不重新触发播放。
             // 素材本身是彩色色板，不能用当前内容色单色化。
             LottieIcon(
-                resId = ComponentR.raw.setting_theme,
+                resId = ComponentR.raw.profile_theme,
                 contentDescription = null,
                 size = IconSize.Large.dp,
                 tint = null,
@@ -64,11 +61,14 @@ fun ProfileTopBar(
             onClick = onSettingsClick,
             style = IconButtonStyle.Plain,
         ) {
-            MikomiIcon(
-                source = IconSource.Settings,
+            // 与左侧色板同一套入场节奏：进页面演一遍停在末帧，点击只负责跳转。
+            // 素材保持原色，不按当前内容色单色化。
+            LottieIcon(
+                resId = ComponentR.raw.profile_setting,
                 contentDescription = null,
-                size = IconSize.Large,
-                tint = MaterialTheme.colorScheme.onBackground,
+                size = IconSize.Large.dp,
+                tint = null,
+                playback = LottiePlayback.Play(iterations = 1),
             )
         }
     }

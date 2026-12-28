@@ -14,14 +14,17 @@ import io.github.lyxnx.compose.ui.tablericons.outline.ArrowsSort
 import io.github.lyxnx.compose.ui.tablericons.outline.AspectRatio
 import io.github.lyxnx.compose.ui.tablericons.outline.BlendMode
 import io.github.lyxnx.compose.ui.tablericons.outline.CameraStar
+import io.github.lyxnx.compose.ui.tablericons.outline.Carambola
 import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
 import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.Cloud
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronUp
+import io.github.lyxnx.compose.ui.tablericons.outline.DeviceMobile
 import io.github.lyxnx.compose.ui.tablericons.outline.DotsVertical
 import io.github.lyxnx.compose.ui.tablericons.outline.Gauge
+import io.github.lyxnx.compose.ui.tablericons.outline.History
 import io.github.lyxnx.compose.ui.tablericons.outline.LayoutGrid
 import io.github.lyxnx.compose.ui.tablericons.outline.Lock
 import io.github.lyxnx.compose.ui.tablericons.outline.LockOpen
@@ -70,6 +73,8 @@ object IconSource {
     val Profile: ImageVector by lazy { TablerIcons.Outline.User }
     val Settings: ImageVector by lazy { TablerIcons.Outline.Settings }
     val Favorite: ImageVector by lazy { TablerIcons.Outline.Heart }
+    val History: ImageVector by lazy { TablerIcons.Outline.History }
+    val Carambola: ImageVector by lazy { TablerIcons.Outline.Carambola }
     val Play: ImageVector by lazy { TablerIcons.Outline.PlayerPlay }
     val Episode: ImageVector by lazy { TablerIcons.Outline.CirclePlay }
     val Trending: ImageVector by lazy { TablerIcons.Outline.Sparkles }
@@ -82,6 +87,7 @@ object IconSource {
     val Network: ImageVector by lazy { TablerIcons.Outline.Wifi }
     /** 云（视频源 / 云端资源） */
     val Cloud: ImageVector by lazy { TablerIcons.Outline.Cloud }
+    val DeviceMobile: ImageVector by lazy { TablerIcons.Outline.DeviceMobile }
     /** 拼图：插件源 */
     val Puzzle: ImageVector by lazy { TablerIcons.Outline.Puzzle }
     /** 刷新：重新探测 / 重新获取 */

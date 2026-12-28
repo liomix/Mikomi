@@ -41,6 +41,7 @@ import com.liomix.mikomi.core.component.tabSwipe
  * @param cornerRadius 标签栏外层容器圆角，仅胶囊样式生效，默认两端半圆
  * @param contentModifier 内容区域的修饰符（例如个人页给固定内容高度）
  * @param barContainer 标签栏外壳槽：只把栏包一层（定宽、留白），不要多放别的子项；玻璃栏已由样式自带
+ * @param tabContent 自定义标签条目（如图标 + 文字），着色由 [TabBar] 按离指示器的距离统一处理；不传只显示 [tabs] 文字
  * @param content 当前选中项的内容
  */
 @Composable
@@ -55,6 +56,7 @@ fun TabPager(
     cornerRadius: Dp = Dp.Unspecified,
     contentModifier: Modifier = Modifier,
     barContainer: @Composable (bar: @Composable () -> Unit) -> Unit = { bar -> bar() },
+    tabContent: (@Composable (index: Int) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     if (tabs.isEmpty()) return
@@ -77,6 +79,7 @@ fun TabPager(
                     height = height,
                     width = width,
                     cornerRadius = cornerRadius,
+                    content = tabContent,
                     host = TabBarHost.Paged(state),
                 )
             }

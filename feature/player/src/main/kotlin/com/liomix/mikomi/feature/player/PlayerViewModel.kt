@@ -10,8 +10,10 @@ import com.liomix.mikomi.core.data.repository.SniffSession
 import com.liomix.mikomi.core.data.repository.SniffStart
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
+import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlaybackEvent
+import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.core.model.video.CandidateOrigin
 import com.liomix.mikomi.core.model.video.SourceProbe
 import com.liomix.mikomi.core.model.video.StreamCandidate
@@ -46,6 +48,7 @@ class PlayerViewModel @Inject constructor(
     private val detailOverviewRepository: DetailOverviewRepository,
     private val videoSourceRepository: VideoSourceRepository,
     private val videoStreamRepository: VideoStreamRepository,
+    private val watchHistoryRepository: WatchHistoryRepository,
 ) : ViewModel() {
 
     private val route: PlayerRoute = savedStateHandle.toRoute()
@@ -58,6 +61,10 @@ class PlayerViewModel @Inject constructor(
     private var currentSourceId: String? = route.sourceId
     private var currentLine: VideoLine? = null
     private var currentEpisodeNumber: Int = route.episodeNumber
+    private var currentEpisodeId: String = route.episodeId
+    private var currentAnimeTitle: String = ""
+    private var currentAnimeCoverUrl: String? = null
+    private var lastHistorySavedAtMs: Long = 0L
     private var keyword: String = ""
     private var playJob: Job? = null
     private var pickerJob: Job? = null
@@ -84,9 +91,35 @@ class PlayerViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            // 观看历史：按固定间隔回写（进度轮询很密，不能每次都落库）；
+            // 同一部番剧一条记录，主键覆盖为最近观看的那一集
+            controller.state.collect { state ->
+                if (state.positionMs <= 0L || currentAnimeTitle.isBlank()) return@collect
+                val now = System.currentTimeMillis()
+                if (now - lastHistorySavedAtMs < HISTORY_SAVE_INTERVAL_MILLIS) return@collect
+                lastHistorySavedAtMs = now
+                watchHistoryRepository.record(
+                    WatchHistory(
+                        animeId = animeId,
+                        episodeId = currentEpisodeId,
+                        animeTitle = currentAnimeTitle,
+                        episodeNumber = currentEpisodeNumber,
+                        coverUrl = currentAnimeCoverUrl,
+                        sourceName = _uiState.value.sourceName,
+                        lineName = _uiState.value.lineName,
+                        positionMs = state.positionMs,
+                        durationMs = state.durationMs,
+                        updatedAtEpochMs = now,
+                    ),
+                )
+            }
+        }
+        viewModelScope.launch {
             var prepared = false
             detailOverviewRepository.observeAnime(animeId).collect { anime ->
                 if (anime == null) return@collect
+                currentAnimeTitle = anime.title
+                currentAnimeCoverUrl = anime.coverUrl
                 _uiState.update { it.copy(title = anime.title) }
                 if (!prepared) {
                     prepared = true
@@ -147,6 +180,7 @@ class PlayerViewModel @Inject constructor(
         currentSourceId = source.sourceId
         currentLine = line
         currentEpisodeNumber = target.number
+        currentEpisodeId = target.id
         pendingStartPositionMs = startPositionMs
         _uiState.update {
             it.copy(
@@ -311,6 +345,7 @@ class PlayerViewModel @Inject constructor(
         val line = currentLine ?: return
         val target = line.episodes.getOrNull(episodeNumber - 1) ?: return
         currentEpisodeNumber = episodeNumber
+        currentEpisodeId = target.url
         pendingStartPositionMs = 0L
         _uiState.update {
             it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
@@ -440,6 +475,9 @@ private fun VideoFailureReason.label(): String = when (this) {
 
 private const val SNIFF_TIMEOUT_MILLIS = 12_000L
 private const val FIRST_FRAME_TIMEOUT_MILLIS = 3_000L
+
+/** 观看进度落库间隔：进度每秒都在变，5 秒记一次已足够续播与历史排序 */
+private const val HISTORY_SAVE_INTERVAL_MILLIS = 5_000L
 
 /** 「第 x 集」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是「集」 */
 private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*集$")

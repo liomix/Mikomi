@@ -9,6 +9,7 @@ import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchHotRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
+import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
 import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
@@ -20,6 +21,7 @@ import com.liomix.mikomi.core.data.repository.impl.SearchHotRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoSourceRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoStreamRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.WatchHistoryRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -89,4 +91,10 @@ abstract class DataModule {
     abstract fun bindVideoStreamRepository(
         impl: VideoStreamRepositoryImpl,
     ): com.liomix.mikomi.core.data.repository.VideoStreamRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWatchHistoryRepository(
+        impl: WatchHistoryRepositoryImpl,
+    ): WatchHistoryRepository
 }

@@ -32,6 +32,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
@@ -57,7 +59,7 @@ private val OverscrollSlop = 1.dp
  * - 顶栏：左上主题色板裸图标、右上设置齿轮裸图标；
  * - 浮层：[ProfileOverlay] 按滚动进度把头像融进前摄挖孔，昵称「Liomix」与简介
  *   「Mikomi真好用」同步上移到动作栏居中区并保持显示；
- * - 内容：固定两条标签「历史 / 收藏」，下方是各自空态。
+ * - 内容：固定两条标签「历史 / 收藏」；历史订阅本地观看记录，收藏暂为空态。
  *
  * ## 头部吸附锚点（对应 Telegram `settleHeader` 的无操作行分支）
  * 没有操作按钮行，头部只有两个稳定锚点：**0 全展开** 与 **[OverlayDefaults.CollapseHeight] 收起**。
@@ -67,7 +69,7 @@ private val OverscrollSlop = 1.dp
  * - 下甩够快（速度高于 [OverlayDefaults.ExpandFlingVelocity]）或还没过一半 → 弹回展开锚点。
  * 越过收起锚点进入正文后不再干预滚动。
  *
- * `onAnimeClick` 还没接上（收藏列表未做），先留着签名维持导航契约。
+ * 历史卡片点击通过 `onAnimeClick` 回传番剧 id 给 app 层跳详情；收藏列表暂未接入。
  */
 @Composable
 fun ProfileScreen(
@@ -75,7 +77,9 @@ fun ProfileScreen(
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = hiltViewModel(),
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val collapsePx = with(density) { OverlayDefaults.CollapseHeight.roundToPx() }
@@ -190,7 +194,11 @@ fun ProfileScreen(
                         contentModifier = Modifier.height(contentHeight),
                     ) {
                         when (selectedTab) {
-                            0 -> HistoryContent(Modifier.fillMaxSize())
+                            0 -> HistoryContent(
+                                items = state.history,
+                                onAnimeClick = onAnimeClick,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                             else -> CollectContent(Modifier.fillMaxSize())
                         }
                     }

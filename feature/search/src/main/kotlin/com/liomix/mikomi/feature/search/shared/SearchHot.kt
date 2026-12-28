@@ -1,6 +1,7 @@
 package com.liomix.mikomi.feature.search.shared
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -27,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
+import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.component.SkeletonGroup
@@ -43,6 +51,7 @@ import com.liomix.mikomi.core.model.flightKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
+import kotlinx.coroutines.flow.first
 
 /** 分类 tab 上的中文标签（数据模型只管 key，展示文案留在页面层） */
 private val SearchHotCategory.label: String
@@ -85,8 +94,7 @@ private const val HotArtHeightFraction = 44f / 116f
  * 卡片尺寸按 [HotCardAspectRatio] 走，宽度随内容区、高度等比（平板单列不拉长不变形）。
  * 卡片从下到上：
  * 1. 清晰封面整张铺满（素材按同一比例出图）；
- * 2. 左侧压一层左深右浅的黑色渐变承托文字；
- * 3. 顶层放透明底标题艺术字（[SearchHot.artUrl]），裁掉透明留白后垂直居中、左缘对齐；
+ * 2. 顶层放透明底标题艺术字（[SearchHot.artUrl]），裁掉透明留白后垂直居中、左缘对齐；
  *    艺术字高度按卡片高度的 [HotArtHeightFraction] 等比，随卡片放大；没有艺术字时退回标题大字兜底。
  *
  * 只负责呈现与点击；分类切换由调用方持有（[selectedCategory] / [onCategorySelect]），
@@ -177,7 +185,10 @@ private fun rememberHotTabWidth(): Dp {
 }
 
 /**
- * 单张热搜卡片，从下到上：清晰封面 → 压暗渐变 → 标题艺术字（或文字兜底）。
+ * 单张热搜卡片，从下到上：清晰封面 → 标题艺术字（或文字兜底）。
+ *
+ * 封面没加载好之前，整卡以骨架形态出现（扫光占位），只有这张卡自己的封面真正加载完成才淡出；
+ * 加载中或失败都保持骨架。骨架盖在封面层之上、标题层之下，标题到达时可直接压在骨架上。
  */
 @Composable
 private fun HotCard(
@@ -186,6 +197,19 @@ private fun HotCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
+    var coverLoaded by rememberSaveable(item.coverUrl) { mutableStateOf(false) }
+    var skeletonVisible by rememberSaveable(item.coverUrl) { mutableStateOf(true) }
+    val skeletonAlpha = animateFloatAsState(
+        targetValue = if (coverLoaded) 0f else 1f,
+        animationSpec = tween(durationMillis = Theme.motion.quickMs),
+        label = "search-hot-card-skeleton",
+        finishedListener = { if (it <= 0f) skeletonVisible = false },
+    )
+    // 恢复后直接是 0（已加载过）时 finishedListener 不会回调，这里补一次卸载
+    LaunchedEffect(item.coverUrl) {
+        snapshotFlow { skeletonAlpha.value }.first { it <= 0f }
+        skeletonVisible = false
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -195,7 +219,7 @@ private fun HotCard(
     ) {
         // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
         val artHeight = maxHeight * HotArtHeightFraction
-        // 封面层（底图 + 压暗渐变）作为共享封面素材：热搜图是宽幅（17:6），
+        // 封面层（底图）作为共享封面素材：热搜图是宽幅（17:6），
         // 进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面。
         // 圆角裁切必须挂在共享节点本身上（enterCoverFlight 之后）：进共享转场后节点会被提到 overlay，
         // 外层 BoxWithConstraints 的 clip(shape) 不再跟着走，只挂外层就会在飞行时长出直角。
@@ -217,21 +241,20 @@ private fun HotCard(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = item.coverCrop.toImageAlignment(),
+                onLoadStateChange = { state ->
+                    // 只有加载成功才撤骨架；加载中、失败都继续扫光占位
+                    if (state == ImageLoadState.Success) coverLoaded = true
+                },
                 modifier = Modifier.matchParentSize(),
             )
-            // 左侧压暗保证白字可读，右侧渐透露出封面本身
-            Box(
+        }
+        if (skeletonVisible) {
+            Skeleton(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.62f),
-                                0.5f to Color.Black.copy(alpha = 0.28f),
-                                1f to Color.Black.copy(alpha = 0f),
-                            ),
-                        ),
-                    ),
+                    .graphicsLayer { alpha = skeletonAlpha.value },
+                direction = SkeletonDirection.Horizontal,
+                shape = shape,
             )
         }
         // 标题层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底。

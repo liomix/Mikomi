@@ -20,8 +20,9 @@ class WatchHistoryRepositoryImpl @Inject constructor(
         dao.upsert(entry.toEntity())
     }
 
-    override suspend fun remove(animeId: String) {
-        dao.deleteByAnime(animeId)
+    override suspend fun remove(animeIds: Collection<String>) {
+        if (animeIds.isEmpty()) return
+        dao.deleteByAnimeIds(animeIds.toList())
     }
 
     override suspend fun clear() {

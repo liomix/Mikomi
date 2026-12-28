@@ -17,6 +17,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.CameraStar
 import io.github.lyxnx.compose.ui.tablericons.outline.Carambola
 import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
 import io.github.lyxnx.compose.ui.tablericons.outline.CarouselHorizontal
+import io.github.lyxnx.compose.ui.tablericons.outline.Check
 import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.Cloud
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
@@ -93,6 +94,7 @@ object IconSource {
     /** 刷新：重新探测 / 重新获取 */
     val Refresh: ImageVector by lazy { TablerIcons.Outline.Refresh }
     val Delete: ImageVector by lazy { TablerIcons.Outline.Trash }
+    val Check: ImageVector by lazy { TablerIcons.Outline.Check }
     val About: ImageVector by lazy { TablerIcons.Outline.InfoCircle }
     /**
      * 返回：无箭尾的单折角（`chevron-left` 的 svg 直搬：`M15 6l-6 6l6 6`，2 描边、圆头圆角）。

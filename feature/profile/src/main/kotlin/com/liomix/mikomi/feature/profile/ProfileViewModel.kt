@@ -28,8 +28,9 @@ class ProfileViewModel @Inject constructor(
             initialValue = ProfileUiState(),
         )
 
-    /** 删除一条观看记录；订阅流会自动把该行从列表移除 */
-    fun removeHistory(animeId: String) {
-        viewModelScope.launch { watchHistoryRepository.remove(animeId) }
+    /** 删除一条或多条观看记录；订阅流会自动把对应行从列表移除 */
+    fun removeHistory(animeIds: Collection<String>) {
+        if (animeIds.isEmpty()) return
+        viewModelScope.launch { watchHistoryRepository.remove(animeIds) }
     }
 }

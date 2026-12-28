@@ -72,6 +72,7 @@ import com.liomix.mikomi.feature.map.MapRoute
 import com.liomix.mikomi.feature.map.mapSection
 import com.liomix.mikomi.feature.player.PlayerRoute
 import com.liomix.mikomi.feature.player.playerSection
+import com.liomix.mikomi.feature.profile.ProfileHistoryRoute
 import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.profile.profileSection
 import com.liomix.mikomi.feature.search.SearchResultRoute
@@ -425,6 +426,10 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                         ),
                                     )
                                 },
+                                onOpenHistory = {
+                                    navController.navigate(ProfileHistoryRoute) { launchSingleTop = true }
+                                },
+                                onBackFromHistory = backFrom(ProfileHistoryRoute::class),
                                 onOpenTheme = {
                                     navController.navigate(ThemeRoute) { launchSingleTop = true }
                                 },

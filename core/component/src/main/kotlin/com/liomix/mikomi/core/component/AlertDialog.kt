@@ -1,12 +1,8 @@
 package com.liomix.mikomi.core.component
 
 import androidx.annotation.RawRes
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -48,7 +46,6 @@ import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /**
  * 弹窗语气：决定 lottie 图标与配色。
@@ -88,6 +85,9 @@ object AlertDialogDefaults {
  * 配色取 `Theme.color.alert`：卡片底是对应状态的浅色容器（info 绿 / warn 黄 / error 红），
  * 标题与确认操作用同态主色，取消操作用主题主色，lottie 图标保留素材原色（不单色化）。
  *
+ * 进出场以触控点为缩放原点做等比缩放（摆在触控点上方时朝向底边、下方时朝向顶边、
+ * 贴边夹住时朝向实际触控点），进场从 [AlertDialogScaleFrom] 放大到 1，退场沿同一原点缩回并淡出。
+ *
  * @param visible 是否显示；false 时播放退场动画后再卸载
  * @param type 语气：info / warn / error，同时决定图标与配色
  * @param title 标题（主色，单行 / 两行省略）
@@ -116,13 +116,15 @@ fun AlertDialog(
     require((confirmText == null) == (onConfirm == null)) { "confirmText 与 onConfirm 必须成对出现" }
     require((dismissText == null) == (onDismissAction == null)) { "dismissText 与 onDismissAction 必须成对出现" }
     val motion = Theme.motion
-    // 退场动画期间保留在组合里，播完再卸载；进场时先挂载再播放
+    // 进场从触控方位等比长出来；退场沿同一原点缩回、淡出，播完再卸载
     var mounted by remember { mutableStateOf(visible) }
+    val progress = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         if (visible) {
             mounted = true
-        } else {
-            delay(motion.quickMs.toLong())
+            progress.animateTo(1f, tween(motion.standardMs, easing = motion.enterEasing))
+        } else if (mounted) {
+            progress.animateTo(0f, tween(motion.quickMs, easing = motion.enterEasing))
             mounted = false
         }
     }
@@ -141,26 +143,29 @@ fun AlertDialog(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(motion.quickMs, easing = motion.enterEasing)) +
-                scaleIn(tween(motion.quickMs, easing = motion.enterEasing), initialScale = 0.92f),
-            exit = fadeOut(tween(motion.quickMs)) +
-                scaleOut(tween(motion.quickMs), targetScale = 0.96f),
-        ) {
-            AlertCard(
-                type = type,
-                title = title,
-                message = message,
-                confirmText = confirmText,
-                onConfirm = onConfirm,
-                dismissText = dismissText,
-                onDismissAction = onDismissAction,
-                modifier = modifier,
-            )
-        }
+        AlertCard(
+            type = type,
+            title = title,
+            message = message,
+            confirmText = confirmText,
+            onConfirm = onConfirm,
+            dismissText = dismissText,
+            onDismissAction = onDismissAction,
+            modifier = modifier.graphicsLayer {
+                val p = progress.value
+                val origin = positionProvider.scaleOrigin
+                transformOrigin = TransformOrigin(origin.x, origin.y)
+                val scale = AlertDialogScaleFrom + (1f - AlertDialogScaleFrom) * p
+                scaleX = scale
+                scaleY = scale
+                alpha = p.coerceIn(0f, 1f)
+            },
+        )
     }
 }
+
+/** 进场等比放大的起始比例：略缩一圈从触控方位长出，退场沿同一路径缩回 */
+private const val AlertDialogScaleFrom = 0.86f
 
 @Composable
 private fun AlertCard(
@@ -281,6 +286,14 @@ private class AnchoredPopupPositionProvider(
     private val marginPx: Int,
 ) : PopupPositionProvider {
 
+    /**
+     * 缩放原点（0..1，相对弹窗自身）：取实际定位后触控点在弹窗里的相对位置，
+     * 贴在弹窗边缘外侧或翻边、夹边后也跟着走，弹窗始终朝指尖方向缩放。
+     * 普通字段只在绘制阶段读取，定位时刷新，不触发重组。
+     */
+    var scaleOrigin: Offset = Offset(0.5f, 0.5f)
+        private set
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -291,25 +304,36 @@ private class AnchoredPopupPositionProvider(
         val height = popupContentSize.height
         val maxX = (windowSize.width - width - marginPx).coerceAtLeast(marginPx)
         val maxY = (windowSize.height - height - marginPx).coerceAtLeast(marginPx)
-        if (anchor.x.isNaN() || anchor.y.isNaN()) {
+        val hasAnchor = !anchor.x.isNaN() && !anchor.y.isNaN()
+        val position = if (!hasAnchor) {
             // 没有锚点（如从无触摸场景触发）：退到窗口正中
-            return IntOffset(
+            IntOffset(
                 x = ((windowSize.width - width) / 2).coerceIn(marginPx, maxX),
                 y = ((windowSize.height - height) / 2).coerceIn(marginPx, maxY),
             )
+        } else {
+            val ax = anchor.x.roundToInt()
+            val ay = anchor.y.roundToInt()
+            // 横向：以触控点为中线居中，再夹进左右安全边距
+            val x = (ax - width / 2).coerceIn(marginPx, maxX)
+            // 纵向：默认在触控点上方留 gap；上方放不下就翻到下方；都不够再夹回窗口内
+            val aboveY = ay - gapPx - height
+            val belowY = ay + gapPx
+            val y = when {
+                aboveY >= marginPx -> aboveY
+                belowY <= windowSize.height - marginPx - height -> belowY
+                else -> aboveY.coerceIn(marginPx, maxY)
+            }
+            IntOffset(x = x, y = y)
         }
-        val ax = anchor.x.roundToInt()
-        val ay = anchor.y.roundToInt()
-        // 横向：以触控点为中线居中，再夹进左右安全边距
-        val x = (ax - width / 2).coerceIn(marginPx, maxX)
-        // 纵向：默认在触控点上方留 gap；上方放不下就翻到下方；都不够再夹回窗口内
-        val aboveY = ay - gapPx - height
-        val belowY = ay + gapPx
-        val y = when {
-            aboveY >= marginPx -> aboveY
-            belowY <= windowSize.height - marginPx - height -> belowY
-            else -> aboveY.coerceIn(marginPx, maxY)
+        scaleOrigin = if (!hasAnchor || width == 0 || height == 0) {
+            Offset(0.5f, 0.5f)
+        } else {
+            Offset(
+                x = (anchor.x - position.x) / width,
+                y = (anchor.y - position.y) / height,
+            )
         }
-        return IntOffset(x = x, y = y)
+        return position
     }
 }

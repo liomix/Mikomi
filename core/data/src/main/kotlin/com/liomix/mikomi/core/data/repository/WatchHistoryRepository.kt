@@ -17,8 +17,8 @@ interface WatchHistoryRepository {
     /** 写入 / 覆盖一条观看记录（按 [WatchHistory.animeId] 主键覆盖） */
     suspend fun record(entry: WatchHistory)
 
-    /** 删除某部番剧的观看记录 */
-    suspend fun remove(animeId: String)
+    /** 批量删除观看记录（空集合忽略） */
+    suspend fun remove(animeIds: Collection<String>)
 
     /** 清空全部观看记录 */
     suspend fun clear()

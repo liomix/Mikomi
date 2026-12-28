@@ -79,6 +79,7 @@ fun ProfileScreen(
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenHistory: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -199,7 +200,8 @@ fun ProfileScreen(
                             0 -> HistoryContent(
                                 items = state.history,
                                 onItemClick = onHistoryClick,
-                                onDeleteHistory = viewModel::removeHistory,
+                                onDeleteHistory = { animeId -> viewModel.removeHistory(listOf(animeId)) },
+                                onOpenHistory = onOpenHistory,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> CollectContent(Modifier.fillMaxSize())

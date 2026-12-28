@@ -16,8 +16,8 @@ interface WatchHistoryDao {
     @Upsert
     suspend fun upsert(entry: WatchHistoryEntity)
 
-    @Query("DELETE FROM watch_history WHERE animeId = :animeId")
-    suspend fun deleteByAnime(animeId: String)
+    @Query("DELETE FROM watch_history WHERE animeId IN (:animeIds)")
+    suspend fun deleteByAnimeIds(animeIds: List<String>)
 
     @Query("DELETE FROM watch_history")
     suspend fun clear()

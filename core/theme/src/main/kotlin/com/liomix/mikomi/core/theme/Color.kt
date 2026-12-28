@@ -69,7 +69,40 @@ class ColorTokens(
     val yellow: Color = if (isDark) SignalYellowDark else SignalYellowLight
     val green: Color = if (isDark) SignalGreenDark else SignalGreenLight
     val blue: Color = if (isDark) SignalBlueDark else SignalBlueLight
+
+    /** 弹窗三态色：info 绿 / warn 黄 / error 红，各带主色与浅底 */
+    val alert: AlertColors = if (isDark) AlertNight else AlertDay
 }
+
+/**
+ * 一枚弹窗状态色：主色用于图标 / 标题 / 强调，[container] 是压在下面的浅底。
+ * 明度关系参考设计稿：高彩度主色压在很浅的同色相底上，主色够跳、底不发闷。
+ */
+@Immutable
+data class AlertColor(
+    val main: Color,
+    val container: Color,
+)
+
+/** 弹窗三种状态各自的配色；固定语义色，不跟主题色相旋钮走 */
+@Immutable
+class AlertColors(
+    val info: AlertColor,
+    val warn: AlertColor,
+    val error: AlertColor,
+)
+
+private val AlertDay: AlertColors = AlertColors(
+    info = AlertColor(main = oklch(0.63, 0.19, 142), container = oklch(0.955, 0.045, 142)),
+    warn = AlertColor(main = oklch(0.66, 0.16, 80), container = oklch(0.955, 0.055, 88)),
+    error = AlertColor(main = oklch(0.58, 0.20, 27), container = oklch(0.945, 0.045, 25)),
+)
+
+private val AlertNight: AlertColors = AlertColors(
+    info = AlertColor(main = oklch(0.78, 0.16, 142), container = oklch(0.30, 0.065, 145)),
+    warn = AlertColor(main = oklch(0.83, 0.14, 80), container = oklch(0.32, 0.06, 85)),
+    error = AlertColor(main = oklch(0.74, 0.16, 27), container = oklch(0.32, 0.07, 27)),
+)
 
 /**
  * 装饰性品牌色：明暗共用一档，不跟明暗翻转。

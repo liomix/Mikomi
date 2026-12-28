@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * 个人页状态持有者：订阅观看历史（本地 Room，最近观看在前），页面只读不写。
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.stateIn
  */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    watchHistoryRepository: WatchHistoryRepository,
+    private val watchHistoryRepository: WatchHistoryRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<ProfileUiState> = watchHistoryRepository.history
@@ -26,4 +27,9 @@ class ProfileViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = ProfileUiState(),
         )
+
+    /** 删除一条观看记录；订阅流会自动把该行从列表移除 */
+    fun removeHistory(animeId: String) {
+        viewModelScope.launch { watchHistoryRepository.remove(animeId) }
+    }
 }

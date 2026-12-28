@@ -1,7 +1,7 @@
 package com.liomix.mikomi.feature.profile.shared
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,26 +29,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liomix.mikomi.core.component.AlertDialog
+import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.LocalToastState
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.component.Tag
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.TagStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.model.WatchHistory
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import java.text.SimpleDateFormat
@@ -78,71 +85,102 @@ private val HistoryCoverAlignment = BiasAlignment(horizontalBias = 0f, verticalB
  *   右侧标题、视频源、观看日期；行与行之间只用 1dp 发丝线隔开；
  * - 空列表保持原来的空态。
  *
- * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播。
+ * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播；
+ * 长按行在指尖位置弹出错误态确认弹窗，确认后删除该条历史。
  */
 @Composable
 internal fun HistoryContent(
     items: List<WatchHistory>,
     onItemClick: (WatchHistory) -> Unit,
+    onDeleteHistory: (animeId: String) -> Unit,
     onOpenHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val toast = LocalToastState.current
+    val haptic = rememberHaptic()
     var sort by rememberSaveable { mutableStateOf(HistorySort.RecentFirst) }
+    // 删除确认弹窗：目标保留到下次长按，退场动画期间标题不能先空掉
+    var deleteTarget by remember { mutableStateOf<WatchHistory?>(null) }
+    var deleteVisible by remember { mutableStateOf(false) }
+    var deleteAnchor by remember { mutableStateOf(Offset.Unspecified) }
     val ordered = remember(items, sort) {
         when (sort) {
             HistorySort.RecentFirst -> items.sortedByDescending { it.updatedAtEpochMs }
             HistorySort.OldestFirst -> items.sortedBy { it.updatedAtEpochMs }
         }
     }
-    Container(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp),
-        shape = HistoryCardShape,
-        contentPadding = PaddingValues(0.dp),
-    ) {
-        if (items.isEmpty()) {
-            EmptyState(
-                text = "暂无历史",
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                HistoryHeader(
-                    sort = sort,
-                    onSortToggle = {
-                        val next = when (sort) {
-                            HistorySort.RecentFirst -> HistorySort.OldestFirst
-                            HistorySort.OldestFirst -> HistorySort.RecentFirst
-                        }
-                        sort = next
-                        toast.show(
-                            if (next == HistorySort.RecentFirst) "已切换为最近观看在前" else "已切换为最早观看在前",
-                        )
-                    },
-                    onOpenHistory = onOpenHistory,
+    Box(modifier = modifier.fillMaxSize()) {
+        Container(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            shape = HistoryCardShape,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            if (items.isEmpty()) {
+                EmptyState(
+                    text = "暂无历史",
+                    modifier = Modifier.fillMaxSize(),
                 )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
-                        HistoryRow(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                        )
-                        if (index < ordered.lastIndex) {
-                            HorizontalDivider(
-                                thickness = Theme.dimension.hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                modifier = Modifier.padding(start = Theme.spacing.md),
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    HistoryHeader(
+                        sort = sort,
+                        onSortToggle = {
+                            val next = when (sort) {
+                                HistorySort.RecentFirst -> HistorySort.OldestFirst
+                                HistorySort.OldestFirst -> HistorySort.RecentFirst
+                            }
+                            sort = next
+                            toast.show(
+                                if (next == HistorySort.RecentFirst) "已切换为最近观看在前" else "已切换为最早观看在前",
                             )
+                        },
+                        onOpenHistory = onOpenHistory,
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
+                            HistoryRow(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onLongClick = { windowOffset ->
+                                    haptic(HapticToken.LongPress)
+                                    deleteTarget = item
+                                    deleteAnchor = windowOffset
+                                    deleteVisible = true
+                                },
+                            )
+                            if (index < ordered.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = Theme.dimension.hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.padding(start = Theme.spacing.md),
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+        deleteTarget?.let { target ->
+            AlertDialog(
+                visible = deleteVisible,
+                type = AlertType.Error,
+                title = "你确定要删除「${target.animeTitle}」吗？",
+                anchor = deleteAnchor,
+                onDismissRequest = { deleteVisible = false },
+                confirmText = "删除",
+                onConfirm = {
+                    deleteVisible = false
+                    onDeleteHistory(target.animeId)
+                },
+                dismissText = "取消",
+                onDismissAction = { deleteVisible = false },
+            )
         }
     }
 }
@@ -197,12 +235,23 @@ private fun HistoryHeader(
 private fun HistoryRow(
     item: WatchHistory,
     onClick: () -> Unit,
+    onLongClick: (windowOffset: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .onGloballyPositioned { coordinates = it }
+            .pointerInput(item.animeId) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { local ->
+                        // 本地坐标换算成窗口坐标，交给弹窗做「跟手」定位
+                        onLongClick(coordinates?.localToWindow(local) ?: local)
+                    },
+                )
+            }
             .padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),

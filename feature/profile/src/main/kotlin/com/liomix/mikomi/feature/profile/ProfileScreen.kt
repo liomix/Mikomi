@@ -199,6 +199,7 @@ fun ProfileScreen(
                             0 -> HistoryContent(
                                 items = state.history,
                                 onItemClick = onHistoryClick,
+                                onDeleteHistory = viewModel::removeHistory,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> CollectContent(Modifier.fillMaxSize())

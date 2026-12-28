@@ -26,6 +26,18 @@ internal object SearchMatch {
         }
     }
 
+    /**
+     * [keyword] 是否作为**相邻**片段出现在 [titles] 任意一个标题里。
+     *
+     * 输入建议按这个口径：搜「锯人」只列标题里真有相邻「锯人」的条目，
+     * 不让隔字乱配的候选项混进来。
+     */
+    fun contains(keyword: String, vararg titles: String?): Boolean {
+        val needle = normalize(keyword)
+        if (needle.isEmpty()) return true
+        return titles.any { raw -> normalize(raw).contains(needle) }
+    }
+
     /** 只留字母 / 数字 / 文字并转小写：装饰字符不影响对位 */
     private fun normalize(raw: String?): String {
         if (raw.isNullOrEmpty()) return ""

@@ -162,7 +162,8 @@ class BangumiSource @Inject constructor(
         }
 
     /**
-     * 搜索建议：用同一条搜索接口取少量命中，只抽标题当补全词（中文标题优先、去重保序）。
+     * 搜索建议：走旧版搜索按标题包含关系召回候选（v0 只做整词匹配，半截词召回不全），
+     * 本地只留标题里真有相邻关键词片段的条目，抽展示标题（中文优先、去重保序）。
      * 只为输入时的候选而非最终结果，不推进分页游标。
      */
     suspend fun getSearchSuggestions(
@@ -170,23 +171,20 @@ class BangumiSource @Inject constructor(
         limit: Int = SEARCH_SUGGESTION_LIMIT,
     ): DataResult<List<String>> =
         safeApiCall {
-            api.searchSubjects(
-                body = SubjectSearchDto(
-                    keyword = keyword,
-                    sort = SearchSort.Match,
-                    filter = SubjectFilterDto(type = listOf(SUBJECT_TYPE_ANIME), nsfw = false),
-                ),
-                limit = limit,
-                offset = 0,
+            api.searchSubjectsLegacy(
+                keyword = keyword,
+                type = SUBJECT_TYPE_ANIME,
+                responseGroup = "small",
+                maxResults = SEARCH_SUGGESTION_CANDIDATES,
             )
         }.map { response ->
-            response.data
-                // 只留标题（中文名或原名任一）与关键词相像的条目，滤掉服务端按别名 / 简介命中的噪声
-                .filter { dto -> SearchMatch.matches(keyword, dto.nameCn, dto.name) }
+            response.list
+                .filter { dto -> SearchMatch.contains(keyword, dto.nameCn, dto.name) }
                 .mapNotNull { dto ->
                     dto.nameCn.ifBlank { dto.name }.trim().takeIf { it.isNotBlank() }
                 }
                 .distinct()
+                .take(limit)
         }
 
     /**
@@ -270,5 +268,8 @@ class BangumiSource @Inject constructor(
 
         /** 搜索建议条数：一屏候选不盖过结果，够填满输入时的提示列表 */
         const val SEARCH_SUGGESTION_LIMIT = 8
+
+        /** 建议召回候选条数：旧版搜索一次拉够，再按相邻子串过滤后取前若干条 */
+        const val SEARCH_SUGGESTION_CANDIDATES = 30
     }
 }

@@ -2,6 +2,7 @@ package com.liomix.mikomi.core.network.bangumi.client
 
 import com.liomix.mikomi.core.network.bangumi.dto.CalendarDto
 import com.liomix.mikomi.core.network.bangumi.dto.EpisodeDto
+import com.liomix.mikomi.core.network.bangumi.dto.LegacySearchDto
 import com.liomix.mikomi.core.network.bangumi.dto.PagedEpisodeDto
 import com.liomix.mikomi.core.network.bangumi.dto.PagedSubjectDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
@@ -52,6 +53,26 @@ interface BangumiApi {
         @Query("limit") limit: Int? = null,
         @Query("offset") offset: Int? = null,
     ): PagedSubjectDto
+
+    /**
+     * 旧版搜索 `GET /search/subject/{keyword}`：按标题包含关系召回全部候选。
+     *
+     * v0 搜索只做整词匹配，搜半截词（如「锯人」）召回不全；输入建议改用这个接口拿候选。
+     *
+     * @param keyword 搜索词（路径段，Retrofit 负责编码）
+     * @param type 条目类型：2 = 动画
+     * @param responseGroup 返回字段档位：`small` 即可
+     * @param maxResults 最多返回条数
+     * @param start 偏移量，默认 0
+     */
+    @GET("search/subject/{keyword}")
+    suspend fun searchSubjectsLegacy(
+        @Path("keyword") keyword: String,
+        @Query("type") type: Int,
+        @Query("responseGroup") responseGroup: String,
+        @Query("max_results") maxResults: Int,
+        @Query("start") start: Int = 0,
+    ): LegacySearchDto
 
     /**
      * 获取条目下的章节 `GET /v0/episodes`。

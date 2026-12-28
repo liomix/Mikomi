@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
@@ -69,11 +70,12 @@ private val OverscrollSlop = 1.dp
  * - 下甩够快（速度高于 [OverlayDefaults.ExpandFlingVelocity]）或还没过一半 → 弹回展开锚点。
  * 越过收起锚点进入正文后不再干预滚动。
  *
- * 历史卡片点击通过 `onAnimeClick` 回传番剧 id 给 app 层跳详情；收藏列表暂未接入。
+ * 历史卡片点击通过 `onHistoryClick` 把整条记录交给 app 层直接进播放页（同源同线路同集）；
+ * 收藏列表暂未接入。
  */
 @Composable
 fun ProfileScreen(
-    onAnimeClick: (String) -> Unit,
+    onHistoryClick: (WatchHistory) -> Unit,
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -196,7 +198,7 @@ fun ProfileScreen(
                         when (selectedTab) {
                             0 -> HistoryContent(
                                 items = state.history,
-                                onAnimeClick = onAnimeClick,
+                                onItemClick = onHistoryClick,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> CollectContent(Modifier.fillMaxSize())

@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -229,6 +229,15 @@ abstract class MikomiDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE `watch_history` ADD COLUMN `lineName` TEXT NOT NULL DEFAULT ''",
+                )
+            }
+        }
+
+        /** 12 → 13：观看历史补视频源 id 一列，点击历史可直接回到原源原线路续播 */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `watch_history` ADD COLUMN `sourceId` TEXT NOT NULL DEFAULT ''",
                 )
             }
         }

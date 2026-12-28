@@ -130,10 +130,15 @@ fun PlayerScreen(
                 surfaceVisible = true
             } else if (wasResumed) {
                 surfaceVisible = false
+                // 退到后台 / 离开页面：把当前进度立刻落盘，不等周期节流
+                viewModel.flushWatchHistory()
             }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            viewModel.flushWatchHistory()
+        }
     }
 
     val selectedEpisode = state.episodes.firstOrNull { it.id == state.selectedEpisodeId }

@@ -411,7 +411,20 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                 onBackTakenChange = { mapTakesBack = it },
                             )
                             profileSection(
-                                onAnimeClick = { animeId -> navController.navigate(DetailRoute(animeId)) },
+                                // 历史记录直接续播：回到记录里的同一视频源、同一线路与同一集
+                                onHistoryClick = { history ->
+                                    navController.navigate(
+                                        PlayerRoute(
+                                            animeId = history.animeId,
+                                            episodeId = history.episodeId,
+                                            episodeNumber = history.episodeNumber,
+                                            sourceId = history.sourceId.ifBlank { null },
+                                            sourceName = history.sourceName.ifBlank { null },
+                                            lineName = history.lineName.ifBlank { null },
+                                            startPositionMs = history.positionMs,
+                                        ),
+                                    )
+                                },
                                 onOpenTheme = {
                                     navController.navigate(ThemeRoute) { launchSingleTop = true }
                                 },

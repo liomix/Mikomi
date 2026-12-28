@@ -78,12 +78,12 @@ private val HistoryCoverAlignment = BiasAlignment(horizontalBias = 0f, verticalB
  *   右侧标题、视频源、观看日期；行与行之间只用 1dp 发丝线隔开；
  * - 空列表保持原来的空态。
  *
- * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行回传番剧 id 给导航层。
+ * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播。
  */
 @Composable
 internal fun HistoryContent(
     items: List<WatchHistory>,
-    onAnimeClick: (String) -> Unit,
+    onItemClick: (WatchHistory) -> Unit,
     onOpenHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -131,7 +131,7 @@ internal fun HistoryContent(
                     itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
                         HistoryRow(
                             item = item,
-                            onClick = { onAnimeClick(item.animeId) },
+                            onClick = { onItemClick(item) },
                         )
                         if (index < ordered.lastIndex) {
                             HorizontalDivider(
@@ -221,7 +221,8 @@ private fun HistoryRow(
             HistoryMetaRow(
                 icon = IconSource.Cloud,
                 text = remember(item.sourceName, item.lineName) {
-                    listOf(item.sourceName, item.lineName)
+                    // 线路名「线路1」只留编号，展示成「7sefun-1」这种紧凑写法
+                    listOf(item.sourceName, item.lineName.removePrefix("线路").trim())
                         .filter { it.isNotBlank() }
                         .joinToString("-")
                         .ifBlank { "未知视频源" }

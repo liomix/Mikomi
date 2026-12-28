@@ -27,13 +27,18 @@ import com.liomix.mikomi.feature.player.shared.PlayerTab
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * 播放页状态持有者：路由选择 + 视频源探测 + 出流 + 播放器控制。
@@ -65,13 +70,23 @@ class PlayerViewModel @Inject constructor(
     private var currentAnimeTitle: String = ""
     private var currentAnimeCoverUrl: String? = null
     private var lastHistorySavedAtMs: Long = 0L
+    private var lastObservedPositionMs: Long = 0L
+    private var lastObservedPlaying: Boolean = false
+
+    /**
+     * 观看历史写入专用作用域：单并发串行落库（保证先发起的旧进度不会被后发起的覆盖顺序打乱），
+     * 且不随 viewModelScope 一起取消 —— 退出播放页时最后一笔强制回写仍要落盘。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val historyWriteScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private var keyword: String = ""
     private var playJob: Job? = null
     private var pickerJob: Job? = null
     private var sniffSession: SniffSession? = null
     private var sniffTimeoutJob: Job? = null
     private var firstFrameJob: Job? = null
-    private var pendingStartPositionMs: Long = 0L
+    private var pendingStartPositionMs: Long = route.startPositionMs.coerceAtLeast(0L)
 
     init {
         viewModelScope.launch {
@@ -91,27 +106,21 @@ class PlayerViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            // 观看历史：按固定间隔回写（进度轮询很密，不能每次都落库）；
-            // 同一部番剧一条记录，主键覆盖为最近观看的那一集
+            // 观看历史分两路回写：
+            // - 平时按 HISTORY_SAVE_INTERVAL_MILLIS 节流，进度轮询（200ms）很密，不能每次都落库；
+            // - 暂停、拖动进度（位置跳变）立刻强制写一次，不等节流；
+            // 同一部番剧一条记录，主键覆盖为最近观看的那一集。
             controller.state.collect { state ->
-                if (state.positionMs <= 0L || currentAnimeTitle.isBlank()) return@collect
+                val position = state.positionMs
+                val paused = lastObservedPlaying && !state.isPlaying
+                val jumped = abs(position - lastObservedPositionMs) >= SEEK_JUMP_THRESHOLD_MS
+                lastObservedPlaying = state.isPlaying
+                lastObservedPositionMs = position
                 val now = System.currentTimeMillis()
-                if (now - lastHistorySavedAtMs < HISTORY_SAVE_INTERVAL_MILLIS) return@collect
-                lastHistorySavedAtMs = now
-                watchHistoryRepository.record(
-                    WatchHistory(
-                        animeId = animeId,
-                        episodeId = currentEpisodeId,
-                        animeTitle = currentAnimeTitle,
-                        episodeNumber = currentEpisodeNumber,
-                        coverUrl = currentAnimeCoverUrl,
-                        sourceName = _uiState.value.sourceName,
-                        lineName = _uiState.value.lineName,
-                        positionMs = state.positionMs,
-                        durationMs = state.durationMs,
-                        updatedAtEpochMs = now,
-                    ),
-                )
+                val periodicDue = now - lastHistorySavedAtMs >= HISTORY_SAVE_INTERVAL_MILLIS
+                if (position > 0L && (periodicDue || paused || jumped)) {
+                    persistWatchHistory(position, state.durationMs, now)
+                }
             }
         }
         viewModelScope.launch {
@@ -141,17 +150,28 @@ class PlayerViewModel @Inject constructor(
             val result = videoSourceRepository.probe(keyword)
             probes = result
             val ready = result.filterIsInstance<SourceProbe.Ready>()
-            val chosen = ready.firstOrNull { it.sourceId == route.sourceId } ?: ready.firstOrNull()
+            // 优先按源 id 定位；旧观看历史没有 sourceId 时按源名兜底，再退回优先级最高的可用源
+            val chosen = ready.firstOrNull { it.sourceId == route.sourceId }
+                ?: ready.firstOrNull { it.sourceName == route.sourceName }
+                ?: ready.firstOrNull()
             if (chosen == null) {
                 _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "没有可用的视频源") }
                 return
             }
-            val line = chosen.lines.firstOrNull { it.name == route.lineName } ?: chosen.lines.firstOrNull()
+            // 优先按线路名定位；旧历史没有线路名时按记录里的集地址反查所属线路，最后退回第一条线路
+            val line = chosen.lines.firstOrNull { it.name == route.lineName }
+                ?: chosen.lines.firstOrNull { candidate -> candidate.episodes.any { it.url == route.episodeId } }
+                ?: chosen.lines.firstOrNull()
             if (line == null) {
                 _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该视频源没有线路") }
                 return
             }
-            applySelection(chosen, line, route.episodeNumber)
+            // 以记录里的集地址为准定位集号（线路里顺序变化也能回到同一集）；找不到再用集号
+            val episodeNumber = line.episodes.indexOfFirst { it.url == route.episodeId }
+                .takeIf { it >= 0 }
+                ?.plus(1)
+                ?: route.episodeNumber
+            applySelection(chosen, line, episodeNumber, startPositionMs = route.startPositionMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -175,6 +195,8 @@ class PlayerViewModel @Inject constructor(
             _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该线路没有剧集") }
             return
         }
+        // 换源 / 换线路前先把旧源旧线路下的当前进度落盘
+        flushWatchHistory()
         val targetIndex = (episodeNumber - 1).coerceIn(0, items.lastIndex)
         val target = items[targetIndex]
         currentSourceId = source.sourceId
@@ -344,6 +366,8 @@ class PlayerViewModel @Inject constructor(
     private fun playEpisodeAt(episodeNumber: Int) {
         val line = currentLine ?: return
         val target = line.episodes.getOrNull(episodeNumber - 1) ?: return
+        // 切集前把上一集的进度落盘（此时字段还是上一集的）
+        flushWatchHistory()
         currentEpisodeNumber = episodeNumber
         currentEpisodeId = target.url
         pendingStartPositionMs = 0L
@@ -456,7 +480,39 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(playbackError = null) }
     }
 
+    /**
+     * 立即把当前播放位置写回观看历史，不等周期节流。
+     *
+     * 触发点：暂停、退到后台、离开 / 销毁播放页、切集、换源、拖动进度；
+     * 平时仍由 [HISTORY_SAVE_INTERVAL_MILLIS] 周期兜底。
+     */
+    fun flushWatchHistory() {
+        val state = controller.state.value
+        persistWatchHistory(state.positionMs, state.durationMs, System.currentTimeMillis())
+    }
+
+    /** 快照当前番剧 / 集 / 源信息并排队串行落库；无进度或番名未知时不写 */
+    private fun persistWatchHistory(positionMs: Long, durationMs: Long, updatedAtEpochMs: Long) {
+        if (positionMs <= 0L || currentAnimeTitle.isBlank()) return
+        lastHistorySavedAtMs = updatedAtEpochMs
+        val entry = WatchHistory(
+            animeId = animeId,
+            episodeId = currentEpisodeId,
+            animeTitle = currentAnimeTitle,
+            episodeNumber = currentEpisodeNumber,
+            coverUrl = currentAnimeCoverUrl,
+            sourceId = currentSourceId.orEmpty(),
+            sourceName = _uiState.value.sourceName,
+            lineName = _uiState.value.lineName,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            updatedAtEpochMs = updatedAtEpochMs,
+        )
+        historyWriteScope.launch { watchHistoryRepository.record(entry) }
+    }
+
     override fun onCleared() {
+        flushWatchHistory()
         controller.pause()
     }
 }
@@ -476,8 +532,11 @@ private fun VideoFailureReason.label(): String = when (this) {
 private const val SNIFF_TIMEOUT_MILLIS = 12_000L
 private const val FIRST_FRAME_TIMEOUT_MILLIS = 3_000L
 
-/** 观看进度落库间隔：进度每秒都在变，5 秒记一次已足够续播与历史排序 */
+/** 观看进度周期落库间隔：平时按 5 秒节流，关键节点另有强制写入 */
 private const val HISTORY_SAVE_INTERVAL_MILLIS = 5_000L
+
+/** 位置跳变阈值：一次进度轮询间隔 200ms，前后差值超过 2 秒视为拖动 seek，立即回写 */
+private const val SEEK_JUMP_THRESHOLD_MS = 2_000L
 
 /** 「第 x 集」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是「集」 */
 private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*集$")

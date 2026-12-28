@@ -1,10 +1,11 @@
 package com.liomix.mikomi.core.model
 
 /**
- * 一条观看记录：个人页「历史」列表的展示单元，也是续播进度的来源。
+ * 一条观看记录：个人页「历史」列表的展示单元，也是点击续播的入口。
  *
  * 同一部番剧只保留最近观看的那一集（按 animeId 覆盖），列表按 [updatedAtEpochMs] 倒序。
- * [sourceName] 是上次播放时用的视频源名（可能为空，展示时给兜底文案）。
+ * [sourceId] / [lineName] 记录上次播放的视频源与线路，点击历史直接回到同一源同一线路；
+ * [sourceName] 是展示用的源名（可能为空，展示时给兜底文案）。
  */
 data class WatchHistory(
     val animeId: String,
@@ -12,6 +13,8 @@ data class WatchHistory(
     val animeTitle: String,
     val episodeNumber: Int,
     val coverUrl: String? = null,
+    /** 视频源 id（播放页据此定位同一源）；旧数据可能为空 */
+    val sourceId: String = "",
     val sourceName: String = "",
     /** 上次播放时用的线路名（如「线路1」），与 [sourceName] 一起展示为「源-线路」 */
     val lineName: String = "",

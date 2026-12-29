@@ -40,6 +40,7 @@ import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.sharedElementKey
 import kotlinx.coroutines.flow.first
 
 object AnimeCardDefaults {
@@ -125,14 +126,14 @@ fun AnimeCard(
         }
         Spacer(Modifier.height(Theme.spacing.xs))
         Box(modifier = Modifier.fillMaxWidth()) {
-            // 标题一直参与布局，只靠透明度跟随骨架淡入：加载完成后不会因换回文字而改变卡片高度；
-            // 标题用滚动组件：放得下时与普通文字一样，超长时不截断而是匀速滚动展示全文。
-            // 等比海报入口只有封面整块进入，标题不参与共享元素转场
+            // 网格族标题一律登记，族内互配；详情对海报不发标题 key，不会配到详情
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.graphicsLayer { alpha = 1f - skeletonAlpha.value },
+                modifier = Modifier
+                    .graphicsLayer { alpha = 1f - skeletonAlpha.value }
+                    .sharedTitleElement(sharedElementKey = anime.sharedElementKey),
             )
             if (skeletonVisible) {
                 Skeleton(

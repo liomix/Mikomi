@@ -36,8 +36,25 @@ import com.liomix.mikomi.core.theme.Theme
  */
 private fun sharedCoverKey(sharedElementKey: String) = "shared-cover:$sharedElementKey"
 
-/** 共享标题两端配对的 key：与封面共用同一份归属 key（只有宽幅入口参与标题共享） */
+/** 共享标题 key：与封面同一归属；详情只对宽幅入口发标题 key，海报网格族之间才互配 */
 private fun sharedTitleKey(sharedElementKey: String) = "shared-title:$sharedElementKey"
+
+/**
+ * 标题共享边界：传 key 才登记，null 跳过。
+ * 网格族卡片发海报 key（族内互配），详情只对 Wide 发 key（不和海报标题配）。
+ */
+@Composable
+fun Modifier.sharedTitleElement(sharedElementKey: String?): Modifier {
+    if (sharedElementKey == null) return this
+    val (enter, exit) = rememberSharedBoundsFade()
+    return sharedBoundsNode(
+        key = sharedTitleKey(sharedElementKey),
+        shape = RectangleShape,
+        boundsTransform = rememberStandardBoundsTransform(),
+        enter = enter,
+        exit = exit,
+    )
+}
 
 /**
  * 封面的共享元素转场注册口：入口端与详情端都调它，只声明「这个入口的这张封面是什么形态」，
@@ -74,33 +91,6 @@ fun Modifier.sharedCoverElement(
             exit = exit,
         )
     }
-}
-
-/**
- * 标题的共享元素转场注册口：**只参与宽幅入口**（轮播标题 / 热搜艺术字）与详情标题的配对。
- *
- * 等比海报入口只有封面整块缩放，标题不动：海报卡标题在封面下方的页面上、字号与颜色也不同，
- * 跟着位移反而像两行字在中间换位；传 [CoverShape.Poster]（或任何非宽幅形态 / 没有入场素材）时
- * 直接返回 this，不登记、不改动标题，详情端传了同一个形态也自然落空、照常原位显示。
- *
- * 宽幅入口的标题两端字号、颜色、甚至形态（文字 / 艺术字图片）都可以不同，所以只共享边界、
- * 两端内容在实底上换画，不缩放文字本身，节奏与同一入口的封面同起同落（标准页面时长）。
- * 入口没有可共享的标题（如轮播关掉标题显示）就不登记，详情端照常显示自己的标题。
- *
- * @param sharedElementKey 入口条目的归属 key，两端共用；null（没有入场预览）时不登记
- * @param coverShape 同一入口封面的形态：只有宽幅形态才让标题参与
- */
-@Composable
-fun Modifier.sharedTitleElement(sharedElementKey: String?, coverShape: CoverShape): Modifier {
-    if (sharedElementKey == null || coverShape != CoverShape.Wide) return this
-    val (enter, exit) = rememberSharedBoundsFade()
-    return sharedBoundsNode(
-        key = sharedTitleKey(sharedElementKey),
-        shape = RectangleShape,
-        boundsTransform = rememberStandardBoundsTransform(),
-        enter = enter,
-        exit = exit,
-    )
 }
 
 /** 宽幅入口的封面 / 标题共用标准页面节奏：与页面交叉淡入同起同落（同搜索胶囊） */

@@ -123,15 +123,15 @@ fun DetailAniSummary(
                     bottom = Theme.spacing.lg,
                 ),
         ) {
-            // 标题不铺满宽度：宽幅入口有共享标题时边界贴着文字本身（超长仍被父宽截住再滚动）；
-            // 等比海报入口只有封面整块进入，标题不参与共享元素转场（sharedTitleElement 按形态直接跳过）
+            // 只有宽幅入口共享标题；海报网格族 ⇄ 详情只共享封面，标题各留原位
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
                 modifier = Modifier.sharedTitleElement(
-                    sharedElementKey = previewSharedElementKey,
-                    coverShape = previewCoverShape,
+                    sharedElementKey = previewSharedElementKey.takeIf {
+                        previewCoverShape == CoverShape.Wide
+                    },
                 ),
             )
             Spacer(Modifier.height(Theme.spacing.lg))

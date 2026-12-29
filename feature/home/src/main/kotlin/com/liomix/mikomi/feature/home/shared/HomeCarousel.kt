@@ -381,7 +381,7 @@ private fun CarouselItem(
                     .padding(Theme.spacing.lg)
                     // 标题与封面分开登记：标题共享自己的边界（宽幅入口节奏与封面同步），
                     // 隐藏标题时不登记，详情页照常显示自己的标题
-                    .sharedTitleElement(sharedElementKey = sharedElementKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = sharedElementKey),
             )
         }
     }

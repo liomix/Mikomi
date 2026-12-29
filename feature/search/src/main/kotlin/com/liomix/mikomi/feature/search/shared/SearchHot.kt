@@ -268,7 +268,7 @@ private fun HotCard(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)
-                    .sharedTitleElement(sharedElementKey = item.sharedElementKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
             )
         } else {
             Text(
@@ -281,7 +281,7 @@ private fun HotCard(
                     .align(Alignment.CenterStart)
                     .padding(horizontal = Theme.spacing.lg)
                     .fillMaxWidth(0.62f)
-                    .sharedTitleElement(sharedElementKey = item.sharedElementKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
             )
         }
     }

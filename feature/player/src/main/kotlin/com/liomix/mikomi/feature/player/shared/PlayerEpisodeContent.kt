@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -294,6 +295,7 @@ private fun EpisodeGridSkeleton(modifier: Modifier = Modifier) {
 /**
  * 单张选集卡片：主行「第 N 集」+ 副行这一集的标题（可空）。
  *
+ * 副行固定占位、集号固定左对齐：小标题异步到达时只淡入，不改变集号的水平与垂直位置。
  * 选中态：主题色描边 + 主行主题色；同时把 `selected` 语义挂上，读屏能报当前集。
  */
 @Composable
@@ -311,6 +313,15 @@ private fun EpisodeCard(
         label = "episode-card-title",
     )
     val episodeTitle = episode.title?.takeIf { it.isNotBlank() }
+    // 小标题是异步补上的附加信息：副行始终预留固定高度，小标题到达只淡入，集号位置不随有无标题跳动
+    val subtitleHeight = with(LocalDensity.current) {
+        MaterialTheme.typography.labelSmall.lineHeight.toDp()
+    }
+    val subtitleAlpha = animateFloatAsState(
+        targetValue = if (episodeTitle != null) 1f else 0f,
+        animationSpec = tween(durationMillis = Theme.motion.quickMs),
+        label = "episode-card-subtitle",
+    )
 
     Container(
         modifier = modifier
@@ -331,12 +342,7 @@ private fun EpisodeCard(
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
-            // 没有副标题时主行只有集号：水平也居中，卡片才不偏左
-            horizontalAlignment = if (episodeTitle != null) {
-                Alignment.Start
-            } else {
-                Alignment.CenterHorizontally
-            },
+            horizontalAlignment = Alignment.Start,
         ) {
             Text(
                 text = "第${episode.number}集",
@@ -346,14 +352,15 @@ private fun EpisodeCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (episodeTitle != null) {
-                TextScrolling(
-                    text = episodeTitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Theme.spacing.xxs),
-                )
-            }
+            TextScrolling(
+                text = episodeTitle.orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = Theme.spacing.xxs)
+                    .height(subtitleHeight)
+                    .graphicsLayer { alpha = subtitleAlpha.value },
+            )
         }
     }
 }

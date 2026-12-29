@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.home
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.SharedFlightHost
+import com.liomix.mikomi.core.componentpro.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import kotlinx.serialization.Serializable
 
@@ -20,7 +20,7 @@ fun NavGraphBuilder.homeSection(
     onSearchClick: () -> Unit,
 ) {
     composable<HomeRoute> {
-        SharedFlightHost(animatedVisibilityScope = this) {
+        SharedElementHost(animatedVisibilityScope = this) {
             HomeScreen(
                 onAnimeClick = onAnimeClick,
                 onPlayEpisode = onPlayEpisode,

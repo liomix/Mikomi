@@ -42,12 +42,12 @@ import com.liomix.mikomi.core.component.TrimmedImage
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
-import com.liomix.mikomi.core.componentpro.enterCoverFlight
-import com.liomix.mikomi.core.componentpro.enterTitleFlight
+import com.liomix.mikomi.core.componentpro.sharedCoverElement
+import com.liomix.mikomi.core.componentpro.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.coverCrop
-import com.liomix.mikomi.core.model.flightKey
+import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
@@ -220,14 +220,14 @@ private fun HotCard(
         // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
         val artHeight = maxHeight * HotArtHeightFraction
         // 封面层（底图）作为共享封面素材：热搜图是宽幅（17:6），
-        // 进详情时只飞容器边界、两端内容裁切淡换，不硬缩进竖版封面。
-        // 圆角裁切必须挂在共享节点本身上（enterCoverFlight 之后）：进共享转场后节点会被提到 overlay，
-        // 外层 BoxWithConstraints 的 clip(shape) 不再跟着走，只挂外层就会在飞行时长出直角。
+        // 进详情时只共享容器边界、两端内容裁切淡换，不硬缩进竖版封面。
+        // 圆角裁切必须挂在共享节点本身上（sharedCoverElement 之后）：进共享元素转场后节点会被提到 overlay，
+        // 外层 BoxWithConstraints 的 clip(shape) 不再跟着走，只挂外层就会在转场时长出直角。
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .enterCoverFlight(
-                    flightKey = item.flightKey,
+                .sharedCoverElement(
+                    sharedElementKey = item.sharedElementKey,
                     coverShape = CoverShape.Wide,
                     shape = shape,
                 )
@@ -258,7 +258,7 @@ private fun HotCard(
             )
         }
         // 标题层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底。
-        // 与封面分开登记为共享标题：它飞自己的边界，不跟着整卡封面一起被裁切
+        // 与封面分开登记为共享标题：它共享自己的边界，不跟着整卡封面一起被裁切
         val artUrl = item.artUrl
         if (!artUrl.isNullOrBlank()) {
             TrimmedImage(
@@ -268,7 +268,7 @@ private fun HotCard(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)
-                    .enterTitleFlight(flightKey = item.flightKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey, coverShape = CoverShape.Wide),
             )
         } else {
             Text(
@@ -281,7 +281,7 @@ private fun HotCard(
                     .align(Alignment.CenterStart)
                     .padding(horizontal = Theme.spacing.lg)
                     .fillMaxWidth(0.62f)
-                    .enterTitleFlight(flightKey = item.flightKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey, coverShape = CoverShape.Wide),
             )
         }
     }

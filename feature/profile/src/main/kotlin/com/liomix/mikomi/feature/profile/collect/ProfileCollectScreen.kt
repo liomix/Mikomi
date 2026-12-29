@@ -68,7 +68,7 @@ private val CollectGroupShape = RoundedCornerShape(20.dp)
  * 与历史二级页同一套多选交互：顶栏垃圾桶普通态进入多选、多选态可「全选 / 全不选」，
  * 再次点击垃圾桶在指尖弹错误态确认框；左返回与系统返回都先退出多选，不直接离开页面。
  * 排序沿用 `CollectRepository` 的最近收藏在前；取消收藏只清标记，不删番剧缓存行。
- * 点卡片（非多选态）回传 [AnimePreview]，由导航层带共享转场进详情。
+ * 点卡片（非多选态）回传 [AnimePreview]，由导航层带共享元素转场进详情。
  */
 @Composable
 fun ProfileCollectScreen(

@@ -77,7 +77,7 @@ fun DetailScreen(
     val overviewEnter = rememberRegionEnter(
         ready = anime != null,
         rhythm = Theme.motion.detailEnter,
-        start = EnterStart.Immediately,
+        start = EnterStart.WithPageTransition,
     )
 
     // 标签页懒加载：首次切到对应标签才发请求
@@ -107,7 +107,7 @@ fun DetailScreen(
                         anime = anime,
                         isFactsLoading = state.isFactsLoading,
                         previewCoverShape = state.previewCoverShape,
-                        previewFlightKey = state.previewFlightKey,
+                        previewSharedElementKey = state.previewSharedElementKey,
                         previewCrop = state.previewCrop,
                     )
                     DetailTabBar(

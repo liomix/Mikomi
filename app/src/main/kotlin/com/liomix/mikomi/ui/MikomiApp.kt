@@ -52,7 +52,7 @@ import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
 import com.liomix.mikomi.core.componentpro.DayNightSwitch
-import com.liomix.mikomi.core.componentpro.SharedFlightLayout
+import com.liomix.mikomi.core.componentpro.SharedElementLayout
 import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
 import com.liomix.mikomi.core.componentpro.RevealAnchor
 import com.liomix.mikomi.core.componentpro.RevealOverlay
@@ -366,7 +366,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
             active = { showBar || toast.isVisible },
             content = {
                 CompositionLocalProvider(LocalPageTransitionSettled provides pageSettled) {
-                    SharedFlightLayout(modifier = Modifier.fillMaxSize()) {
+                    SharedElementLayout(modifier = Modifier.fillMaxSize()) {
                         NavHost(
                             navController = navController,
                             startDestination = HomeRoute,

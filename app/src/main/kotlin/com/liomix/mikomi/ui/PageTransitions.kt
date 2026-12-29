@@ -28,37 +28,29 @@ import com.liomix.mikomi.feature.search.SearchRoute
 import com.liomix.mikomi.feature.search.SearchResultRoute
 
 /**
- * 页面转场的具名语义：按「从哪类页面到哪类页面」分流，不按某个具体页面写死。
+ * L1 页面转场的具名语义：按「从哪类页面到哪类页面」分流，不按某个具体页面写死。
  *
- * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入/推出；
+ * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入 / 推出；
  * - [Tab]：一级页之间（平级）—— 只交叉淡入淡出，不带方向位移；
- * - [Cover]：共享元素配对页 —— 任一封面入口（首页 / 搜索结果 / 个人页收藏区 / 收藏完整页 ⇄ 详情，封面飞）、
- *   首页 ⇄ 搜索页（搜索框飞）、个人页收藏预览 ⇄ 完整收藏页（同一批海报卡片飞行展开）；
- *   共享元素自己飞，页面本体只交叉淡入淡出，不抢共享元素的运动方向；
+ * - [SharedElement]：共享元素配对页 —— 页面本体只交叉淡入淡出，把主运动让给共享元素转场；
  * - [Stage]：详情页 ⇄ 播放页 —— 播放页像舞台从下方升起盖在详情之上，详情原地淡出微退；
- *   返回时播放页下沉退回、详情原地淡入归位；
  * - [Fade]：设置里选了「淡入淡出」时，所有切换统一走纯淡入淡出。
  */
-    /**
-     * 共享元素配对页（与哪一页共享由飞行族决定，见 [isSharedFlightPair]）：
-     * 共享元素自己飞，页面本体只交叉淡入淡出，不抢共享元素的运动方向。
-     */
-    private enum class PageTransitionKind { Push, Tab, Cover, Stage, Fade }
+private enum class PageTransitionKind { Push, Tab, SharedElement, Stage, Fade }
 
 /**
- * 默认页面转场系统：全 App 唯一一处配置（挂在 `NavHost` 上），页面自己不写任何转场。
+ * L1 页面转场系统：全 App 唯一配置处（挂在 `NavHost` 上），页面自己不写转场。
  *
- * 时长与曲线取 [Motion] 的跨页令牌：`standardMs` + `enterEasing`。
- * 浏览器式「从卡片展开」这类特殊共享转场以后作为第三种具名语义接在同一分流里，
- * 不绕开这里另写一套。
+ * **入场和退场成对实现**：每次切换由新页 `enter` + 旧页 `exit` 组成；返回由
+ * `popEnter` + `popExit` 反向重演同一组语义，不做只进场不退场。
+ * 时长与曲线取 [Motion] 的 `standardMs` + `enterEasing`。
  *
  * 视觉口径：
- * - 层级进入：新页从右侧轻推入（位移约屏宽 1/6）并淡入，旧页向左微移（约 1/8）并淡出；
- * - 返回：完全逆过程（旧页回到左侧、当前页退回右侧）；
- * - 平级切换：交叉淡入淡出，没有方向暗示，底栏保持不动；
- * - 详情 ⇄ 播放：播放页从下方升起（约屏高 1/10）并淡入，详情原地淡出微缩 0.98；
- *   返回反向（播放页下沉退出、详情原地淡入归位）—— 纵向「升 / 退」符合「进入观看舞台」的语义，
- *   也不与横向层级的 Push 混淆。
+ * - 层级进入：新页从右侧轻推入（约屏宽 1/6）并淡入，旧页向左微移（约 1/8）并淡出；
+ *   返回完全逆过程；
+ * - 平级切换：交叉淡入淡出，无方向暗示，底栏保持不动；
+ * - 共享元素配对页：页面本体只交叉淡化，共享元素自己变形，不与页面运动抢方向；
+ * - 详情 ⇄ 播放：播放页从下方升起（约屏高 1/10），详情原地淡出微缩 0.98；返回反向。
  */
 @Immutable
 class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
@@ -67,7 +59,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+            PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
                 fadeIn(tween(durationMs, easing = easing))
             PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
                 slideInVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
@@ -78,7 +70,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+            PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
                 fadeOut(tween(durationMs, easing = easing))
             PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
                 scaleOut(tween(durationMs, easing = easing), targetScale = StageExitScale)
@@ -89,7 +81,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+            PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
                 fadeIn(tween(durationMs, easing = easing))
             PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
                 scaleIn(tween(durationMs, easing = easing), initialScale = StageExitScale)
@@ -100,7 +92,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
-            PageTransitionKind.Tab, PageTransitionKind.Cover, PageTransitionKind.Fade ->
+            PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
                 fadeOut(tween(durationMs, easing = easing))
             PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
                 slideOutVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
@@ -111,7 +103,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.kindOf(): PageTransitionKind {
         if (pageMotion == PageMotion.Fade) return PageTransitionKind.Fade
-        if (isSharedFlightPair()) return PageTransitionKind.Cover
+        if (isSharedElementPair()) return PageTransitionKind.SharedElement
         if (isStagePair()) return PageTransitionKind.Stage
         val bothTopLevel = initialState.destination.topLevelIndex() >= 0 &&
             targetState.destination.topLevelIndex() >= 0
@@ -127,58 +119,54 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         return (fromDetail && toPlayer) || (fromPlayer && toDetail)
     }
 
-    /** 详情退后 / 归位时的轻微缩放：只退一点，不露出底边又不失纵深 */
     private companion object {
+        /** 详情退后 / 归位时的轻微缩放：只退一点，不露出底边又不失纵深 */
         const val StageExitScale = 0.98f
     }
+}
 
 /**
- * 共享飞行配对规则（唯一声明处）：
+ * 共享元素转场的配对规则（唯一声明处）：页面只声明自己属于哪个「共享元素族」，
+ * 哪些路由之间允许配对在这里统一判断。
  *
- * 页面只声明自己属于哪个「飞行面」，配对矩阵统一在这里判：
- * - **海报网格族**（首页动漫区、搜索结果、个人页收藏区、收藏完整页）彼此之间以及与详情之间可飞；
- *   同族之间是卡片同层展开 / 收起（如 首页 ⇄ 个人页收藏 tab）；
- * - **宽幅封面源**（搜索页热搜卡片）⇄ 详情可飞；
- * - **搜索胶囊族**（首页搜索入口、搜索页顶栏、搜索结果顶栏）彼此可飞；
+ * - **海报网格族**（首页动漫区、搜索结果、个人页收藏区、收藏完整页）彼此之间、以及与详情之间；
+ *   同族之间是卡片同层展开 / 收起（例如首页 ⇄ 个人页收藏 tab）；
+ * - **宽幅封面源**（搜索页热搜卡片）⇄ 详情；
+ * - **搜索胶囊族**（首页搜索入口、搜索页顶栏、搜索结果顶栏）彼此之间；
  * - 其余路由组合一律不配对。
  *
- * 配对命中后页面本体走 [PageTransitionKind.Cover] 纯交叉淡化，共享元素自己飞；
- * 进入详情时详情页的 `SharedFlightHost(coverEntry = true)` 负责展开时长 `coverEnterMs`，
- * 返回与同层飞行都是 `standardMs`（见 `SharedFlightHost`）。
+ * 配对命中后页面本体走 [PageTransitionKind.SharedElement]（只交叉淡化），
+ * 元素级运动由共享元素转场负责，节奏见 `SharedElementHost`。
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedFlightPair(): Boolean {
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedElementPair(): Boolean {
     val from = initialState.destination
     val to = targetState.destination
     val fromDetail = from.hasRoute<DetailRoute>()
     val toDetail = to.hasRoute<DetailRoute>()
 
-    // 海报网格族：彼此同层配对；与详情互为展开 / 收回配对
     val fromPoster = from.isPosterGridSurface()
     val toPoster = to.isPosterGridSurface()
     val posterPair = (fromPoster && toPoster) ||
         (fromPoster && toDetail) ||
         (fromDetail && toPoster)
 
-    // 宽幅封面源 ⇄ 详情（热搜卡片；轮播在首页，已由海报网格族覆盖）
     val widePair = (from.hasRoute<SearchRoute>() && toDetail) ||
         (fromDetail && to.hasRoute<SearchRoute>())
 
-    // 搜索胶囊族：首页入口 / 搜索页 / 搜索结果页共用同一枚胶囊 key
     val pillPair = from.isSearchPillSurface() && to.isSearchPillSurface()
 
     return posterPair || widePair || pillPair
 }
 
-/** 海报网格飞行面：这些路由里的 `AnimeCard` 共用 `poster:<id>` key */
+/** 海报网格族的页面：这些路由里的 `AnimeCard` 共用 `poster:<id>` 共享元素 key */
 private fun NavDestination.isPosterGridSurface(): Boolean =
     hasRoute<HomeRoute>() ||
         hasRoute<SearchResultRoute>() ||
         hasRoute<ProfileRoute>() ||
         hasRoute<ProfileCollectRoute>()
 
-/** 搜索胶囊飞行面：这些路由里的搜索框共用同一枚胶囊 key */
+/** 搜索胶囊族的页面：这些路由里的搜索框共用同一枚共享元素 key */
 private fun NavDestination.isSearchPillSurface(): Boolean =
     hasRoute<HomeRoute>() ||
         hasRoute<SearchRoute>() ||
         hasRoute<SearchResultRoute>()
-}

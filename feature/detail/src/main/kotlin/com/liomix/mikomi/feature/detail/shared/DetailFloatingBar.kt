@@ -80,11 +80,11 @@ internal fun DetailFloatingBar(
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 随详情页进入立即起播，与封面飞行同窗
+    // 随详情页进入立即起播，与共享封面转场同窗
     val enter = rememberRegionEnter(
         ready = true,
         rhythm = Theme.motion.detailEnter,
-        start = EnterStart.Immediately,
+        start = EnterStart.WithPageTransition,
     )
     Column(
         modifier = modifier,

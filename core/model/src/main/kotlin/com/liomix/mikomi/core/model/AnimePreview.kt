@@ -1,10 +1,10 @@
 package com.liomix.mikomi.core.model
 
 /**
- * 封面素材的形态：决定「封面 → 详情」共享转场怎么飞。
+ * 封面素材的形态：决定「封面 → 详情」的共享元素转场按哪种方式连续变形。
  *
- * - [Poster]：竖版海报（2:3，首页 / 搜索结果的海报卡）。与详情页左侧封面同构，整块内容跟着边界等比缩放；
- * - [Wide]：宽幅运营图（首页轮播 24:19、热搜卡片 17:6）。与详情页封面异构，只飞容器边界、两端内容各自裁切后淡换，
+ * - [Poster]：竖版海报（2:3，首页 / 搜索结果 / 收藏区的海报卡）。与详情页左侧封面同构，整块共享元素随边界等比缩放；
+ * - [Wide]：宽幅运营图（首页轮播 24:19、热搜卡片 17:6）。与详情页封面异构，只共享边界、两端内容各自裁切后淡换，
  *   不把宽图硬缩进竖版封面框里变形。
  */
 /**
@@ -38,16 +38,16 @@ value class CoverCrop(val horizontal: Float) {
  * 从任一封面入口进入详情时上交的入场素材：这张卡是谁、叫什么、封面长什么样、从哪个入口来的。
  *
  * 详情页在本地缓存 / 网络数据回来前先用它撑住首帧（标题、封面、头部背景），
- * 共享转场凭 [flightKey] 配对、凭 [coverShape] 决定飞行方式、凭 [coverCrop] 决定头部取景。
+ * 共享元素转场凭 [sharedElementKey] 配对、凭 [coverShape] 决定变形方式、凭 [coverCrop] 决定头部取景。
  *
- * @param flightKey 共享转场的归属 key：**由入口给「具体那一个条目」发**，不是只认番剧 ——
+ * @param sharedElementKey 共享元素转场的归属 key：**由入口给「具体那一个条目」发**，不是只认番剧 ——
  *   同一部番剧可能同时出现在轮播、海报网格、热搜里（轮播甚至可能换图再上线一张），
  *   只有归属唯一，各入口的封面才不会互相配对、互相拖进转场
  * @param coverCrop 这张封面在详情头部的横向取景中心（各入口按自己图片的构图声明）
  */
 data class AnimePreview(
     val animeId: String,
-    val flightKey: String,
+    val sharedElementKey: String,
     val title: String,
     val coverUrl: String? = null,
     val bannerUrl: String? = null,
@@ -64,29 +64,29 @@ data class AnimePreview(
 }
 
 /**
- * 竖版海报卡的归属：按所在列表的番剧 id（同屏网格按 id 去重）。
- * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页同属「海报网格飞行族」，共用这把 key；
- * 哪些路由配对可飞统一由 app 的 `PageTransitions` 声明，这里只负责条目身份。
+ * 竖版海报卡的共享元素 key：按所在列表的番剧 id（同屏网格按 id 去重）。
+ * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页同属「海报网格族」，共用这把 key；
+ * 哪些路由配对允许共享统一由 app 的 `PageTransitions` 声明，这里只负责条目身份。
  */
-fun posterFlightKey(animeId: String) = "poster:$animeId"
+fun posterSharedElementKey(animeId: String) = "poster:$animeId"
 
 /** 轮播条目的归属：按轮播运营条目自己的 id（同一番剧换图再上线是不同条目） */
-fun carouselFlightKey(carouselId: String) = "carousel:$carouselId"
+fun carouselSharedElementKey(carouselId: String) = "carousel:$carouselId"
 
 /** 热搜卡片的归属：按热搜运营条目自己的 id（同一番剧在不同运营位互不串台） */
-fun searchHotFlightKey(hotId: String) = "search-hot:$hotId"
+fun searchHotSharedElementKey(hotId: String) = "search-hot:$hotId"
 
 /** 番剧海报卡的转场归属（卡片封面与点击进详情共用同一份） */
-val Anime.flightKey: String
-    get() = posterFlightKey(id)
+val Anime.sharedElementKey: String
+    get() = posterSharedElementKey(id)
 
 /** 首页轮播条目的转场归属（轮播封面 / 标题 / 点击进详情共用同一份） */
-val Carousel.flightKey: String
-    get() = carouselFlightKey(id)
+val Carousel.sharedElementKey: String
+    get() = carouselSharedElementKey(id)
 
 /** 热搜卡片的转场归属（封面 / 标题 / 点击进详情共用同一份） */
-val SearchHot.flightKey: String
-    get() = searchHotFlightKey(id)
+val SearchHot.sharedElementKey: String
+    get() = searchHotSharedElementKey(id)
 
 /** 轮播封面在详情裁切时的取景中心（入口卡片转场缩窄时也用同一份，两端裁到同一块画面） */
 val Carousel.coverCrop: CoverCrop
@@ -105,26 +105,26 @@ private val SearchHotCoverCrop = CoverCrop(0.75f)
 /** 竖版海报卡片（首页网格 / 搜索结果）的入场素材：卡片上那张竖版封面直接当封面图 */
 fun Anime.toPreview(): AnimePreview = AnimePreview(
     animeId = id,
-    flightKey = flightKey,
+    sharedElementKey = sharedElementKey,
     title = title,
     coverUrl = coverUrl,
     bannerUrl = bannerUrl,
 )
 
-/** 首页轮播的入场素材：宽幅运营图（24:19）放进横幅位，共享转场走边界飞行 */
+/** 首页轮播的入场素材：宽幅运营图（24:19）放进横幅位，共享元素转场走共享边界 */
 fun Carousel.toPreview(): AnimePreview = AnimePreview(
     animeId = animeId,
-    flightKey = flightKey,
+    sharedElementKey = sharedElementKey,
     title = title,
     bannerUrl = imageUrl,
     coverShape = CoverShape.Wide,
     coverCrop = coverCrop,
 )
 
-/** 热搜卡片的入场素材：宽幅运营图（17:6）放进横幅位，共享转场走边界飞行 */
+/** 热搜卡片的入场素材：宽幅运营图（17:6）放进横幅位，共享元素转场走共享边界 */
 fun SearchHot.toPreview(): AnimePreview = AnimePreview(
     animeId = animeId,
-    flightKey = flightKey,
+    sharedElementKey = sharedElementKey,
     title = title,
     bannerUrl = coverUrl,
     coverShape = CoverShape.Wide,

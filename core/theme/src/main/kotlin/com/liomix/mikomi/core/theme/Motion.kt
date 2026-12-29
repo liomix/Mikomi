@@ -41,17 +41,20 @@ data class EnterRhythm(
  * 曲线用 `CubicBezierEasing` 而不是 `FastOutSlowIn` 这类预置名字：
  * 预置曲线改版本会变，写死控制点才是可复现的。
  *
- * ## 动效分层（全 App 同一套）
- * - **L1 页面转场**（`app` 的 `PageTransitions`）：跨路由语义分流 —— Push 轻推 / Tab 交叉淡化 /
- *   Cover 共享飞行时页面纯淡化 / Stage 播放升起 / Fade 全局淡化；统一 `standardMs` + `enterEasing`；
- * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：页面内首次就绪的
- *   列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，只播一次；默认等 L1 落定，
- *   详情用 `EnterStart.Immediately` 与共享封面飞行同窗（`coverEnterMs`）；
- * - **L3 页内标签切换**（`core:component-pro` 的 `TabPager`）：同一页里切标签时内容区跟随指示器的
- *   连续位置做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，不另开时钟、不重播 L2；
- * - **横向：共享元素飞行**（`SharedFlightLayout` / `SharedFlightHost`）：按飞行族声明的配对 —
- *   海报网格族（首页 / 搜索结果 / 收藏区 / 收藏页）彼此及与详情、搜索胶囊族、宽幅封面源与详情；
- *   进详情放大用 `coverEnterMs`，返回与同层联动一律 `standardMs`；决定 L1 的 Cover 语义；
+ * ## 动效系统（全 App 同一套）
+ * - **L1 页面转场**（`app` 的 `PageTransitions`）：跨路由页面的**入场 + 退场成对运动**；
+ *   按路由关系分 Push 轻推 / Tab 交叉淡化 / SharedElement 共享元素配对页只淡化 /
+ *   Stage 播放升起 / Fade 全局淡化，返回反向重演；统一 `standardMs` + `enterEasing`。
+ * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
+ *   页面内首次就绪的列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，**只做入场、只播一次**，
+ *   不做退场；默认等 L1 落定，详情用 `EnterStart.WithPageTransition` 与共享封面转场同窗（`detailCoverEnterMs`）。
+ * - **L3 页内标签切换**（`core:component-pro` 的 `TabPager`）：同一页里标签切换的**双向连续运动** ——
+ *   内容区跟随指示器连续位置做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，
+ *   不另开时钟、不重播 L2。
+ * - **共享元素转场**（`core:component-pro` 的 `SharedElementLayout` / `SharedElementHost`）：
+ *   跨页共享元素连续变形；按共享元素族声明配对（海报网格族、搜索胶囊族、宽幅封面源），
+ *   整块共享走 `sharedElement`、边界共享走 `sharedBounds`；进详情展开用 `detailCoverEnterMs`，
+ *   返回与同层联动用 `standardMs`；命中配对时 L1 页面本体只做 SharedElement 淡化。
  * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；日夜擦除（独立特效）：`revealMs` / `revealEasing`。
  * 原则：同一时刻只做一次主入场；跨页与组件内时长曲线都从这里取值，新场景第二次出现再提炼令牌。
  */
@@ -85,7 +88,7 @@ data class Motion(
     ),
     /**
      * 详情页区块的入场节奏（事实行 / 概览段 / 悬浮按钮组）：从页面进入即起播，
-     * 与封面飞行共用同一段窗口 —— 飞行期间内容已在逐项出现，落地时正好收尾。
+     * 与共享封面转场共用同一段窗口 —— 转场期间内容已在逐项出现，落地时正好收尾。
      */
     val detailEnter: EnterRhythm = EnterRhythm(
         itemMs = 340,
@@ -96,10 +99,10 @@ data class Motion(
     ),
 ) {
     /**
-     * 首页 → 详情的封面飞行时长：详情页区块入场与页面同起点，
-     * 飞行覆盖 [detailEnter] 整段（当前 160 + 340 = 500ms），封面落地即入场完。
+     * 首页 → 详情的共享封面转场时长：详情页区块入场与页面同起点，
+     * 转场覆盖 [detailEnter] 整段（当前 160 + 340 = 500ms），封面落地即入场完。
      */
-    val coverEnterMs: Int
+    val detailCoverEnterMs: Int
         get() = detailEnter.windowMs + detailEnter.itemMs
 
     companion object {

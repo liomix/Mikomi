@@ -105,7 +105,7 @@ fun AnimeCard(
                 .fillMaxWidth()
                 .aspectRatio(AnimeCardDefaults.CoverAspectRatio),
         ) {
-            EnterCover(
+            SharedCover(
                 anime = anime,
                 modifier = Modifier.fillMaxSize(),
                 onLoadStateChange = { state ->
@@ -127,7 +127,7 @@ fun AnimeCard(
         Box(modifier = Modifier.fillMaxWidth()) {
             // 标题一直参与布局，只靠透明度跟随骨架淡入：加载完成后不会因换回文字而改变卡片高度；
             // 标题用滚动组件：放得下时与普通文字一样，超长时不截断而是匀速滚动展示全文。
-            // 等比海报入口只有封面整块飞入，标题不参与共享转场
+            // 等比海报入口只有封面整块进入，标题不参与共享元素转场
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.bodyMedium,

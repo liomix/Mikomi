@@ -19,7 +19,7 @@ import com.liomix.mikomi.core.theme.EnterRhythm
 import com.liomix.mikomi.core.theme.Theme
 
 /**
- * L2 区域入场：当前页面转场是否已经落定。
+ * L1 页面转场是否已经落定：给 L2 区域入场判断何时可以起播。
  *
  * 页面转场（L1）进行中由 `app` 导航层提供 `false`，区域入场会等它变 `true` 再开始 ——
  * 「同一时刻只做一次主入场」：页面级转场和页内区域入场不叠在一起播。
@@ -28,21 +28,28 @@ import com.liomix.mikomi.core.theme.Theme
  */
 val LocalPageTransitionSettled = staticCompositionLocalOf { true }
 
-/** 区域入场的起播时机：等页面转场落定后再播，或随进入页面立即起播（与共享封面飞行同窗） */
+/** 区域入场的起播时机：等页面转场落定后再播，或随页面转场同时起播（与共享封面转场同窗） */
 enum class EnterStart {
+    /** 默认：等 L1 页面转场落定（当前页 RESUMED）后再播，避免两次主入场重叠 */
     AfterPageTransition,
-    Immediately,
+
+    /** 与 L1 页面转场同时起播：详情这类需要与共享封面转场同窗的场景用 */
+    WithPageTransition,
 }
 
 /**
- * 区域入场：[ready] 从 `false` 变 `true`（本屏主内容首次就绪）时，整组内容按错峰顺序入场一次。
+ * L2 区域入场：**只做入场，不做退场**。
+ *
+ * [ready] 从 `false` 变 `true`（本屏主内容首次就绪）时，整组内容按错峰顺序揭示一次；
+ * 列表增删、刷新、排序、切 tab、返回重进都不重播；内容退场交给 L1 页面转场或 L3 标签切换承载，
+ * 不会为了播退场拖住数据移除或留下幽灵节点。
  *
  * - 只播一次：`rememberSaveable` 记住已播过，分页追加、下拉刷新、返回、配置恢复都不重播；
  * - 进度 [progress] 是 0..1 的线性总进度，只在绘制阶段读（[staggeredReveal] 里换算每项进度），
  *   动画期间不重组、不重新布局；
  * - [finished] 播完后为 `true`，[staggeredReveal] 据此摘掉每项的入场图层，不让图层常驻；
- * - 节奏由创建时钟时选定的 [EnterRhythm] 决定，条目只跟着时钟走、不再各自算时长。
- * - 页面转场未落定时不起播（[LocalPageTransitionSettled]，[EnterStart.Immediately] 可显式跳过）。
+ * - 节奏由创建时钟时选定的 [EnterRhythm] 决定，条目只跟着时钟走、不再各自算时长；
+ * - 页面转场未落定时不起播（[LocalPageTransitionSettled]，[EnterStart.WithPageTransition] 可显式跳过）。
  */
 @Stable
 class RegionEnter internal constructor(
@@ -63,7 +70,7 @@ class RegionEnter internal constructor(
  *
  * @param ready 区域内容是否已经就绪（首次有数据）
  * @param rhythm 入场节奏：列表/网格项用默认的 `listEnter`，页面区块传 `detailEnter`
- * @param start 起播时机：默认等页面转场落定；详情这类与封面飞行同窗的场景用 [EnterStart.Immediately]
+ * @param start 起播时机：默认等页面转场落定；详情这类与共享封面转场同窗的场景用 [EnterStart.WithPageTransition]
  */
 @Composable
 fun rememberRegionEnter(
@@ -73,7 +80,7 @@ fun rememberRegionEnter(
 ): RegionEnter {
     val totalMs = rhythm.windowMs + rhythm.itemMs
     val settled = LocalPageTransitionSettled.current
-    val gateOpen = start == EnterStart.Immediately || settled
+    val gateOpen = start == EnterStart.WithPageTransition || settled
     val played = rememberSaveable { mutableStateOf(false) }
     val clock = remember { Animatable(if (played.value) 1f else 0f) }
     LaunchedEffect(ready, gateOpen, totalMs) {

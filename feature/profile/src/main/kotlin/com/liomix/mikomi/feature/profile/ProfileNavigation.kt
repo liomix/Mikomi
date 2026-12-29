@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.profile
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.SharedFlightHost
+import com.liomix.mikomi.core.componentpro.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.feature.profile.collect.ProfileCollectScreen
@@ -30,10 +30,10 @@ fun NavGraphBuilder.profileSection(
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    // 个人页收藏区 / 收藏完整页的海报进详情时与详情封面共享飞行：
-    // 两个页面都要包 SharedFlightHost 才拿得到本页的共享飞行作用域
+    // 个人页收藏区 / 收藏完整页的海报进详情时与详情封面共享元素转场：
+    // 两个页面都要包 SharedElementHost 才拿得到本页的共享元素转场作用域
     composable<ProfileRoute> {
-        SharedFlightHost(animatedVisibilityScope = this) {
+        SharedElementHost(animatedVisibilityScope = this) {
             ProfileScreen(
                 onHistoryClick = onHistoryClick,
                 onCollectClick = onCollectClick,
@@ -51,7 +51,7 @@ fun NavGraphBuilder.profileSection(
         )
     }
     composable<ProfileCollectRoute> {
-        SharedFlightHost(animatedVisibilityScope = this) {
+        SharedElementHost(animatedVisibilityScope = this) {
             ProfileCollectScreen(
                 onBack = onBackFromCollections,
                 onCollectClick = onCollectClick,

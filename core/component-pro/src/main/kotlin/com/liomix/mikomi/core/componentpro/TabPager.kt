@@ -27,9 +27,10 @@ import kotlin.math.abs
  * 标签、选中项与内容（栏由本组件用 [TabBar] 渲染，不再另写一个 TabBar）：
  * - 点标签、拖标签栏、滑内容区三条入口最终都走同一个 [onSelect]，选中态始终只有外部这一个真相；
  * - 标签栏与内容区共用同一份连续位置状态：拖动时指示器液体跟手，松手从当前位置弹簧落位；
- * - **L3 内容区动效**：同一份连续位置也驱动内容区 —— 相对选中标签的偏移决定方向轻移（最大
- *   [TabContentShift]）与淡入；拖动时当前内容跟手微退，点击 / 松手切换后新内容从侧面滑入、
- *   随同一根弹簧落稳；只改绘制层，不重组、不重排，也不重播区域入场（L2）的“只播一次”；
+ * - **L3 内容区动效（双向连续运动）**：同一份连续位置也驱动内容区 —— 往左切、往右切、拖动跟手、
+ *   松手回弹都由这一条连续状态推出来，不拆成两套入场 / 退场动画。相对选中标签的偏移决定方向轻移
+ *   （最大 [TabContentShift]）与淡入：拖动时当前内容跟手微退，点击 / 松手切换后新内容从对应一侧
+ *   滑入并随同一根弹簧落稳；只在绘制层更新，不重组、不重排，也不重播区域入场（L2）的“只播一次”；
  * - 横向手势只接管横向，纵向照旧留给内容自己的滚动容器；
  * - 栏的视觉（轨道框 / 毛玻璃栏 / 下划线）由 [style] 整体决定，玻璃栏体由 [TabBar] 自带，调用方不再包容器；
  * - 页面特有外壳（如个人页居中定宽留白）才用 [barContainer]，只包裹栏、不包内容。
@@ -101,12 +102,11 @@ fun TabPager(
                         tabCount = tabs.size,
                         onSelect = { select.value(it) },
                     )
-                    // L3：内容区只读指示器连续位置做方向轻移 + 淡入（绘制阶段，不重组）
-                    .graphicsLayer {
-                        val offset = (state.position - selected).coerceIn(-1f, 1f)
-                        translationX = -offset * contentShiftPx
-                        alpha = 1f - abs(offset) * TabContentFade
-                    },
+                    .tabContentMotion(
+                        position = { state.position },
+                        selectedIndex = selected,
+                        shiftPx = contentShiftPx,
+                    ),
             ) {
                 content()
             }
@@ -137,6 +137,22 @@ fun TabPager(
             bodyPlaceable.placeRelative(x = 0, y = barPlaceable.height)
         }
     }
+}
+
+/**
+ * L3 页内标签切换的内容区动效：双向连续，只在绘制阶段读指示器的连续位置。
+ *
+ * 相对选中标签的偏移 `position - selectedIndex` 同时决定轻移方向与淡出程度；
+ * 点击 / 松手后选中项先变、指示器弹簧追上来，新内容因此从对应一侧滑入并落稳。
+ */
+private fun Modifier.tabContentMotion(
+    position: () -> Float,
+    selectedIndex: Int,
+    shiftPx: Float,
+): Modifier = graphicsLayer {
+    val offset = (position() - selectedIndex).coerceIn(-1f, 1f)
+    translationX = -offset * shiftPx
+    alpha = 1f - abs(offset) * TabContentFade
 }
 
 /** 内容区切换时的方向轻移距离：只做方向暗示，不把整页当轮播搬走 */

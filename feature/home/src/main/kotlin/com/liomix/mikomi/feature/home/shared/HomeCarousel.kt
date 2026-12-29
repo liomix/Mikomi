@@ -44,14 +44,14 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.Shatter
-import com.liomix.mikomi.core.componentpro.enterCoverFlight
-import com.liomix.mikomi.core.componentpro.enterTitleFlight
+import com.liomix.mikomi.core.componentpro.sharedCoverElement
+import com.liomix.mikomi.core.componentpro.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.coverCrop
-import com.liomix.mikomi.core.model.flightKey
+import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -110,7 +110,7 @@ private const val AutoScrollMillis = 620
  * 3. 粉碎播完回调里把默认图层摘掉，从此只剩远程轮播 —— 不叠两层、不常驻、不重播。
  * 请求失败 / 没数据就一直停在占位帧，默认图兜底，不会露出空白。
  *
- * 底边擦除按可见层各自挂：远程每页的封面图（在共享飞行的节点层里，飞行中也带着同一道擦除）、
+ * 底边擦除按可见层各自挂：远程每页的封面图（在共享元素转场的节点层里，转场中也带着同一道擦除）、
  * 默认图与粒子层；标题离底边一档以上，不受 12dp 擦除带影响。
  *
  * 整页跟手滑动，不靠邻页缩放/透明或页间距做假层次（那两道叠出来就是一条纯底色白边）：
@@ -153,8 +153,8 @@ fun HomeCarousel(
     ) {
         // 视差用像素位移：页宽就是轮的满宽
         val pageWidthPx = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
-        // 底边渐隐挂到每张图自己身上（见下）：共享转场录制的是 Image 这一层，
-        // 若还留在整叠外面，飞行期间不参与擦除、落地才突然出现，底边会闪一下
+        // 底边渐隐挂到每张图自己身上（见下）：共享元素转场录制的是 Image 这一层，
+        // 若还留在整叠外面，转场期间不参与擦除、落地才突然出现，底边会闪一下
         Box(
             modifier = Modifier
                 .fillMaxSize(),
@@ -222,10 +222,10 @@ fun HomeCarousel(
                             showTitle = showTitle,
                             pageOffset = pageOffset,
                             pageWidthPx = pageWidthPx,
-                            // 只有当前显示的页登记共享转场：无限 pager 会预组合左右相邻页，
+                            // 只有当前显示的页登记共享元素转场：无限 pager 会预组合左右相邻页，
                             // 2 张图时两侧邻页按 mod 都落在同一张上，同 key 出现两份会把彼此当成共享配对，
                             // 在别的页面转场时把轮播图画到插值位置闪一下
-                            flightKey = if (page == pagerState.currentPage) carousel.flightKey else null,
+                            sharedElementKey = if (page == pagerState.currentPage) carousel.sharedElementKey else null,
                             onLoaded = {
                                 val url = carousel.imageUrl
                                 if (url !in loadedUrls.value) loadedUrls.value = loadedUrls.value + url
@@ -308,16 +308,16 @@ private fun CarouselItem(
     showTitle: Boolean,
     pageOffset: () -> Float,
     pageWidthPx: Int,
-    flightKey: String?,
+    sharedElementKey: String?,
     onLoaded: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val coverFlight = if (flightKey != null) {
-        Modifier.enterCoverFlight(
-            flightKey = flightKey,
+    val sharedCoverModifier = if (sharedElementKey != null) {
+        Modifier.sharedCoverElement(
+            sharedElementKey = sharedElementKey,
             coverShape = CoverShape.Wide,
-            // 轮播整页出血、静止时是直角：飞行起点保持直角（不让圆角在起跳瞬间突然冒出来），
+            // 轮播整页出血、静止时是直角：共享元素转场起点保持直角（不让圆角在起跳瞬间突然冒出来），
             // 只有最后一段淡入的详情封面带 12dp 圆角，两端圆角靠换场自然衔接；返回时相反
             shape = RectangleShape,
         )
@@ -343,12 +343,12 @@ private fun CarouselItem(
                 onLoadStateChange = { state ->
                     if (state == ImageLoadState.Success) onLoaded()
                 },
-                // 底边渐隐放进共享层里（在 enterCoverFlight 之后），飞行中与落地后都有同一道擦除；
-                // 共享转场把匹配到的节点提到覆盖层，父级的擦除不会跟着走，所以不能留在外面。
+                // 底边渐隐放进共享层里（在 sharedCoverElement 之后），转场中与落地后都有同一道擦除；
+                // 共享元素转场把匹配到的节点提到覆盖层，父级的擦除不会跟着走，所以不能留在外面。
                 // 进度只在绘制阶段读
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(coverFlight)
+                    .then(sharedCoverModifier)
                     .fadeOutBottom(BottomFadeHeight)
                     .graphicsLayer {
                         val offset = pageOffset()
@@ -379,9 +379,9 @@ private fun CarouselItem(
                         translationY = (1f - fraction) * TitleSettleShift.toPx()
                     }
                     .padding(Theme.spacing.lg)
-                    // 标题与封面分开登记：标题飞自己的边界（宽幅入口节奏与封面同步），
+                    // 标题与封面分开登记：标题共享自己的边界（宽幅入口节奏与封面同步），
                     // 隐藏标题时不登记，详情页照常显示自己的标题
-                    .enterTitleFlight(flightKey = flightKey, coverShape = CoverShape.Wide),
+                    .sharedTitleElement(sharedElementKey = sharedElementKey, coverShape = CoverShape.Wide),
             )
         }
     }

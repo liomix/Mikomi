@@ -2,11 +2,11 @@ package com.liomix.mikomi.feature.detail
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.SharedFlightHost
+import com.liomix.mikomi.core.componentpro.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
-import com.liomix.mikomi.core.model.posterFlightKey
+import com.liomix.mikomi.core.model.posterSharedElementKey
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,14 +22,14 @@ data class DetailRoute(
     val previewBannerUrl: String? = null,
     /**
      * 入场封面在原入口的形态：竖版海报（与详情封面同构）或宽幅运营图（轮播 / 热搜，异构）。
-     * 共享封面转场据此选「整块缩放」还是「边界飞行」；没有入场预览时无意义。
+     * 共享封面转场据此选「整块缩放」还是「边界共享元素转场」；没有入场预览时无意义。
      */
     val previewCoverShape: CoverShape = CoverShape.Poster,
     /**
-     * 入场素材的共享转场归属 key（如 `carousel:carousel-01` / `search-hot:xxx` / `poster:xxx`）：
-     * 由入口发给具体条目、随路由带来，详情页只按它配对；没有入场预览时为 null（不登记共享转场）。
+     * 入场素材的共享元素转场归属 key（如 `carousel:carousel-01` / `search-hot:xxx` / `poster:xxx`）：
+     * 由入口发给具体条目、随路由带来，详情页只按它配对；没有入场预览时为 null（不登记共享元素转场）。
      */
-    val previewFlightKey: String? = null,
+    val previewSharedElementKey: String? = null,
     /**
      * 入场封面在详情头部的横向取景中心（0..1，见 [com.liomix.mikomi.core.model.CoverCrop]）：
      * 不同入口的图尺寸不同、裁掉的比例和主体位置都不同，由入口随素材一起声明；没带时按居中。
@@ -43,7 +43,7 @@ data class DetailRoute(
         previewCoverUrl = preview.coverUrl,
         previewBannerUrl = preview.bannerUrl,
         previewCoverShape = preview.coverShape,
-        previewFlightKey = preview.flightKey,
+        previewSharedElementKey = preview.sharedElementKey,
         previewCropX = preview.coverCrop.horizontal,
     )
 
@@ -52,8 +52,8 @@ data class DetailRoute(
         get() = previewTitle?.let { title ->
             AnimePreview(
                 animeId = animeId,
-                // 旧路由（升级前保存的）没带归属时退回海报卡归属：只影响共享转场，预览展示照常
-                flightKey = previewFlightKey ?: posterFlightKey(animeId),
+                // 旧路由（升级前保存的）没带归属时退回海报卡归属：只影响共享元素转场，预览展示照常
+                sharedElementKey = previewSharedElementKey ?: posterSharedElementKey(animeId),
                 title = title,
                 coverUrl = previewCoverUrl,
                 bannerUrl = previewBannerUrl,
@@ -73,9 +73,9 @@ fun NavGraphBuilder.detailSection(
     ) -> Unit,
 ) {
     composable<DetailRoute> {
-        // 详情是封面落点页：共享元素放大进入用 coverEnterMs（与详情区块入场同窗），
+        // 详情是封面落点页：共享元素放大进入用 detailCoverEnterMs（与详情区块入场同窗），
         // 返回与同层联动走 standardMs
-        SharedFlightHost(animatedVisibilityScope = this, coverEntry = true) {
+        SharedElementHost(animatedVisibilityScope = this, coverTarget = true) {
             DetailScreen(
                 onPlayEpisode = onPlayEpisode,
             )

@@ -8,7 +8,7 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.componentpro.PlaybackPickerState
 import com.liomix.mikomi.core.componentpro.withProbes
 import com.liomix.mikomi.core.data.repository.AnimeCommentRepository
-import com.liomix.mikomi.core.data.repository.CollectRepository
+import com.liomix.mikomi.core.data.repository.ProfileCollectRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 详情页状态持有者：基础数据（[DetailOverviewRepository]：首播/排名/评分、简介/标签）
- * 与角色/主创（[DetailCreditsRepository]）；收藏写入走 [CollectRepository]。
+ * 与角色/主创（[DetailCreditsRepository]）；收藏写入走 [ProfileCollectRepository]。
  *
  * 本地缓存是页面唯一数据源：订阅仓库的观察流立刻显示已有内容；
  * 基础数据进页刷新一次；角色 & 主创在首次进入对应标签时懒加载，避免打开详情就多发两个请求。
@@ -44,7 +44,7 @@ class DetailViewModel @Inject constructor(
     private val detailCreditsRepository: DetailCreditsRepository,
     private val aniCommentRepository: AnimeCommentRepository,
     private val videoSourceRepository: VideoSourceRepository,
-    private val collectRepository: CollectRepository,
+    private val profileCollectRepository: ProfileCollectRepository,
 ) : ViewModel() {
 
     private val route: DetailRoute = savedStateHandle.toRoute<DetailRoute>()
@@ -368,7 +368,7 @@ class DetailViewModel @Inject constructor(
     /** 收藏 / 取消收藏：只写本地标记与收藏时间，界面通过基础数据流收到新值 */
     fun setCollected(anime: Anime, collected: Boolean) {
         viewModelScope.launch {
-            collectRepository.setCollected(anime, collected)
+            profileCollectRepository.setCollected(anime, collected)
         }
     }
 

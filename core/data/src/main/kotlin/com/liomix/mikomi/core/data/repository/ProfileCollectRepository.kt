@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
  * 单一事实源是本地 Room 的 `anime` 行（`isCollected` 标记 + `collectedAtEpochMs` 收藏时间）：
  * 订阅流按最近收藏在前发射；收藏 / 取消只改标记与时间，不删除番剧缓存行，详情页仍能离线回看。
  */
-interface CollectRepository {
+interface ProfileCollectRepository {
 
     /** 全部已收藏番剧，最近收藏的在前；空表时发射空列表 */
     val collections: Flow<List<Anime>>

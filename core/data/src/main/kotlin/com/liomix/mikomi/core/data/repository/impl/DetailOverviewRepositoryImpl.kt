@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * - 订阅路径只读 [MikomiLocalSource]，网络永远不直接喂页面；
  * - 刷新路径串行化，取 Bangumi 条目详情映射成 [Anime]（首播/排名/评分、简介/标签一起落库）；
- * - 收藏写入不在这里重复开口，统一归 `CollectRepository`；
+ * - 收藏写入不在这里重复开口，统一归 `ProfileCollectRepository`；
  * - 同一部番剧重复打开时先在页面显示旧缓存，网络回来只更新有变化的字段；
  *   失败保留旧缓存，不把详情页清空成错误页。
  */

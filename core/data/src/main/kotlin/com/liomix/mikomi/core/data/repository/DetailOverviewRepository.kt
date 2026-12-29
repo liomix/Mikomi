@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
  * 覆盖三块，统一挂在同一条 Room 记录（[Anime]）上、走同一条观察流：
  * 1. **首播 / 排名 / 评分** —— 头部三项事实；
  * 2. **动漫简介 / 动漫标签** —— 概览内容；
- * 3. **收藏状态**（只读） —— 右下角收藏按钮的当前状态；写入归 [CollectRepository] 统一负责。
+ * 3. **收藏状态**（只读） —— 右下角收藏按钮的当前状态；写入归 [ProfileCollectRepository] 统一负责。
  *
  * 本地库是单一事实源：页面只订阅 [observeAnime]（同一条记录同时带齐三块字段）；
  * 网络结果由 [refreshAnime] 回写 Room；已有缓存时先显示旧值，刷新失败保留缓存不清空。

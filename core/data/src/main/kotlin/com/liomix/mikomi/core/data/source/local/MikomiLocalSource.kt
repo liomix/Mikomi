@@ -2,6 +2,8 @@ package com.liomix.mikomi.core.data.source.local
 
 import com.liomix.mikomi.core.data.source.local.mapper.toAnime
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeCreditsEntity
+import com.liomix.mikomi.core.data.source.local.mapper.toAnimeEpisodeTitleEntity
+import com.liomix.mikomi.core.data.source.local.mapper.toEpisodeTitle
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeCredits
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toAnimeOrNull
@@ -11,6 +13,7 @@ import com.liomix.mikomi.core.data.source.local.mapper.toSearchHotEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toHomeAnimeSectionEntity
 import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
+import com.liomix.mikomi.core.database.dao.AnimeEpisodeTitleDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
@@ -21,6 +24,7 @@ import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.model.EpisodeTitle
 import com.liomix.mikomi.core.model.SearchHot
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +44,7 @@ class MikomiLocalSource @Inject constructor(
     private val searchHotDao: SearchHotDao,
     private val animeDao: AnimeDao,
     private val animeCreditsDao: AnimeCreditsDao,
+    private val animeEpisodeTitleDao: AnimeEpisodeTitleDao,
 ) {
 
     /** 首页动漫区快照：按展示顺序订阅当前已加载的番剧与末页状态（同一条查询） */
@@ -126,6 +131,18 @@ class MikomiLocalSource @Inject constructor(
     /** 整批替换搜索页热搜缓存 */
     suspend fun replaceSearchHot(items: List<SearchHot>) {
         searchHotDao.replaceAll(items = items.map { it.toSearchHotEntity() })
+    }
+
+    /** 订阅某部番剧的剧集小标题；本地还没写过时为空列表 */
+    fun observeEpisodeTitles(animeId: String): Flow<List<EpisodeTitle>> =
+        animeEpisodeTitleDao.observeByAnime(animeId).map { rows -> rows.map { it.toEpisodeTitle() } }
+
+    /** 回写某部番剧的全部本篇小标题：整段替换，内容一致时不写库 */
+    suspend fun replaceEpisodeTitles(animeId: String, titles: List<EpisodeTitle>) {
+        animeEpisodeTitleDao.replaceForAnime(
+            animeId = animeId,
+            items = titles.map { it.toAnimeEpisodeTitleEntity(animeId) },
+        )
     }
 
     /** 订阅某部番剧的角色与主创；本地还没写过时两段都是空列表 */

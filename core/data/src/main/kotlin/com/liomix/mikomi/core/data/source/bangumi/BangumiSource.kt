@@ -7,6 +7,8 @@ import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.Comment
 import com.liomix.mikomi.core.model.CreditDetail
 import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.model.EpisodeTitle
+import com.liomix.mikomi.core.network.bangumi.dto.EpisodeDto
 import com.liomix.mikomi.core.network.bangumi.dto.StaffAssignmentDto
 import com.liomix.mikomi.core.network.bangumi.dto.SearchSort
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectFilterDto
@@ -105,6 +107,18 @@ class BangumiSource @Inject constructor(
             .map { it.toAnime() }
 
     /**
+     * 剧集小标题：Bangumi 本篇章节 `GET /v0/episodes`（type = 0，翻完全部页）。
+     *
+     * 只收能对齐到整数集号的条目，按集号升序去重；单集小标题中文优先。
+     */
+    suspend fun getAnimeEpisodeTitles(subjectId: Int): DataResult<List<EpisodeTitle>> =
+        safeApiCall { fetchAllEpisodes(subjectId) }.map { episodes ->
+            episodes.mapNotNull { it.toEpisodeTitle() }
+                .distinctBy { it.number }
+                .sortedBy { it.number }
+        }
+
+    /**
      * 条目主创：角色（v0）与制作人员（Next）并行取，各自成功各自落库，
      * 一面失败不影响另一面照常返回。
      *
@@ -187,6 +201,25 @@ class BangumiSource @Inject constructor(
                 .take(limit)
         }
 
+    /** 翻完某部番剧的全部本篇章节；接口单页上限 100，按实际返回条数推进游标 */
+    private suspend fun fetchAllEpisodes(subjectId: Int): List<EpisodeDto> {
+        val episodes = ArrayList<EpisodeDto>()
+        var offset = 0
+        while (true) {
+            val page = api.getEpisodes(
+                subjectId = subjectId,
+                type = MAIN_EPISODE_TYPE,
+                limit = EPISODE_PAGE_SIZE,
+                offset = offset,
+            )
+            episodes += page.data
+            offset += page.data.size
+            val reachedTotal = page.total > 0 && offset >= page.total
+            if (page.data.isEmpty() || page.data.size < EPISODE_PAGE_SIZE || reachedTotal) break
+        }
+        return episodes
+    }
+
     /**
      * 拉某个条目的全部制作人员任职记录：先取第一页拿到 `total`，
      * 剩下的页并行取（单页上限 [STAFF_PAGE_SIZE]），最后按自洽顺序拼回。
@@ -254,6 +287,12 @@ class BangumiSource @Inject constructor(
 
         /** 制作人员接口单页上限：实测 limit 最大 100，再大返回 400 */
         const val STAFF_PAGE_SIZE = 100
+
+        /** 章节类型：0 = 本篇（特别篇 / OP / ED 等不参与播放源集号对齐） */
+        const val MAIN_EPISODE_TYPE = 0
+
+        /** 章节接口单页条数：取默认档 100，翻页按实际返回条数推进 */
+        const val EPISODE_PAGE_SIZE = 100
 
         /**
          * Next 趋势榜单页条数。

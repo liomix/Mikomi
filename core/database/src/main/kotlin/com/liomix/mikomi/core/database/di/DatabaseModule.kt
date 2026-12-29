@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.liomix.mikomi.core.database.MikomiDatabase
 import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
+import com.liomix.mikomi.core.database.dao.AnimeEpisodeTitleDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
@@ -44,6 +45,7 @@ object DatabaseModule {
                 MikomiDatabase.MIGRATION_15_16,
                 MikomiDatabase.MIGRATION_16_17,
                 MikomiDatabase.MIGRATION_17_18,
+                MikomiDatabase.MIGRATION_18_19,
             )
             .build()
 
@@ -52,6 +54,10 @@ object DatabaseModule {
 
     @Provides
     fun provideAnimeCreditsDao(database: MikomiDatabase): AnimeCreditsDao = database.animeCreditsDao()
+
+    @Provides
+    fun provideAnimeEpisodeTitleDao(database: MikomiDatabase): AnimeEpisodeTitleDao =
+        database.animeEpisodeTitleDao()
 
     @Provides
     fun provideEpisodeDao(database: MikomiDatabase): EpisodeDao = database.episodeDao()

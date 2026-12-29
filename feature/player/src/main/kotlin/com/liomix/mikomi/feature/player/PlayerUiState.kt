@@ -59,7 +59,7 @@ enum class EpisodeOrder {
  *
  * @param id 稳定标识（站点该集地址或本地行 id）：用于选中判断、点击回传与列表 key
  * @param number 集号：卡片主行显示「第 N 集」，也是排序依据
- * @param title 这一集的标题（站点给的集名，可空；空时卡片只显示集号）
+ * @param title 这一集的小标题（Bangumi 优先，缺失时回退站点集名；可空，空时卡片只显示集号）
  */
 data class EpisodeItem(
     val id: String,

@@ -55,7 +55,7 @@ private val HistoryCardShape = RoundedCornerShape(20.dp)
  * - 列表：每部番剧一行（[WatchHistoryRow]），行与行之间只用 1dp 发丝线隔开；
  * - 空列表保持原来的空态。
  *
- * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播；
+ * 数据由 ProfileViewModel 从 `ProfileWatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播；
  * 长按行在指尖位置弹出错误态确认弹窗，确认后删除该条历史。
  *
  * @param items `null` 表示历史流尚未首次发射（仍在读库）：不渲染空态，避免进页 / 转场闪空态

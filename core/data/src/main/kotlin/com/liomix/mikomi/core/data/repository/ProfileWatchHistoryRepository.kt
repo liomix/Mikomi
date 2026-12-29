@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
  * 单一事实源是本地 Room（`watch_history` 表）：一部番剧只留最近观看的那一集，
  * 订阅流永远按最近观看时间倒序；不联网，不缓存远程数据。
  */
-interface WatchHistoryRepository {
+interface ProfileWatchHistoryRepository {
 
     /** 全部观看记录，最近观看的在前；空表时发射空列表 */
     val history: Flow<List<WatchHistory>>

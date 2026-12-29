@@ -45,6 +45,7 @@ import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.Tag
+import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
@@ -346,12 +347,10 @@ private fun EpisodeCard(
                 overflow = TextOverflow.Ellipsis,
             )
             if (episodeTitle != null) {
-                Text(
+                TextScrolling(
                     text = episodeTitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = Theme.spacing.xxs),
                 )
             }

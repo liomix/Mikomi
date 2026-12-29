@@ -57,11 +57,11 @@ private const val CollectPreviewColumns = 3
  * 个人页「收藏」标签的内容区：整块圆角容器里是顶部条与三列海报网格。
  *
  * - 顶部条：左排序（最近 / 最早收藏在前，切换时用 Toast 提示当前顺序）、右 chevron 跳完整收藏页；
- * - 网格：三列 [AnimeCard]，在卡片内独立滚动；数据顺序由 `CollectRepository` 保证（最近收藏在前），
+ * - 网格：三列 [AnimeCard]，在卡片内独立滚动；数据顺序由 `ProfileCollectRepository` 保证（最近收藏在前），
  *   切到「最早收藏在前」时直接倒序，不在界面重复按时间戳排序；
  * - 空列表保持原来的空态。
  *
- * 数据由 ProfileViewModel 从 `CollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情，
+ * 数据由 ProfileViewModel 从 `ProfileCollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情，
  * 长按卡片在指尖位置弹错误态确认框，确认后取消该条收藏。
  *
  * @param items `null` 表示收藏流尚未首次发射（仍在读库）：不渲染空态也不渲染占位，避免进页 / 转场闪空态；

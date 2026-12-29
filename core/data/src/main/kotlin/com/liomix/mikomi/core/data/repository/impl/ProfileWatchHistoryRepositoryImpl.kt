@@ -1,6 +1,6 @@
 package com.liomix.mikomi.core.data.repository.impl
 
-import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
+import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.database.dao.WatchHistoryDao
 import com.liomix.mikomi.core.database.entity.WatchHistoryEntity
 import com.liomix.mikomi.core.model.WatchHistory
@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** 观看历史仓库实现：Room 本地表直读直写，顺序由 DAO 查询保证（最近观看在前） */
-class WatchHistoryRepositoryImpl @Inject constructor(
+class ProfileWatchHistoryRepositoryImpl @Inject constructor(
     private val dao: WatchHistoryDao,
-) : WatchHistoryRepository {
+) : ProfileWatchHistoryRepository {
 
     override val history: Flow<List<WatchHistory>> =
         dao.observeAll().map { rows -> rows.map { it.toModel() } }

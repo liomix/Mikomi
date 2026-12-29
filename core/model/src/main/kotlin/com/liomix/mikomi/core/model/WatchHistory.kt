@@ -12,7 +12,7 @@ data class WatchHistory(
     val episodeId: String,
     val animeTitle: String,
     val episodeNumber: Int,
-    /** 当前集的小标题（来源给的集名，去掉「第x集」这类纯集号后为空） */
+    /** 当前集的小标题（Bangumi 小标题优先，缺失时回退站点集名；纯集号会过滤为空） */
     val episodeTitle: String = "",
     val coverUrl: String? = null,
     /** 视频源 id（播放页据此定位同一源）；旧数据可能为空 */

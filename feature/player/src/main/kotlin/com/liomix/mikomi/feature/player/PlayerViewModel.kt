@@ -6,15 +6,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.componentpro.withProbes
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
+import com.liomix.mikomi.core.data.repository.VideoEpisodeTitleRepository
 import com.liomix.mikomi.core.data.repository.SniffSession
 import com.liomix.mikomi.core.data.repository.SniffStart
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
-import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
+import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlaybackEvent
 import com.liomix.mikomi.core.model.WatchHistory
-import com.liomix.mikomi.core.model.video.CandidateOrigin
 import com.liomix.mikomi.core.model.video.SourceProbe
 import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.core.model.video.VideoFailureReason
@@ -51,9 +51,10 @@ class PlayerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     val controller: PlaybackController,
     private val detailOverviewRepository: DetailOverviewRepository,
+    private val videoEpisodeTitleRepository: VideoEpisodeTitleRepository,
     private val videoSourceRepository: VideoSourceRepository,
     private val videoStreamRepository: VideoStreamRepository,
-    private val watchHistoryRepository: WatchHistoryRepository,
+    private val profileWatchHistoryRepository: ProfileWatchHistoryRepository,
 ) : ViewModel() {
 
     private val route: PlayerRoute = savedStateHandle.toRoute()
@@ -68,6 +69,8 @@ class PlayerViewModel @Inject constructor(
     private var currentEpisodeNumber: Int = route.episodeNumber
     private var currentEpisodeId: String = route.episodeId
     private var currentEpisodeTitle: String? = null
+    /** Bangumi 本篇小标题（集号 → 标题）；播放源集名多为纯数字，展示标题优先用它 */
+    private var bangumiEpisodeTitles: Map<Int, String> = emptyMap()
     private var currentAnimeTitle: String = ""
     private var currentAnimeCoverUrl: String? = null
     private var lastHistorySavedAtMs: Long = 0L
@@ -123,6 +126,16 @@ class PlayerViewModel @Inject constructor(
                     persistWatchHistory(position, state.durationMs, now)
                 }
             }
+        }
+        viewModelScope.launch {
+            videoEpisodeTitleRepository.observeTitles(animeId).collect { titles ->
+                bangumiEpisodeTitles = titles
+                applyEpisodeTitles()
+            }
+        }
+        viewModelScope.launch {
+            // 小标题是附加信息：静默刷新，失败保留旧缓存，不阻断播放
+            videoEpisodeTitleRepository.refreshTitles(animeId)
         }
         viewModelScope.launch {
             var prepared = false
@@ -189,9 +202,7 @@ class PlayerViewModel @Inject constructor(
         episodeNumber: Int,
         startPositionMs: Long = 0L,
     ) {
-        val items = line.episodes.mapIndexed { index, episode ->
-            EpisodeItem(id = episode.url, number = index + 1, title = cleanEpisodeTitle(episode.title))
-        }
+        val items = buildEpisodeItems(line)
         if (items.isEmpty()) {
             _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该线路没有剧集") }
             return
@@ -372,13 +383,41 @@ class PlayerViewModel @Inject constructor(
         flushWatchHistory()
         currentEpisodeNumber = episodeNumber
         currentEpisodeId = target.url
-        currentEpisodeTitle = cleanEpisodeTitle(target.title)
+        currentEpisodeTitle = resolveEpisodeTitle(episodeNumber, target.title)
         pendingStartPositionMs = 0L
         _uiState.update {
             it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
         }
         playEpisode(target.url, line.name)
     }
+
+    /**
+     * 剧集小标题刷新（Bangumi 小标题到达 / 缓存变化）后，把当前线路的选集标题与当前集小标题同步过去；
+     * 当前集小标题变了就立刻回写历史，不等下一次进度节流。
+     */
+    private fun applyEpisodeTitles() {
+        val line = currentLine ?: return
+        val items = buildEpisodeItems(line)
+        val title = items.firstOrNull { it.id == currentEpisodeId }?.title
+        val changed = title != currentEpisodeTitle
+        currentEpisodeTitle = title
+        _uiState.update { it.copy(episodes = items) }
+        if (changed) flushWatchHistory()
+    }
+
+    private fun buildEpisodeItems(line: VideoLine): List<EpisodeItem> =
+        line.episodes.mapIndexed { index, episode ->
+            val number = index + 1
+            EpisodeItem(
+                id = episode.url,
+                number = number,
+                title = resolveEpisodeTitle(number, episode.title),
+            )
+        }
+
+    /** 小标题优先级：Bangumi 对应集号的小标题 → 站点集名（纯数字 / 仅集号会被过滤掉） */
+    private fun resolveEpisodeTitle(number: Int, sourceTitle: String?): String? =
+        cleanEpisodeTitle(bangumiEpisodeTitles[number]) ?: cleanEpisodeTitle(sourceTitle)
 
     /** 点标签栏的源名胶囊：打开与详情页共用的选择抽屉 */
     fun onSourceClick() {
@@ -512,7 +551,7 @@ class PlayerViewModel @Inject constructor(
             durationMs = durationMs,
             updatedAtEpochMs = updatedAtEpochMs,
         )
-        historyWriteScope.launch { watchHistoryRepository.record(entry) }
+        historyWriteScope.launch { profileWatchHistoryRepository.record(entry) }
     }
 
     override fun onCleared() {
@@ -542,12 +581,12 @@ private const val HISTORY_SAVE_INTERVAL_MILLIS = 5_000L
 /** 位置跳变阈值：一次进度轮询间隔 200ms，前后差值超过 2 秒视为拖动 seek，立即回写 */
 private const val SEEK_JUMP_THRESHOLD_MS = 2_000L
 
-/** 「第 x 集」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是「集」 */
-private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*集$")
+/** 「第 x 集 / 话」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是集号单位 */
+private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*[集话話]$")
 
 /**
- * 剧集小标题过滤：站点给的单集名字常常只是集号的复述，和主行的「第 N 集」重复 ——
- * 纯数字（无任何文字，如 `08`）或整串就是「第 x 集」（如 `第1集`、`第十二集`）时视为没有小标题。
+ * 剧集小标题过滤：播放源给的集名常是纯数字（如 `08`），Bangumi 也可能出现就是集号复述的标题；
+ * 纯数字或整串就是「第 x 集 / 话」（如 `第1集`、`第十二集`）时视为没有小标题。
  *
  * 返回 null 时卡片只显示集号、全屏顶栏只显示「第 N 集」。
  */

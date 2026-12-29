@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
@@ -272,7 +273,7 @@ private fun FullscreenTopBar(
         }
         // 集信息单独一行落在标题下方，左缘与标题对齐；不加额外顶距，紧贴标题
         if (episodeLine.isNotBlank()) {
-            Text(
+            TextScrolling(
                 text = episodeLine,
                 modifier = Modifier
                     .padding(
@@ -282,8 +283,6 @@ private fun FullscreenTopBar(
                     .offset(y = -titleLineBottomSlack),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MediaContent.copy(alpha = 0.78f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

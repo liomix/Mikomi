@@ -4,9 +4,11 @@ import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.Comment
 import com.liomix.mikomi.core.model.CreditDetail
+import com.liomix.mikomi.core.model.EpisodeTitle
 import com.liomix.mikomi.core.model.AnimeStatus
 import com.liomix.mikomi.core.network.bangumi.dto.CreditCommentDto
 import com.liomix.mikomi.core.network.bangumi.dto.CreditDetailDto
+import com.liomix.mikomi.core.network.bangumi.dto.EpisodeDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectCharacterDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectCommentDto
 import com.liomix.mikomi.core.network.bangumi.dto.SubjectDto
@@ -165,6 +167,18 @@ fun SubjectCommentDto.toComment(): Comment? {
         createdAtSeconds = updatedAt.takeIf { it > 0L } ?: createdAt,
         replies = emptyList(),
     )
+}
+
+/**
+ * 章节 → 剧集小标题：只收本篇整集（优先 `ep`，缺失时用 `sort`），小数集号与空标题跳过；
+ * 标题中文优先，没有中文名时退回原名。
+ */
+fun EpisodeDto.toEpisodeTitle(): EpisodeTitle? {
+    val rawNumber = ep ?: sort
+    if (rawNumber <= 0.0 || rawNumber % 1.0 != 0.0) return null
+    val displayTitle = nameCn.trim().ifBlank { name.trim() }
+    if (displayTitle.isEmpty()) return null
+    return EpisodeTitle(number = rawNumber.toInt(), title = displayTitle)
 }
 
 /**

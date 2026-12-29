@@ -1,21 +1,22 @@
 package com.liomix.mikomi.core.data.di
 
 import com.liomix.mikomi.core.data.repository.AnimeCommentRepository
-import com.liomix.mikomi.core.data.repository.CollectRepository
+import com.liomix.mikomi.core.data.repository.ProfileCollectRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
+import com.liomix.mikomi.core.data.repository.VideoEpisodeTitleRepository
 import com.liomix.mikomi.core.data.repository.HomeAnimeSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchHotRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
-import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
-import com.liomix.mikomi.core.data.repository.VideoStreamRepository
+import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.impl.AnimeCommentRepositoryImpl
-import com.liomix.mikomi.core.data.repository.impl.CollectRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.ProfileCollectRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.VideoEpisodeTitleRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAnimeSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchHistoryRepositoryImpl
@@ -23,7 +24,7 @@ import com.liomix.mikomi.core.data.repository.impl.SearchHotRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoSourceRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.VideoStreamRepositoryImpl
-import com.liomix.mikomi.core.data.repository.impl.WatchHistoryRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.ProfileWatchHistoryRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -42,9 +43,9 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindCollectRepository(
-        impl: CollectRepositoryImpl,
-    ): CollectRepository
+    abstract fun bindProfileCollectRepository(
+        impl: ProfileCollectRepositoryImpl,
+    ): ProfileCollectRepository
 
     @Binds
     @Singleton
@@ -57,6 +58,12 @@ abstract class DataModule {
     abstract fun bindDetailCreditsRepository(
         impl: DetailCreditsRepositoryImpl,
     ): DetailCreditsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVideoEpisodeTitleRepository(
+        impl: VideoEpisodeTitleRepositoryImpl,
+    ): VideoEpisodeTitleRepository
 
     @Binds
     @Singleton
@@ -102,7 +109,7 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindWatchHistoryRepository(
-        impl: WatchHistoryRepositoryImpl,
-    ): WatchHistoryRepository
+    abstract fun bindProfileWatchHistoryRepository(
+        impl: ProfileWatchHistoryRepositoryImpl,
+    ): ProfileWatchHistoryRepository
 }

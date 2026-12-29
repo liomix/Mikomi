@@ -6,15 +6,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarHost
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.rememberTabBarState
 import com.liomix.mikomi.core.component.tabSwipe
+import kotlin.math.abs
 
 /**
  * 标签页容器：标签栏 + 可左右滑动切页的内容区，页面级的唯一入口。
@@ -23,6 +27,9 @@ import com.liomix.mikomi.core.component.tabSwipe
  * 标签、选中项与内容（栏由本组件用 [TabBar] 渲染，不再另写一个 TabBar）：
  * - 点标签、拖标签栏、滑内容区三条入口最终都走同一个 [onSelect]，选中态始终只有外部这一个真相；
  * - 标签栏与内容区共用同一份连续位置状态：拖动时指示器液体跟手，松手从当前位置弹簧落位；
+ * - **L3 内容区动效**：同一份连续位置也驱动内容区 —— 相对选中标签的偏移决定方向轻移（最大
+ *   [TabContentShift]）与淡入；拖动时当前内容跟手微退，点击 / 松手切换后新内容从侧面滑入、
+ *   随同一根弹簧落稳；只改绘制层，不重组、不重排，也不重播区域入场（L2）的“只播一次”；
  * - 横向手势只接管横向，纵向照旧留给内容自己的滚动容器；
  * - 栏的视觉（轨道框 / 毛玻璃栏 / 下划线）由 [style] 整体决定，玻璃栏体由 [TabBar] 自带，调用方不再包容器；
  * - 页面特有外壳（如个人页居中定宽留白）才用 [barContainer]，只包裹栏、不包内容。
@@ -66,6 +73,7 @@ fun TabPager(
     val state = rememberTabBarState(selected)
     // 手势块活在 pointerInput 里，回调经状态取最新一份，避免闭包拿着首帧的 onSelect
     val select = rememberUpdatedState(onSelect)
+    val contentShiftPx = with(LocalDensity.current) { TabContentShift.toPx() }
 
     Layout(
         modifier = modifier.fillMaxWidth(),
@@ -92,7 +100,13 @@ fun TabPager(
                         selectedIndex = selected,
                         tabCount = tabs.size,
                         onSelect = { select.value(it) },
-                    ),
+                    )
+                    // L3：内容区只读指示器连续位置做方向轻移 + 淡入（绘制阶段，不重组）
+                    .graphicsLayer {
+                        val offset = (state.position - selected).coerceIn(-1f, 1f)
+                        translationX = -offset * contentShiftPx
+                        alpha = 1f - abs(offset) * TabContentFade
+                    },
             ) {
                 content()
             }
@@ -124,3 +138,9 @@ fun TabPager(
         }
     }
 }
+
+/** 内容区切换时的方向轻移距离：只做方向暗示，不把整页当轮播搬走 */
+private val TabContentShift: Dp = 16.dp
+
+/** 内容区偏离选中标签一格时最多淡掉的比例：拖动中途仍看得清当前内容 */
+private const val TabContentFade = 0.6f

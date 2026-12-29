@@ -19,11 +19,12 @@ import com.liomix.mikomi.core.theme.EnterRhythm
 import com.liomix.mikomi.core.theme.Theme
 
 /**
- * 当前页面转场是否已经落定。
+ * L2 区域入场：当前页面转场是否已经落定。
  *
- * 页面转场进行中由 `app` 导航层提供 `false`，区域入场会等它变 `true` 再开始 ——
+ * 页面转场（L1）进行中由 `app` 导航层提供 `false`，区域入场会等它变 `true` 再开始 ——
  * 「同一时刻只做一次主入场」：页面级转场和页内区域入场不叠在一起播。
  * 没有导航宿主（预览、独立复用）时默认 `true`，直接按首帧就绪起播。
+ * 页内标签切换（L3，见 `TabPager`）不走这里：它只做内容区方向轻移，不重播区域入场。
  */
 val LocalPageTransitionSettled = staticCompositionLocalOf { true }
 

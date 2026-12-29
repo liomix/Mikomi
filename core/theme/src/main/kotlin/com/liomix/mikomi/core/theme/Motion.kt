@@ -41,13 +41,18 @@ data class EnterRhythm(
  * 曲线用 `CubicBezierEasing` 而不是 `FastOutSlowIn` 这类预置名字：
  * 预置曲线改版本会变，写死控制点才是可复现的。
  *
- * ## 入场动效系统里的归口（只放跨页必须一致的值，组件特有规则留在组件里）
- * - 页面转场（`app` 导航层统一配置）：`standardMs` + `enterEasing`；
- * - 区域入场（页内内容块首次就绪，见 `core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
- *   按场景选节奏变体，见 [listEnter] / [detailEnter]；
- * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；
- * - 日夜擦除（独立特效）：`revealMs` / `revealEasing`。
- * 新场景出现第二次同类需求再提炼正式令牌，不为单个特例提前加值。
+ * ## 动效分层（全 App 同一套）
+ * - **L1 页面转场**（`app` 的 `PageTransitions`）：跨路由语义分流 —— Push 轻推 / Tab 交叉淡化 /
+ *   Cover 共享飞行时页面纯淡化 / Stage 播放升起 / Fade 全局淡化；统一 `standardMs` + `enterEasing`；
+ * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：页面内首次就绪的
+ *   列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，只播一次；默认等 L1 落定，
+ *   详情用 `EnterStart.Immediately` 与共享封面飞行同窗（`coverEnterMs`）；
+ * - **L3 页内标签切换**（`core:component-pro` 的 `TabPager`）：同一页里切标签时内容区跟随指示器的
+ *   连续位置做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，不另开时钟、不重播 L2；
+ * - **横向：共享元素飞行**（`SharedFlightLayout` / `SharedFlightHost`）：跨页配对封面 / 标题与搜索胶囊，
+ *   由入口条目发 `flightKey`；它决定 L1 的 Cover 语义，并与 L2 详情窗口对齐；
+ * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；日夜擦除（独立特效）：`revealMs` / `revealEasing`。
+ * 原则：同一时刻只做一次主入场；跨页与组件内时长曲线都从这里取值，新场景第二次出现再提炼令牌。
  */
 @Immutable
 data class Motion(

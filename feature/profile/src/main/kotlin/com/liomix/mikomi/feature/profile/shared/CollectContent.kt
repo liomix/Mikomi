@@ -20,8 +20,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.liomix.mikomi.core.component.AlertDialog
+import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
@@ -29,11 +32,13 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.toPreview
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
@@ -57,17 +62,23 @@ private const val CollectPreviewColumns = 3
  *   切到「最早收藏在前」时直接倒序，不在界面重复按时间戳排序；
  * - 空列表保持原来的空态。
  *
- * 数据由 ProfileViewModel 从 `CollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情。
+ * 数据由 ProfileViewModel 从 `CollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情，
+ * 长按卡片在指尖位置弹错误态确认框，确认后取消该条收藏。
  */
 @Composable
 internal fun CollectContent(
     items: List<Anime>,
     onAnimeClick: (AnimePreview) -> Unit,
+    onRemoveCollected: (animeId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCollections: () -> Unit = {},
 ) {
     val toast = LocalToastState.current
+    val haptic = rememberHaptic()
     var sort by rememberSaveable { mutableStateOf(CollectSort.RecentFirst) }
+    var removeTarget by remember { mutableStateOf<Anime?>(null) }
+    var removeVisible by remember { mutableStateOf(false) }
+    var removeAnchor by remember { mutableStateOf(Offset.Unspecified) }
     val ordered = remember(items, sort) {
         when (sort) {
             CollectSort.RecentFirst -> items
@@ -120,11 +131,35 @@ internal fun CollectContent(
                         AnimeCard(
                             anime = anime,
                             onClick = { onAnimeClick(anime.toPreview()) },
+                            onLongClick = { windowOffset ->
+                                haptic(HapticToken.LongPress)
+                                removeTarget = anime
+                                removeAnchor = windowOffset
+                                removeVisible = true
+                            },
                         )
                     }
                 }
             }
         }
+    }
+
+    removeTarget?.let { target ->
+        AlertDialog(
+            visible = removeVisible,
+            type = AlertType.Error,
+            title = "确定取消收藏「${target.title}」吗？",
+            anchor = removeAnchor,
+            onDismissRequest = { removeVisible = false },
+            confirmText = "取消收藏",
+            onConfirm = {
+                removeVisible = false
+                onRemoveCollected(target.id)
+                toast.show("已取消收藏「${target.title}」")
+            },
+            dismissText = "取消",
+            onDismissAction = { removeVisible = false },
+        )
     }
 }
 

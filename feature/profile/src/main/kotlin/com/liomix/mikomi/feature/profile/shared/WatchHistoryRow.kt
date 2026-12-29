@@ -150,7 +150,7 @@ private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(24.dp)
+            .size(22.dp)
             .clip(CircleShape)
             .background(if (selected) scheme.primary else Color.Transparent)
             .border(

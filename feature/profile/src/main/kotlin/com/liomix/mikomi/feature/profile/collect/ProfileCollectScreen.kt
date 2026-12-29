@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.GridLayout
@@ -50,6 +52,7 @@ import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.toPreview
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.profile.ProfileViewModel
@@ -77,11 +80,16 @@ fun ProfileCollectScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items = state.collections
     val toast = LocalToastState.current
+    val haptic = rememberHaptic()
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirmRemove by remember { mutableStateOf(false) }
     // 确认弹窗文案里的数量单独留存：点「取消收藏」清空选中后退场动画期间文案不能跳成 0
     var removeCount by remember { mutableStateOf(0) }
+    // 长按单张海报取消收藏：目标与指尖坐标保留到下次长按，锚定弹窗关闭动画期间不跳位
+    var longPressTarget by remember { mutableStateOf<Anime?>(null) }
+    var longPressVisible by remember { mutableStateOf(false) }
+    var longPressAnchor by remember { mutableStateOf(Offset.Unspecified) }
 
     // 列表变化（如别处取消了收藏）后修剪选中集合；全部空掉时退出多选
     LaunchedEffect(items) {
@@ -194,6 +202,12 @@ fun ProfileCollectScreen(
                                 onCollectClick(anime.toPreview())
                             }
                         },
+                        onLongClick = { windowOffset ->
+                            haptic(HapticToken.LongPress)
+                            longPressTarget = anime
+                            longPressAnchor = windowOffset
+                            longPressVisible = true
+                        },
                     )
                 }
             }
@@ -217,6 +231,24 @@ fun ProfileCollectScreen(
         dismissText = "取消",
         onDismissAction = { confirmRemove = false },
     )
+
+    longPressTarget?.let { target ->
+        AlertDialog(
+            visible = longPressVisible,
+            type = AlertType.Error,
+            title = "确定取消收藏「${target.title}」吗？",
+            anchor = longPressAnchor,
+            onDismissRequest = { longPressVisible = false },
+            confirmText = "取消收藏",
+            onConfirm = {
+                longPressVisible = false
+                viewModel.removeCollected(listOf(target.id))
+                toast.show("已取消收藏「${target.title}」")
+            },
+            dismissText = "取消",
+            onDismissAction = { longPressVisible = false },
+        )
+    }
 }
 
 /** 海报卡片 + 多选态右上角勾选框；勾选框垫一层表面底色，压在深色封面上仍清晰可辨 */
@@ -226,12 +258,14 @@ private fun CollectCell(
     selecting: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (windowOffset: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
         AnimeCard(
             anime = anime,
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = Modifier.fillMaxWidth(),
         )
         if (selecting) {
@@ -277,7 +311,7 @@ private fun CollectSelectionMark(selected: Boolean, modifier: Modifier = Modifie
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(24.dp)
+            .size(22.dp)
             .clip(CircleShape)
             .background(if (selected) scheme.primary else Color.Transparent)
             .border(

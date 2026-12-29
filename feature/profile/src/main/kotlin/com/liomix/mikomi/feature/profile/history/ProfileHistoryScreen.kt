@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -39,9 +40,11 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.WatchHistory
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.profile.ProfileViewModel
@@ -82,11 +85,16 @@ fun ProfileHistoryScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items = state.history
     val toast = LocalToastState.current
+    val haptic = rememberHaptic()
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
     // 确认弹窗文案里的条数单独留存：点「删除」清空选中后退场动画期间标题不能跳成 0
     var deleteCount by remember { mutableStateOf(0) }
+    // 长按单条删除：目标与指尖坐标保留到下次长按，锚定弹窗关闭动画期间不跳位
+    var longPressTarget by remember { mutableStateOf<WatchHistory?>(null) }
+    var longPressVisible by remember { mutableStateOf(false) }
+    var longPressAnchor by remember { mutableStateOf(Offset.Unspecified) }
 
     // 列表变化（如别处删掉了某条）后修剪选中集合；全部删空时退出多选
     LaunchedEffect(items) {
@@ -194,6 +202,12 @@ fun ProfileHistoryScreen(
                             onHistoryClick(item)
                         }
                     },
+                    onItemLongClick = { item, windowOffset ->
+                        haptic(HapticToken.LongPress)
+                        longPressTarget = item
+                        longPressAnchor = windowOffset
+                        longPressVisible = true
+                    },
                 )
             }
         }
@@ -216,6 +230,23 @@ fun ProfileHistoryScreen(
         dismissText = "取消",
         onDismissAction = { confirmDelete = false },
     )
+
+    longPressTarget?.let { target ->
+        AlertDialog(
+            visible = longPressVisible,
+            type = AlertType.Error,
+            title = "你确定要删除「${target.animeTitle}」吗？",
+            anchor = longPressAnchor,
+            onDismissRequest = { longPressVisible = false },
+            confirmText = "删除",
+            onConfirm = {
+                longPressVisible = false
+                viewModel.removeHistory(listOf(target.animeId))
+            },
+            dismissText = "取消",
+            onDismissAction = { longPressVisible = false },
+        )
+    }
 }
 
 @Composable
@@ -224,6 +255,7 @@ private fun HistoryGroupSection(
     selecting: Boolean,
     selected: Set<String>,
     onItemClick: (WatchHistory) -> Unit,
+    onItemLongClick: (WatchHistory, windowOffset: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -257,6 +289,7 @@ private fun HistoryGroupSection(
                 WatchHistoryRow(
                     item = item,
                     onClick = { onItemClick(item) },
+                    onLongClick = { windowOffset -> onItemLongClick(item, windowOffset) },
                     selected = if (selecting) item.animeId in selected else null,
                 )
                 if (index < group.items.lastIndex) {

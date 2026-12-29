@@ -211,6 +211,7 @@ fun ProfileScreen(
                             else -> CollectContent(
                                 items = state.collections,
                                 onAnimeClick = onCollectClick,
+                                onRemoveCollected = { animeId -> viewModel.removeCollected(listOf(animeId)) },
                                 onOpenCollections = onOpenCollections,
                                 modifier = Modifier.fillMaxSize(),
                             )

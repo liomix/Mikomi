@@ -2,7 +2,12 @@ package com.liomix.mikomi.core.componentpro
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,13 +20,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
@@ -50,12 +61,14 @@ object AnimeCardDefaults {
  *
  * @param anime 要展示的番剧
  * @param onClick 点击整卡
+ * @param onLongClick 可选长按回调，带窗口坐标（用于跟手弹窗）；不传时行为与普通 clickable 完全一致
  */
 @Composable
 fun AnimeCard(
     anime: Anime,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: ((windowOffset: Offset) -> Unit)? = null,
 ) {
     val coverUrl = anime.coverUrl ?: anime.bannerUrl
     // 只有封面真正加载完成才淡淡出骨架；加载中或失败都保持骨架占位
@@ -79,7 +92,13 @@ fun AnimeCard(
     Column(
         modifier = modifier
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(
+                if (onLongClick == null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.animeCardGestures(onClick = onClick, onLongClick = onLongClick)
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -128,6 +147,41 @@ fun AnimeCard(
             }
         }
     }
+}
+
+/**
+ * 需要长按落点时的手势：不用 clickable 是因为它拿不到长按坐标；
+ * 水波纹用同一套 [PressInteraction] 自己驱动，保留与 clickable 一致的点按 / 长按反馈。
+ */
+@Composable
+private fun Modifier.animeCardGestures(
+    onClick: () -> Unit,
+    onLongClick: (windowOffset: Offset) -> Unit,
+): Modifier {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
+    val currentClick by rememberUpdatedState(onClick)
+    val currentLongClick by rememberUpdatedState(onLongClick)
+    return this
+        .onGloballyPositioned { coordinates = it }
+        .indication(interactionSource = interactionSource, indication = indication)
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = { pressOffset ->
+                    val press = PressInteraction.Press(pressOffset)
+                    interactionSource.emit(press)
+                    val released = tryAwaitRelease()
+                    interactionSource.emit(
+                        if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                    )
+                },
+                onTap = { currentClick() },
+                onLongPress = { local ->
+                    currentLongClick(coordinates?.localToWindow(local) ?: local)
+                },
+            )
+        }
 }
 
 /**

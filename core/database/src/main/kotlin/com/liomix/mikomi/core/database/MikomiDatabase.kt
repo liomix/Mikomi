@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -238,6 +238,18 @@ abstract class MikomiDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE `watch_history` ADD COLUMN `sourceId` TEXT NOT NULL DEFAULT ''",
+                )
+            }
+        }
+
+        /**
+         * 13 → 14：anime 表补收藏时间列，收藏列表按最近收藏在前排序。
+         * 只加空列且默认 0，已有收藏保留标记（同一时间按标题排），下次收藏 / 取消时写入真实时间。
+         */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `anime` ADD COLUMN `collectedAtEpochMs` INTEGER NOT NULL DEFAULT 0",
                 )
             }
         }

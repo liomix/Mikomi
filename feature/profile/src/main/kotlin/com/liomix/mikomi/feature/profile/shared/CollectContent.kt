@@ -1,34 +1,175 @@
 package com.liomix.mikomi.feature.profile.shared
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
+import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.IconButtonStyle
+import com.liomix.mikomi.core.component.LocalToastState
+import com.liomix.mikomi.core.component.icon.IconSource
+import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.componentpro.AnimeCard
+import com.liomix.mikomi.core.layout.GridLayout
+import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.AnimePreview
+import com.liomix.mikomi.core.model.toPreview
+import com.liomix.mikomi.core.theme.IconSize
+import com.liomix.mikomi.core.theme.Theme
+
+/** 收藏的两种排序：最近收藏在前（默认）/ 最早收藏在前 */
+private enum class CollectSort {
+    RecentFirst,
+    OldestFirst,
+}
+
+/** 整块内容区与空态容器同一个圆角 */
+private val CollectCardShape = RoundedCornerShape(20.dp)
+
+/** 收藏区网格列数：固定三列，与顶部条两侧按钮的动静形成紧凑的卡片预览 */
+private const val CollectPreviewColumns = 3
 
 /**
- * 个人页「收藏」标签的内容区：收藏的作品。
+ * 个人页「收藏」标签的内容区：整块圆角容器里是顶部条与三列海报网格。
  *
- * 当前没有数据源，先在一张圆角卡片里放空态占位；后续接上动漫卡片网格后，
- * 条目点击通过页面回传给 app 层跳详情。
+ * - 顶部条：左排序（最近 / 最早收藏在前，切换时用 Toast 提示当前顺序）、右 chevron 跳完整收藏页；
+ * - 网格：三列 [AnimeCard]，在卡片内独立滚动；数据顺序由 `CollectRepository` 保证（最近收藏在前），
+ *   切到「最早收藏在前」时直接倒序，不在界面重复按时间戳排序；
+ * - 空列表保持原来的空态。
+ *
+ * 数据由 ProfileViewModel 从 `CollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情。
  */
 @Composable
-internal fun CollectContent(modifier: Modifier = Modifier) {
+internal fun CollectContent(
+    items: List<Anime>,
+    onAnimeClick: (AnimePreview) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenCollections: () -> Unit = {},
+) {
+    val toast = LocalToastState.current
+    var sort by rememberSaveable { mutableStateOf(CollectSort.RecentFirst) }
+    val ordered = remember(items, sort) {
+        when (sort) {
+            CollectSort.RecentFirst -> items
+            CollectSort.OldestFirst -> items.asReversed()
+        }
+    }
     Container(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(20.dp),
-        contentPadding = PaddingValues(),
+        shape = CollectCardShape,
+        contentPadding = PaddingValues(0.dp),
     ) {
-        EmptyState(
-            text = "暂无收藏",
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (items.isEmpty()) {
+            EmptyState(
+                text = "暂无收藏",
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                CollectHeader(
+                    sort = sort,
+                    onSortToggle = {
+                        val next = when (sort) {
+                            CollectSort.RecentFirst -> CollectSort.OldestFirst
+                            CollectSort.OldestFirst -> CollectSort.RecentFirst
+                        }
+                        sort = next
+                        toast.show(
+                            if (next == CollectSort.RecentFirst) "已切换为最近收藏在前" else "已切换为最早收藏在前",
+                        )
+                    },
+                    onOpenCollections = onOpenCollections,
+                )
+                GridLayout(
+                    columns = GridCells.Fixed(CollectPreviewColumns),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = Theme.spacing.lg,
+                        end = Theme.spacing.lg,
+                        top = Theme.spacing.xs,
+                        bottom = Theme.spacing.md,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                ) {
+                    items(ordered, key = { it.id }) { anime ->
+                        AnimeCard(
+                            anime = anime,
+                            onClick = { onAnimeClick(anime.toPreview()) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectHeader(
+    sort: CollectSort,
+    onSortToggle: () -> Unit,
+    onOpenCollections: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sortRotation by animateFloatAsState(
+        targetValue = if (sort == CollectSort.RecentFirst) 0f else 180f,
+        label = "collect-sort-rotation",
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            contentDescription = if (sort == CollectSort.RecentFirst) "排序：最近收藏在前" else "排序：最早收藏在前",
+            onClick = onSortToggle,
+            style = IconButtonStyle.Plain,
+        ) {
+            MikomiIcon(
+                source = IconSource.Sort,
+                contentDescription = null,
+                size = IconSize.Medium,
+                modifier = Modifier.graphicsLayer { rotationZ = sortRotation },
+            )
+        }
+        // 进入完整收藏页（二级页）
+        IconButton(
+            contentDescription = "打开收藏页",
+            onClick = onOpenCollections,
+            style = IconButtonStyle.Plain,
+        ) {
+            MikomiIcon(
+                source = IconSource.Forward,
+                contentDescription = null,
+                size = IconSize.Medium,
+            )
+        }
     }
 }

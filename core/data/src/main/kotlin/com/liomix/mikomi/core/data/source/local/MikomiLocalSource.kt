@@ -145,41 +145,30 @@ class MikomiLocalSource @Inject constructor(
     fun observeAnime(animeId: String): Flow<Anime?> =
         animeDao.observeById(animeId).map { it?.toAnime() }
 
-    /**
-     * 设置收藏标记：本地已有这一行就只改标记（保留首页推荐位等其它状态）；
-     * 还没有这一行时用传入的 [anime] 建行 —— 否则 `UPDATE` 落空，点了收藏界面却没变化。
-     */
-    suspend fun setFavorite(anime: Anime, favorite: Boolean) {
-        val existing = animeDao.findById(anime.id)
-        if (existing != null) {
-            animeDao.setFavorite(anime.id, favorite)
-        } else {
-            animeDao.upsertAll(
-                listOf(
-                    anime.copy(isFavorite = favorite).toAnimeEntity(
-                        isTrending = false,
-                        isFavorite = favorite,
-                    ),
-                ),
-            )
-        }
-    }
+    /** 订阅全部已收藏番剧（按收藏时间倒序，同一时间按标题） */
+    fun observeCollected(): Flow<List<Anime>> =
+        animeDao.observeCollected().map { rows -> rows.map { it.toAnime() } }
 
     /**
-     * 回写详情基础数据：保留已有行的首页/收藏标记，字段完全一致时不写库，
-     * 避免 Room 白触发一轮页面重组。
+     * 收藏 / 取消收藏：是否已有缓存行、保留哪些用户状态都由 DAO 在同一事务里决定；
+     * 还没有这一行时用传入的 [anime] 建行，保证由预览直接进详情也能收藏。
      */
-    suspend fun saveAnime(anime: Anime) {
-        val existing = animeDao.findById(anime.id)
-        val merged = anime.copy(isFavorite = existing?.isFavorite ?: anime.isFavorite)
-        if (existing?.toAnime() == merged) return
-        animeDao.upsertAll(
-            listOf(
-                merged.toAnimeEntity(
-                    isTrending = existing?.isTrending ?: false,
-                    isFavorite = merged.isFavorite,
-                ),
-            ),
+    suspend fun setCollected(anime: Anime, collected: Boolean) {
+        animeDao.setCollected(
+            entity = anime.toAnimeEntity(isFavorite = collected),
+            collected = collected,
+            collectedAtEpochMs = System.currentTimeMillis(),
         )
+    }
+
+    /** 批量取消收藏：只改标记，保留番剧缓存行 */
+    suspend fun removeCollected(animeIds: Collection<String>) {
+        if (animeIds.isEmpty()) return
+        animeDao.clearCollected(animeIds.toList())
+    }
+
+    /** 回写详情基础数据：保留已有行的首页/收藏状态与收藏时间由 DAO 事务统一处理 */
+    suspend fun saveAnime(anime: Anime) {
+        animeDao.saveDetail(anime.toAnimeEntity())
     }
 }

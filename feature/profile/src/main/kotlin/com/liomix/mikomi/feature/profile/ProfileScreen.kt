@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
@@ -60,7 +61,7 @@ private val OverscrollSlop = 1.dp
  * - 顶栏：左上主题色板裸图标、右上设置齿轮裸图标；
  * - 浮层：[ProfileOverlay] 按滚动进度把头像融进前摄挖孔，昵称「Liomix」与简介
  *   「Mikomi真好用」同步上移到动作栏居中区并保持显示；
- * - 内容：固定两条标签「历史 / 收藏」；历史订阅本地观看记录，收藏暂为空态。
+ * - 内容：固定两条标签「历史 / 收藏」；历史订阅本地观看记录，收藏订阅本地收藏表。
  *
  * ## 头部吸附锚点（对应 Telegram `settleHeader` 的无操作行分支）
  * 没有操作按钮行，头部只有两个稳定锚点：**0 全展开** 与 **[OverlayDefaults.CollapseHeight] 收起**。
@@ -71,15 +72,18 @@ private val OverscrollSlop = 1.dp
  * 越过收起锚点进入正文后不再干预滚动。
  *
  * 历史卡片点击通过 `onHistoryClick` 把整条记录交给 app 层直接进播放页（同源同线路同集）；
- * 收藏列表暂未接入。
+ * 收藏卡片点击通过 `onCollectClick` 把入场预览交给 app 层进详情（带共享封面转场）；
+ * 收藏区右上箭头经 `onOpenCollections` 进完整收藏页。
  */
 @Composable
 fun ProfileScreen(
     onHistoryClick: (WatchHistory) -> Unit,
+    onCollectClick: (AnimePreview) -> Unit,
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
+    onOpenCollections: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -204,7 +208,12 @@ fun ProfileScreen(
                                 onOpenHistory = onOpenHistory,
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            else -> CollectContent(Modifier.fillMaxSize())
+                            else -> CollectContent(
+                                items = state.collections,
+                                onAnimeClick = onCollectClick,
+                                onOpenCollections = onOpenCollections,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }

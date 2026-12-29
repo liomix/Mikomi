@@ -180,10 +180,10 @@ fun DetailScreen(
             DetailFloatingBar(
                 // 注意：本地缓存未回来前 anime 可能是首页带来的预览（无收藏信息，isFavorite 恒 false），
                 // 收藏状态稍后才由 Room 观察流校正 —— 等收藏链路彻底实现后再收紧入场动画时机
-                isFavorite = anime.isFavorite,
-                onFavoriteChange = { favorite ->
-                    viewModel.setFavorite(anime, favorite)
-                    toast.show(if (favorite) "收藏成功" else "已取消收藏")
+                isCollected = anime.isFavorite,
+                onCollectedChange = { collected ->
+                    viewModel.setCollected(anime, collected)
+                    toast.show(if (collected) "收藏成功" else "已取消收藏")
                 },
                 // 点播放：先弹底部抽屉选源 / 线路，确认后再进播放页
                 onPlayClick = viewModel::openPlaybackPicker,

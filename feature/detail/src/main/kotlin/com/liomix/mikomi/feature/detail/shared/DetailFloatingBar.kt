@@ -62,21 +62,21 @@ internal object DetailFloatingBarDefaults {
  * 视觉切换先于 Room 回写，点下去立刻有反馈；收藏落库后由外部状态校准。
  *
  * ## 已知前提（等收藏链路彻底实现后再收紧）
- * 入场的「顺播 / 逆播」方向直接读 [isFavorite]。当前详情页在本地缓存回来前用首页带来的预览
+ * 入场的「顺播 / 逆播」方向直接读 [isCollected]。当前详情页在本地缓存回来前用首页带来的预览
  * [Anime] 撑头部，而预览里没有收藏信息（`isFavorite` 默认 `false`）：从首页进已收藏的番时，
  * 入场可能先按未收藏逆播，等 Room 回写真实状态后再改顺播。收藏链路彻底实现后（例如把收藏状态
  * 作为独立流 / 在入口传入已知收藏状态），应等真实收藏状态就绪后再起播入场动画。
  *
  * 入场：整组随页面转场落定后错峰淡入上浮，收藏在上先出、播放在下后出，只播一次。
  *
- * @param isFavorite 当前是否已收藏（来自本地缓存的行）
- * @param onFavoriteChange 收藏状态发生变化时回调目标状态（true = 收藏，false = 取消收藏）
+ * @param isCollected 当前是否已收藏（来自本地缓存的行）
+ * @param onCollectedChange 收藏状态发生变化时回调目标状态（true = 收藏，false = 取消收藏）
  * @param onPlayClick 播放按钮点击
  */
 @Composable
 internal fun DetailFloatingBar(
-    isFavorite: Boolean,
-    onFavoriteChange: (Boolean) -> Unit,
+    isCollected: Boolean,
+    onCollectedChange: (Boolean) -> Unit,
     onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,8 +91,8 @@ internal fun DetailFloatingBar(
         verticalArrangement = Arrangement.spacedBy(DetailFloatingBarDefaults.Gap),
     ) {
         CollectButton(
-            isFavorite = isFavorite,
-            onFavoriteChange = onFavoriteChange,
+            isCollected = isCollected,
+            onCollectedChange = onCollectedChange,
             modifier = Modifier.staggeredReveal(index = 0, enter = enter),
         )
         PlayButton(
@@ -104,29 +104,29 @@ internal fun DetailFloatingBar(
 
 @Composable
 private fun CollectButton(
-    isFavorite: Boolean,
-    onFavoriteChange: (Boolean) -> Unit,
+    isCollected: Boolean,
+    onCollectedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = rememberHaptic()
     // 先按点击结果切视觉状态：不等 Room 回写那一拍，图标立刻变彩并起播
-    var collected by rememberSaveable { mutableStateOf(isFavorite) }
+    var collected by rememberSaveable { mutableStateOf(isCollected) }
     var playRound by remember { mutableIntStateOf(0) }
     // 入场即演一遍：已收藏顺播、未收藏逆播（两者互斥，进入组合只走其中一支）
-    var playing by remember { mutableStateOf(isFavorite) }
-    var reversing by remember { mutableStateOf(!isFavorite) }
+    var playing by remember { mutableStateOf(isCollected) }
+    var reversing by remember { mutableStateOf(!isCollected) }
 
     // 本地缓存回写（例如从首页带着已收藏状态进来、或外部同步）后与外部状态对齐。
     // 只处理「外部值与自己刚点的结果不一致」：Room 回写确认本次点击时值本来就相等，
     // 不能顺手把正放 / 倒放状态清掉（否则取消收藏的倒放刚起步就被打回静态帧）。
     //
-    // 已知局限：若进入时 [isFavorite] 只是预览占位的 false、真实收藏状态稍后才从 Room 流回来，
+    // 已知局限：若进入时 [isCollected] 只是预览占位的 false、真实收藏状态稍后才从 Room 流回来，
     // 这里会当作「外部改了状态」只对齐 collected，不会纠正已经起播的入场方向 ——
     // 等收藏链路彻底实现（收藏状态就绪后再进本组件 / 单独传收藏流）再处理。
-    LaunchedEffect(isFavorite) {
-        if (collected == isFavorite) return@LaunchedEffect
-        collected = isFavorite
-        if (!isFavorite) {
+    LaunchedEffect(isCollected) {
+        if (collected == isCollected) return@LaunchedEffect
+        collected = isCollected
+        if (!isCollected) {
             playing = false
             reversing = false
         }
@@ -146,7 +146,7 @@ private fun CollectButton(
                 reversing = true
             }
             haptic(HapticToken.Confirm)
-            onFavoriteChange(target)
+            onCollectedChange(target)
         },
         modifier = modifier,
         size = DetailFloatingBarDefaults.ButtonSize,

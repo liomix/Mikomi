@@ -25,10 +25,11 @@ fun AnimeEntity.toAnime(): Anime = Anime(
     isFavorite = isFavorite,
 )
 
-/** 领域模型 → 番剧缓存行；首页标记与收藏是用户/页面状态，由调用方按已有行保留 */
+/** 领域模型 → 番剧缓存行；首页标记、收藏标记与收藏时间是用户/页面状态，由调用方按已有行保留 */
 fun Anime.toAnimeEntity(
     isTrending: Boolean = false,
     isFavorite: Boolean = this.isFavorite,
+    collectedAtEpochMs: Long = 0L,
 ): AnimeEntity = AnimeEntity(
     id = id,
     title = title,
@@ -45,6 +46,7 @@ fun Anime.toAnimeEntity(
     studio = studio,
     isTrending = isTrending,
     isFavorite = isFavorite,
+    collectedAtEpochMs = collectedAtEpochMs,
     airDate = airDate,
     rank = rank,
 )

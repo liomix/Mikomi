@@ -10,11 +10,10 @@ import kotlinx.coroutines.flow.Flow
  * 覆盖三块，统一挂在同一条 Room 记录（[Anime]）上、走同一条观察流：
  * 1. **首播 / 排名 / 评分** —— 头部三项事实；
  * 2. **动漫简介 / 动漫标签** —— 概览内容；
- * 3. **收藏状态** —— 右下角收藏按钮与后续收藏列表。
+ * 3. **收藏状态**（只读） —— 右下角收藏按钮的当前状态；写入归 [CollectRepository] 统一负责。
  *
  * 本地库是单一事实源：页面只订阅 [observeAnime]（同一条记录同时带齐三块字段）；
  * 网络结果由 [refreshAnime] 回写 Room；已有缓存时先显示旧值，刷新失败保留缓存不清空。
- * 收藏不另开接口或数据源，[setFavorite] 只改这行记录的本地标记，新值自然随观察流推回页面。
  */
 interface DetailOverviewRepository {
 
@@ -26,10 +25,4 @@ interface DetailOverviewRepository {
      * 失败时保持原缓存不变，错误翻成 [DataResult.Failure] 交给页面决定是否提示。
      */
     suspend fun refreshAnime(animeId: String): DataResult<Unit>
-
-    /**
-     * 收藏 / 取消收藏：写本地标记，页面通过 [observeAnime] 收到新值。
-     * 本地还没有这一行时用传入的 [anime] 建行（由首页预览直接进详情也能收藏）。
-     */
-    suspend fun setFavorite(anime: Anime, favorite: Boolean)
 }

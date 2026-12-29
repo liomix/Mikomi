@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.data.di
 
 import com.liomix.mikomi.core.data.repository.AniCommentRepository
+import com.liomix.mikomi.core.data.repository.CollectRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
@@ -12,6 +13,7 @@ import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
 import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.CollectRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
@@ -37,6 +39,12 @@ abstract class DataModule {
     abstract fun bindAniCommentRepository(
         impl: AniCommentRepositoryImpl,
     ): AniCommentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCollectRepository(
+        impl: CollectRepositoryImpl,
+    ): CollectRepository
 
     @Binds
     @Singleton

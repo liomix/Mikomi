@@ -1,5 +1,6 @@
 package com.liomix.mikomi.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -21,6 +22,9 @@ data class AnimeEntity(
     val studio: String? = null,
     val isTrending: Boolean = false,
     val isFavorite: Boolean = false,
+    /** 收藏时间，用于收藏列表按最近收藏在前排序；未收藏或旧数据为 0 */
+    @ColumnInfo(defaultValue = "0")
+    val collectedAtEpochMs: Long = 0L,
     /** 首播日期，`YYYY-MM-DD`；详情头部摘要展示 */
     val airDate: String? = null,
     /** 站内排名；0/空表示未上榜 */

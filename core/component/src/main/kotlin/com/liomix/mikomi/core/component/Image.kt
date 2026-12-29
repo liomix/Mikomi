@@ -2,13 +2,16 @@ package com.liomix.mikomi.core.component
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
@@ -30,6 +33,19 @@ enum class ImageLoadState {
 
     /** 加载或解码失败 */
     Error,
+}
+
+/**
+ * 同步查询图片 URL 是否已在 Coil 内存缓存：已缓存的封面在另一个页面重新出现时可直接跳过骨架，
+ * 以图片加载层自身缓存为唯一事实源；非字符串模型或缓存淘汰后按未命中处理。
+ */
+@Composable
+fun rememberImageCached(model: Any?): Boolean {
+    val context = LocalContext.current
+    return remember(model) {
+        val url = model as? String ?: return@remember false
+        SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(url)) != null
+    }
 }
 
 /**

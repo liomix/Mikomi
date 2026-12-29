@@ -413,6 +413,7 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                 onBackTakenChange = { mapTakesBack = it },
                             )
                             profileSection(
+                                navController = navController,
                                 // 历史记录直接续播：回到记录里的同一视频源、同一线路与同一集
                                 onHistoryClick = { history ->
                                     navController.navigate(

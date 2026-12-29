@@ -1,13 +1,23 @@
 package com.liomix.mikomi.feature.profile
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import com.liomix.mikomi.core.componentpro.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.feature.profile.collect.ProfileCollectScreen
 import com.liomix.mikomi.feature.profile.history.ProfileHistoryScreen
 import kotlinx.serialization.Serializable
+
+/** 个人页分组的导航图：根页与其二级页共用一个 ViewModel，收藏列表首帧即就绪 */
+@Serializable
+data object ProfileGraph
 
 @Serializable
 data object ProfileRoute
@@ -21,6 +31,7 @@ data object ProfileHistoryRoute
 data object ProfileCollectRoute
 
 fun NavGraphBuilder.profileSection(
+    navController: NavController,
     onHistoryClick: (WatchHistory) -> Unit,
     onCollectClick: (AnimePreview) -> Unit,
     onOpenHistory: () -> Unit,
@@ -30,34 +41,45 @@ fun NavGraphBuilder.profileSection(
     onOpenTheme: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    // 个人页收藏区 / 收藏完整页的海报进详情时与详情封面共享元素转场：
-    // 两个页面都要包 SharedElementHost 才拿得到本页的共享元素作用域；
-    // 卡片留在各自网格层内形变（renderInPlace），由带头部条的卡片容器裁剪，
-    // 从收藏完整页返回时封面不会浮到 Content 卡片头部上方再归位。
-    composable<ProfileRoute> {
-        SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
-            ProfileScreen(
+    navigation<ProfileGraph>(startDestination = ProfileRoute) {
+        // 根页与二级页共用同一份 ProfileViewModel：数据不重新订阅、首帧就有列表，
+        // 共享元素转场开始时目标卡片已经就位
+        composable<ProfileRoute> {
+            SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
+                ProfileScreen(
+                    onHistoryClick = onHistoryClick,
+                    onCollectClick = onCollectClick,
+                    onOpenTheme = onOpenTheme,
+                    onOpenSettings = onOpenSettings,
+                    onOpenHistory = onOpenHistory,
+                    onOpenCollections = onOpenCollections,
+                    viewModel = profileViewModel(navController),
+                )
+            }
+        }
+        composable<ProfileHistoryRoute> {
+            ProfileHistoryScreen(
+                onBack = onBackFromHistory,
                 onHistoryClick = onHistoryClick,
-                onCollectClick = onCollectClick,
-                onOpenTheme = onOpenTheme,
-                onOpenSettings = onOpenSettings,
-                onOpenHistory = onOpenHistory,
-                onOpenCollections = onOpenCollections,
+                viewModel = profileViewModel(navController),
             )
         }
-    }
-    composable<ProfileHistoryRoute> {
-        ProfileHistoryScreen(
-            onBack = onBackFromHistory,
-            onHistoryClick = onHistoryClick,
-        )
-    }
-    composable<ProfileCollectRoute> {
-        SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
-            ProfileCollectScreen(
-                onBack = onBackFromCollections,
-                onCollectClick = onCollectClick,
-            )
+        composable<ProfileCollectRoute> {
+            SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
+                ProfileCollectScreen(
+                    onBack = onBackFromCollections,
+                    onCollectClick = onCollectClick,
+                    viewModel = profileViewModel(navController),
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun profileViewModel(navController: NavController): ProfileViewModel {
+    val graphEntry: NavBackStackEntry = remember(navController) {
+        navController.getBackStackEntry<ProfileGraph>()
+    }
+    return hiltViewModel(graphEntry)
 }

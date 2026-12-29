@@ -38,6 +38,7 @@ import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.SkeletonDirection
+import com.liomix.mikomi.core.component.rememberImageCached
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.sharedElementKey
@@ -72,11 +73,12 @@ fun AnimeCard(
     onLongClick: ((windowOffset: Offset) -> Unit)? = null,
 ) {
     val coverUrl = anime.coverUrl ?: anime.bannerUrl
-    // 只有封面真正加载完成才淡淡出骨架；加载中或失败都保持骨架占位
-    var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(false) }
+    // Coil 内存缓存已命中时直接按已加载起帧：同图卡片跨页出现不重播骨架，共享封面 / 标题不闪加载态
+    val coverCached = rememberImageCached(coverUrl)
+    var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(coverCached) }
     // 骨架在组合里只留到淡完：用 boolean 控制挂载，透明度在绘制阶段读动画值，
     // 淡出过程每帧只更新图层，不重组整张卡片（滚动时同时多张封面到位也不掉帧）
-    var skeletonVisible by rememberSaveable(coverUrl) { mutableStateOf(true) }
+    var skeletonVisible by rememberSaveable(coverUrl) { mutableStateOf(!coverCached) }
     val skeletonAlpha = animateFloatAsState(
         targetValue = if (coverLoaded) 0f else 1f,
         animationSpec = tween(durationMillis = Theme.motion.quickMs),
@@ -110,8 +112,15 @@ fun AnimeCard(
                 anime = anime,
                 modifier = Modifier.fillMaxSize(),
                 onLoadStateChange = { state ->
-                    // 只有加载成功才撤骨架；加载中、失败都继续扫光占位
-                    if (state == ImageLoadState.Success) coverLoaded = true
+                    when (state) {
+                        ImageLoadState.Success -> coverLoaded = true
+                        // 命中缓存起帧后若实际加载失败，退回骨架占位
+                        ImageLoadState.Error -> if (coverLoaded) {
+                            coverLoaded = false
+                            skeletonVisible = true
+                        }
+                        ImageLoadState.Loading -> Unit
+                    }
                 },
             )
             if (skeletonVisible) {

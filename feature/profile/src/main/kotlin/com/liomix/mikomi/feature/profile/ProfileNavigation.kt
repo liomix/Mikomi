@@ -31,9 +31,11 @@ fun NavGraphBuilder.profileSection(
     onOpenSettings: () -> Unit,
 ) {
     // 个人页收藏区 / 收藏完整页的海报进详情时与详情封面共享元素转场：
-    // 两个页面都要包 SharedElementHost 才拿得到本页的共享元素转场作用域
+    // 两个页面都要包 SharedElementHost 才拿得到本页的共享元素作用域；
+    // 卡片留在各自网格层内形变（renderInPlace），由带头部条的卡片容器裁剪，
+    // 从收藏完整页返回时封面不会浮到 Content 卡片头部上方再归位。
     composable<ProfileRoute> {
-        SharedElementHost(animatedVisibilityScope = this) {
+        SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
             ProfileScreen(
                 onHistoryClick = onHistoryClick,
                 onCollectClick = onCollectClick,
@@ -51,7 +53,7 @@ fun NavGraphBuilder.profileSection(
         )
     }
     composable<ProfileCollectRoute> {
-        SharedElementHost(animatedVisibilityScope = this) {
+        SharedElementHost(animatedVisibilityScope = this, renderInPlace = true) {
             ProfileCollectScreen(
                 onBack = onBackFromCollections,
                 onCollectClick = onCollectClick,

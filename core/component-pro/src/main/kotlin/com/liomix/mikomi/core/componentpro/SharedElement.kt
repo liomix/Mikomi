@@ -28,6 +28,7 @@ class SharedElementScope internal constructor(
     private val shared: SharedTransitionScope,
     private val visibility: AnimatedVisibilityScope,
     private val defaultBoundsTransform: BoundsTransform,
+    private val renderInPlace: Boolean,
 ) {
     /** 整块共享：同一条目内容跟着边界一起缩放（如海报封面） */
     @Composable
@@ -41,6 +42,8 @@ class SharedElementScope internal constructor(
             sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = visibility,
             boundsTransform = boundsTransform ?: defaultBoundsTransform,
+            // 页面声明留在自身层级里时不做全局浮层：由所在容器（网格 / 卡片）裁剪，不会盖到页面头部上
+            renderInOverlayDuringTransition = !renderInPlace,
             clipInOverlayDuringTransition = OverlayClip(shape),
         )
     }
@@ -62,6 +65,7 @@ class SharedElementScope internal constructor(
             enter = enter ?: fadeIn(tween(motion.quickMs, easing = motion.enterEasing)),
             exit = exit ?: fadeOut(tween(motion.quickMs, easing = motion.enterEasing)),
             boundsTransform = boundsTransform ?: defaultBoundsTransform,
+            renderInOverlayDuringTransition = !renderInPlace,
             clipInOverlayDuringTransition = OverlayClip(shape),
         )
     }
@@ -91,11 +95,17 @@ fun SharedElementLayout(
  * - [coverTarget] = true 只给封面落点页（详情）：放大进入按 `detailCoverEnterMs`，与详情区块入场同窗；
  * - 其余页面（来源页、返回、同层卡片联动）一律 `standardMs`；
  * - 宽幅封面 / 标题 / 搜索胶囊自带显式节奏，不依赖宿主默认值。
+ *
+ * 渲染层级按页面角色声明：
+ * - [renderInPlace] = true：共享元素留在页面自身层级里做形变，由所在容器（如带头部条的收藏网格）裁剪，
+ *   不会浮到页面上方盖住头部 —— 给带页内头部 / 列表容器的页面用；
+ * - 默认 false：浮到全局共享转场浮层（跨页封面去详情这类需要越过页面层级的情况）。
  */
 @Composable
 fun SharedElementHost(
     animatedVisibilityScope: AnimatedVisibilityScope,
     coverTarget: Boolean = false,
+    renderInPlace: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val shared = LocalSharedTransitionScope.current
@@ -104,7 +114,7 @@ fun SharedElementHost(
         return
     }
     val motion = Theme.motion
-    val scope = remember(shared, animatedVisibilityScope, motion, coverTarget) {
+    val scope = remember(shared, animatedVisibilityScope, motion, coverTarget, renderInPlace) {
         val durationMs = if (coverTarget) motion.detailCoverEnterMs else motion.standardMs
         SharedElementScope(
             shared = shared,
@@ -112,6 +122,7 @@ fun SharedElementHost(
             defaultBoundsTransform = BoundsTransform { _, _ ->
                 tween(durationMillis = durationMs, easing = motion.enterEasing)
             },
+            renderInPlace = renderInPlace,
         )
     }
     CompositionLocalProvider(LocalSharedElementScope provides scope, content = content)

@@ -3,7 +3,7 @@ package com.liomix.mikomi.core.model
 /**
  * 封面素材的形态：决定「封面 → 详情」的共享元素转场按哪种方式连续变形。
  *
- * - [Poster]：竖版海报（2:3，首页 / 搜索结果 / 收藏区的海报卡）。与详情页左侧封面同构，整块共享元素随边界等比缩放；
+ * - [Portrait]：竖版海报（2:3，首页 / 搜索结果 / 收藏区的海报卡）。与详情页左侧封面同构，整块共享元素随边界等比缩放；
  * - [Wide]：宽幅运营图（首页轮播 24:19、热搜卡片 17:6）。与详情页封面异构，只共享边界、两端内容各自裁切后淡换，
  *   不把宽图硬缩进竖版封面框里变形。
  */
@@ -13,7 +13,7 @@ package com.liomix.mikomi.core.model
  * （`Cannot find class with name "…CoverShape"`），冷启动即崩。
  */
 enum class CoverShape {
-    Poster,
+    Portrait,
     Wide,
 }
 
@@ -51,7 +51,7 @@ data class AnimePreview(
     val title: String,
     val coverUrl: String? = null,
     val bannerUrl: String? = null,
-    val coverShape: CoverShape = CoverShape.Poster,
+    val coverShape: CoverShape = CoverShape.Portrait,
     val coverCrop: CoverCrop = CoverCrop.Center,
 ) {
     /** 还原成详情页的入场预览番剧：只带标题与图片，其余字段等真实数据补齐 */
@@ -68,7 +68,7 @@ data class AnimePreview(
  * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页同属「海报网格族」，共用这把 key；
  * 哪些路由配对允许共享统一由 app 的 `PageTransitions` 声明，这里只负责条目身份。
  */
-fun posterSharedElementKey(animeId: String) = "poster:$animeId"
+fun coverSharedElementKey(animeId: String) = "cover:$animeId"
 
 /** 轮播条目的归属：按轮播运营条目自己的 id（同一番剧换图再上线是不同条目） */
 fun carouselSharedElementKey(carouselId: String) = "carousel:$carouselId"
@@ -78,7 +78,7 @@ fun searchHotSharedElementKey(hotId: String) = "search-hot:$hotId"
 
 /** 番剧海报卡的转场归属（卡片封面与点击进详情共用同一份） */
 val Anime.sharedElementKey: String
-    get() = posterSharedElementKey(id)
+    get() = coverSharedElementKey(id)
 
 /** 首页轮播条目的转场归属（轮播封面 / 标题 / 点击进详情共用同一份） */
 val Carousel.sharedElementKey: String
@@ -116,7 +116,7 @@ fun Carousel.toPreview(): AnimePreview = AnimePreview(
     animeId = animeId,
     sharedElementKey = sharedElementKey,
     title = title,
-    bannerUrl = imageUrl,
+    bannerUrl = bannerUrl,
     coverShape = CoverShape.Wide,
     coverCrop = coverCrop,
 )
@@ -126,7 +126,7 @@ fun SearchHot.toPreview(): AnimePreview = AnimePreview(
     animeId = animeId,
     sharedElementKey = sharedElementKey,
     title = title,
-    bannerUrl = coverUrl,
+    bannerUrl = bannerUrl,
     coverShape = CoverShape.Wide,
     coverCrop = coverCrop,
 )

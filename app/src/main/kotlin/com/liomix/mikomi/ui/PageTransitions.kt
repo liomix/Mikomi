@@ -144,22 +144,22 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedElementPai
     val fromDetail = from.hasRoute<DetailRoute>()
     val toDetail = to.hasRoute<DetailRoute>()
 
-    val fromPoster = from.isPosterGridSurface()
-    val toPoster = to.isPosterGridSurface()
-    val posterPair = (fromPoster && toPoster) ||
-        (fromPoster && toDetail) ||
-        (fromDetail && toPoster)
+    val fromCover = from.isCoverGridSurface()
+    val toCover = to.isCoverGridSurface()
+    val coverGridPair = (fromCover && toCover) ||
+        (fromCover && toDetail) ||
+        (fromDetail && toCover)
 
     val widePair = (from.hasRoute<SearchRoute>() && toDetail) ||
         (fromDetail && to.hasRoute<SearchRoute>())
 
     val pillPair = from.isSearchPillSurface() && to.isSearchPillSurface()
 
-    return posterPair || widePair || pillPair
+    return coverGridPair || widePair || pillPair
 }
 
-/** 海报网格族的页面：这些路由里的 `AnimeCard` 共用 `poster:<id>` 共享元素 key */
-private fun NavDestination.isPosterGridSurface(): Boolean =
+/** 海报网格族的页面：这些路由里的 `AnimeCard` 共用 `cover:<id>` 共享元素 key */
+private fun NavDestination.isCoverGridSurface(): Boolean =
     hasRoute<HomeRoute>() ||
         hasRoute<SearchResultRoute>() ||
         hasRoute<ProfileRoute>() ||

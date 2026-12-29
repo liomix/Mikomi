@@ -1,5 +1,6 @@
 package com.liomix.mikomi.feature.map.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -46,7 +47,8 @@ data class MapSearchHit(
     /** 所属城市 */
     val city: String = "",
     /** 封面绝对地址（地标用实拍图），可能为空 */
-    val cover: String = "",
+    @SerialName("cover")
+    val coverUrl: String = "",
     /** 作品收录的取景地数量（城市 / 地标恒为 0） */
     val points: Int = 0,
 ) {

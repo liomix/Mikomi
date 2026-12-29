@@ -17,8 +17,8 @@ fun SearchHotEntity.toSearchHot(): SearchHot? {
         category = parsedCategory,
         animeId = animeId,
         title = title,
-        coverUrl = coverUrl,
-        artUrl = artUrl,
+        bannerUrl = bannerUrl,
+        titleArtUrl = titleArtUrl,
         sort = sort,
     )
 }
@@ -28,7 +28,7 @@ fun SearchHot.toSearchHotEntity(): SearchHotEntity = SearchHotEntity(
     category = category.key,
     animeId = animeId,
     title = title,
-    coverUrl = coverUrl,
-    artUrl = artUrl,
+    bannerUrl = bannerUrl,
+    titleArtUrl = titleArtUrl,
     sort = sort,
 )

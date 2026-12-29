@@ -12,7 +12,7 @@ fun CarouselEntity.toCarousel(): Carousel = Carousel(
     id = id,
     animeId = animeId,
     title = title,
-    imageUrl = imageUrl,
+    bannerUrl = bannerUrl,
     sort = sort,
 )
 
@@ -20,6 +20,6 @@ fun Carousel.toCarouselEntity(): CarouselEntity = CarouselEntity(
     id = id,
     animeId = animeId,
     title = title,
-    imageUrl = imageUrl,
+    bannerUrl = bannerUrl,
     sort = sort,
 )

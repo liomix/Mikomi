@@ -57,7 +57,7 @@ import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.profile.ProfileViewModel
 
 /** 收藏完整页的网格列宽与空态卡片规格 */
-private val CollectPosterMinWidth = 100.dp
+private val CollectCoverMinWidth = 100.dp
 private val EmptyCardHeight = 320.dp
 private val CollectGroupShape = RoundedCornerShape(20.dp)
 
@@ -189,7 +189,7 @@ fun ProfileCollectScreen(
             }
         } else {
             GridLayout(
-                columns = GridCells.Adaptive(minSize = CollectPosterMinWidth),
+                columns = GridCells.Adaptive(minSize = CollectCoverMinWidth),
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),

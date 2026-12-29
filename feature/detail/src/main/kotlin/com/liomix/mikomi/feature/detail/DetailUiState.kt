@@ -22,11 +22,11 @@ data class DetailUiState(
      * 入场封面在原入口的形态（路由入场素材声明）：
      * 共享封面转场据此选「竖版海报整块缩放」或「宽幅运营图边界共享元素转场」。
      */
-    val previewCoverShape: CoverShape = CoverShape.Poster,
+    val coverShape: CoverShape = CoverShape.Portrait,
     /** 入场素材的共享元素转场归属 key；没有入场预览时为 null（不登记共享元素转场） */
-    val previewSharedElementKey: String? = null,
+    val sharedElementKey: String? = null,
     /** 入场封面的横向取景中心（各入口按自己图片尺寸声明）；无预览时居中 */
-    val previewCrop: CoverCrop = CoverCrop.Center,
+    val coverCrop: CoverCrop = CoverCrop.Center,
     /** 角色 & 主创；本地还没有缓存时两段都是空列表 */
     val credits: AnimeCredits = AnimeCredits(),
     /** 角色 & 主创还在等首批数据（有旧缓存时为 false，直接展示旧值） */

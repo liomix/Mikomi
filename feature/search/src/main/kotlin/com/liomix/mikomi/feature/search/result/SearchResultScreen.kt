@@ -45,10 +45,10 @@ import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
 import com.liomix.mikomi.feature.search.shared.SearchTopBar
 
 /** 搜索结果网格的固定规格：与首页动漫区同一档海报宽度、列数、间距与入场节奏 */
-private val ResultPosterMinWidth = 100.dp
+private val ResultCoverMinWidth = 100.dp
 private const val ResultSkeletonCount = 12
-private const val PosterContentType = "poster"
-private const val SkeletonContentType = "poster-skeleton"
+private const val CoverContentType = "cover"
+private const val SkeletonContentType = "cover-skeleton"
 private const val LoadMoreKey = "search-result-load-more"
 private val LoadMoreIndicatorSize = 40.dp
 
@@ -214,7 +214,7 @@ private fun ResultGrid(
         }
     }
     GridLayout(
-        columns = GridCells.Adaptive(minSize = ResultPosterMinWidth),
+        columns = GridCells.Adaptive(minSize = ResultCoverMinWidth),
         state = gridState,
         modifier = modifier,
         contentPadding = PaddingValues(
@@ -229,7 +229,7 @@ private fun ResultGrid(
         itemsIndexed(
             items = items,
             key = { _, anime -> anime.id },
-            contentType = { _, _ -> PosterContentType },
+            contentType = { _, _ -> CoverContentType },
         ) { index, anime ->
             AnimeCard(
                 anime = anime,
@@ -254,7 +254,7 @@ private fun ResultGrid(
 @Composable
 private fun ResultSkeleton(modifier: Modifier = Modifier) {
     GridLayout(
-        columns = GridCells.Adaptive(minSize = ResultPosterMinWidth),
+        columns = GridCells.Adaptive(minSize = ResultCoverMinWidth),
         modifier = modifier,
         contentPadding = PaddingValues(
             start = Theme.spacing.lg,

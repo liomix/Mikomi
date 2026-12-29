@@ -11,14 +11,14 @@ import com.liomix.mikomi.core.model.Anime
 
 object HomeAniSectionDefaults {
     /** 海报网格最小列宽：手机竖屏约 3 列，宽屏自动增加列数 */
-    val MinPosterWidth = 100.dp
+    val MinCoverWidth = 100.dp
 
     /** 加载骨架卡片数量：铺满首屏并留一点滚动余量 */
     internal const val SkeletonCardCount = 12
 
-    internal const val PosterContentType = "poster"
+    internal const val CoverContentType = "cover"
 
-    internal const val SkeletonContentType = "poster-skeleton"
+    internal const val SkeletonContentType = "cover-skeleton"
 }
 
 /**
@@ -36,7 +36,7 @@ fun LazyGridScope.HomeAniSection(
     itemsIndexed(
         items = items,
         key = { _, anime -> anime.id },
-        contentType = { _, _ -> HomeAniSectionDefaults.PosterContentType },
+        contentType = { _, _ -> HomeAniSectionDefaults.CoverContentType },
     ) { index, anime ->
         AnimeCard(
             anime = anime,

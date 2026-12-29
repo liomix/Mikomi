@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -260,6 +260,54 @@ abstract class MikomiDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE `watch_history` ADD COLUMN `episodeTitle` TEXT NOT NULL DEFAULT ''",
                 )
+            }
+        }
+
+        /**
+         * 15 → 16：统一封面/宽幅图命名——
+         * carousel.imageUrl → bannerUrl、search_hot.coverUrl → bannerUrl、search_hot.artUrl → titleArtUrl、
+         * anime_credit.imageUrl → avatarUrl。
+         * 为兼容低版本 SQLite（不支持 RENAME COLUMN），三张表均按新列名重建并保留原数据。
+         */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `carousel_new` (" +
+                        "`id` TEXT NOT NULL, `animeId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`bannerUrl` TEXT NOT NULL, `sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `carousel_new` (`id`, `animeId`, `title`, `bannerUrl`, `sort`) " +
+                        "SELECT `id`, `animeId`, `title`, `imageUrl`, `sort` FROM `carousel`",
+                )
+                db.execSQL("DROP TABLE `carousel`")
+                db.execSQL("ALTER TABLE `carousel_new` RENAME TO `carousel`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `search_hot_new` (" +
+                        "`id` TEXT NOT NULL, `category` TEXT NOT NULL, `animeId` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `bannerUrl` TEXT NOT NULL, `titleArtUrl` TEXT, " +
+                        "`sort` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `search_hot_new` (`id`, `category`, `animeId`, `title`, `bannerUrl`, `titleArtUrl`, `sort`) " +
+                        "SELECT `id`, `category`, `animeId`, `title`, `coverUrl`, `artUrl`, `sort` FROM `search_hot`",
+                )
+                db.execSQL("DROP TABLE `search_hot`")
+                db.execSQL("ALTER TABLE `search_hot_new` RENAME TO `search_hot`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `anime_credit_new` (" +
+                        "`animeId` TEXT NOT NULL, `kind` TEXT NOT NULL, `id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `subtitle` TEXT, `role` TEXT NOT NULL, `avatarUrl` TEXT, " +
+                        "`position` INTEGER NOT NULL, PRIMARY KEY(`animeId`, `kind`, `id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `anime_credit_new` (`animeId`, `kind`, `id`, `name`, `subtitle`, `role`, `avatarUrl`, `position`) " +
+                        "SELECT `animeId`, `kind`, `id`, `name`, `subtitle`, `role`, `imageUrl`, `position` FROM `anime_credit`",
+                )
+                db.execSQL("DROP TABLE `anime_credit`")
+                db.execSQL("ALTER TABLE `anime_credit_new` RENAME TO `anime_credit`")
             }
         }
     }

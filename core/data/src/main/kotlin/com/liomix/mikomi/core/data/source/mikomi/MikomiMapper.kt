@@ -15,7 +15,7 @@ fun CarouselDto.toCarousel(): Carousel = Carousel(
     id = id,
     animeId = animeId,
     title = title,
-    imageUrl = imageUrl,
+    bannerUrl = this.bannerUrl,
     sort = sort,
 )
 
@@ -30,8 +30,8 @@ fun SearchHotDto.toSearchHot(): SearchHot? {
         category = parsedCategory,
         animeId = animeId,
         title = title,
-        coverUrl = coverUrl,
-        artUrl = artUrl?.takeIf { it.isNotBlank() },
+        bannerUrl = this.bannerUrl,
+        titleArtUrl = titleArtUrl?.takeIf { it.isNotBlank() },
         sort = sort,
     )
 }

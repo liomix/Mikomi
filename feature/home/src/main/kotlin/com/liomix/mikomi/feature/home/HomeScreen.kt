@@ -191,14 +191,14 @@ fun HomeScreen(
     // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码。
     // 按视口末尾滚动窗口只备前方一小段（低优先级），冷启动时不全量解码拖慢首轮滑动。
     val context = LocalContext.current
-    var posterWidthPx by remember { mutableIntStateOf(0) }
-    val prefetched = remember(posterWidthPx) { mutableSetOf<String>() }
+    var coverWidthPx by remember { mutableIntStateOf(0) }
+    val prefetched = remember(coverWidthPx) { mutableSetOf<String>() }
     val coverUrls = remember(state.trending) {
         state.trending.mapNotNull { it.coverUrl ?: it.bannerUrl }
     }
-    LaunchedEffect(gridState, posterWidthPx, coverUrls) {
-        if (posterWidthPx <= 0 || coverUrls.isEmpty()) return@LaunchedEffect
-        val posterHeightPx = (posterWidthPx / AnimeCardDefaults.CoverAspectRatio).roundToInt()
+    LaunchedEffect(gridState, coverWidthPx, coverUrls) {
+        if (coverWidthPx <= 0 || coverUrls.isEmpty()) return@LaunchedEffect
+        val coverHeightPx = (coverWidthPx / AnimeCardDefaults.CoverAspectRatio).roundToInt()
         // 让首屏先组合并发起自己那几张的请求、完成首次布局，再从视口末尾往前备料
         withFrameNanos { }
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -213,8 +213,8 @@ fun HomeScreen(
                 prefetchImages(
                     context = context.applicationContext,
                     models = pending,
-                    widthPx = posterWidthPx,
-                    heightPx = posterHeightPx,
+                    widthPx = coverWidthPx,
+                    heightPx = coverHeightPx,
                 )
             }
     }
@@ -276,7 +276,7 @@ fun HomeScreen(
                     },
                 ) {
                     GridLayout(
-                        columns = GridCells.Adaptive(HomeAniSectionDefaults.MinPosterWidth),
+                        columns = GridCells.Adaptive(HomeAniSectionDefaults.MinCoverWidth),
                         // 下拉时整列（轮播 / 操作栏 / 海报）一起从顶部被拽长；顶栏是浮层不参与
                         modifier = Modifier
                             .fillMaxSize()
@@ -315,14 +315,14 @@ fun HomeScreen(
                         } else {
                             HomeAniSection(
                                 items = state.trending,
-                                // 网格卡片是竖版海报（2:3）：封面形态走默认的 Poster
+                                // 网格卡片是竖版海报（2:3）：封面形态走默认的 Portrait
                                 onAnimeClick = { anime -> onAnimeClick(anime.toPreview()) },
                                 cardModifier = { index ->
                                     // 卡片宽度就是网格列宽：记下来给封面预取算目标尺寸；
                                     // 入场播完后修饰符自动摘掉 graphicsLayer，不常驻图层节点
                                     Modifier
                                         .staggeredReveal(index = index, enter = gridEnter)
-                                        .onSizeChanged { posterWidthPx = it.width }
+                                        .onSizeChanged { coverWidthPx = it.width }
                                 },
                             )
                             if (state.isLoadingMore) {

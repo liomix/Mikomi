@@ -44,7 +44,7 @@ class SearchHotRepositoryImpl @Inject constructor(
                         it.id.isNotBlank() &&
                             it.animeId.isNotBlank() &&
                             it.title.isNotBlank() &&
-                            it.coverUrl.isNotBlank()
+                            it.bannerUrl.isNotBlank()
                     }
                     // 排序权重小的在前，同权按 id 稳定兜底
                     .sortedWith(compareBy<SearchHot>({ it.sort }, { it.id }))

@@ -220,7 +220,7 @@ private fun CreditCard(
             horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
         ) {
             Avatar(
-                model = credit.imageUrl,
+                model = credit.avatarUrl,
                 size = CreditAvatarSize,
                 // 旁边的文字就是它的说明，读屏不重复念
                 contentDescription = null,

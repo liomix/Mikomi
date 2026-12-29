@@ -150,7 +150,7 @@ private fun CreditInfoTab(
     // 中文名优先作主标题（与列表卡片一致），原名不同时放到第二行；资料没回来前用卡片上的名字
     val primaryName = detail?.localizedName ?: detail?.name ?: credit.name
     val secondaryName = detail?.name?.takeIf { it.isNotBlank() && it != primaryName }
-    val imageUrl = detail?.imageUrl ?: credit.imageUrl
+    val avatarUrl = detail?.avatarUrl ?: credit.avatarUrl
 
     Column(
         modifier = modifier
@@ -169,7 +169,7 @@ private fun CreditInfoTab(
             horizontalArrangement = Arrangement.spacedBy(Theme.spacing.lg),
         ) {
             CreditPortrait(
-                url = imageUrl,
+                url = avatarUrl,
                 contentDescription = primaryName,
             )
             Column(

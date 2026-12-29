@@ -1,5 +1,6 @@
 package com.liomix.mikomi.core.network.mikomi.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,7 +24,8 @@ data class CarouselDto(
     val id: String = "",
     val animeId: String = "",
     val title: String = "",
-    val imageUrl: String = "",
+    @SerialName("imageUrl")
+    val bannerUrl: String = "",
     val sort: Int = 0,
     val startsAt: String? = null,
     val endsAt: String? = null,

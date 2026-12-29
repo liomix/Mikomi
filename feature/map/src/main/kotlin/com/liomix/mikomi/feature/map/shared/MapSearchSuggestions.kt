@@ -188,7 +188,7 @@ private fun SuggestionRow(hit: MapSearchHit, onClick: () -> Unit) {
 @Composable
 private fun Thumbnail(hit: MapSearchHit) {
     val shape = RoundedCornerShape(Theme.spacing.sm)
-    if (hit.isCity || hit.cover.isBlank()) {
+    if (hit.isCity || hit.coverUrl.isBlank()) {
         Box(
             modifier = Modifier
                 .size(ThumbSize)
@@ -205,7 +205,7 @@ private fun Thumbnail(hit: MapSearchHit) {
         }
     } else {
         Image(
-            model = hit.cover,
+            model = hit.coverUrl,
             contentDescription = null,
             modifier = Modifier
                 .size(ThumbSize)

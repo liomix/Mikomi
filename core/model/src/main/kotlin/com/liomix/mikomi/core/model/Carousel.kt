@@ -10,6 +10,6 @@ data class Carousel(
     val id: String,
     val animeId: String,
     val title: String,
-    val imageUrl: String,
+    val bannerUrl: String,
     val sort: Int = 0,
 )

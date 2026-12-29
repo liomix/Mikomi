@@ -81,7 +81,7 @@ fun SubjectCharacterDto.toCredit(): AnimeCredit = AnimeCredit(
     name = name,
     subtitle = actors.firstOrNull()?.name?.takeIf { it.isNotBlank() },
     role = relation,
-    imageUrl = images?.best?.takeIf { it.isNotBlank() },
+    avatarUrl = images?.best?.takeIf { it.isNotBlank() },
 )
 
 /**
@@ -108,7 +108,7 @@ fun StaffAssignmentDto.toCredit(): AnimeCredit? {
         name = displayName,
         subtitle = person.name.takeIf { it.isNotBlank() && it != displayName },
         role = position,
-        imageUrl = person.images?.best?.takeIf { it.isNotBlank() },
+        avatarUrl = person.images?.best?.takeIf { it.isNotBlank() },
     )
 }
 
@@ -123,7 +123,7 @@ fun CreditDetailDto.toCreditDetail(): CreditDetail {
         id = id.toString(),
         name = primaryName,
         localizedName = chinese.takeIf { it.isNotBlank() && it != primaryName },
-        imageUrl = images?.best?.takeIf { it.isNotBlank() },
+        avatarUrl = images?.best?.takeIf { it.isNotBlank() },
         info = info?.trim()?.takeIf { it.isNotBlank() },
         summary = summary?.trim()?.takeIf { it.isNotBlank() },
     )

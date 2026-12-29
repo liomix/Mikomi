@@ -79,7 +79,7 @@ private val HotTabBarCornerRadius = 8.dp
 private const val HotSkeletonCount = 2
 
 /** 艺术字可见高度占卡片高度的比例（360dp 基准下 44dp / 116dp），卡片放大时同步等比放大 */
-private const val HotArtHeightFraction = 44f / 116f
+private const val HotTitleArtHeightFraction = 44f / 116f
 
 /**
  * **远程艺术字规格**（Mikomi-Res `search_hot.json` 的 `artUrl`）：透明底 PNG，约 800×310 画布；
@@ -89,13 +89,13 @@ private const val HotArtHeightFraction = 44f / 116f
 /**
  * 搜索页热搜区：标题行（左「Mikomi热搜」，右「日漫 / 国漫」方形 TabBar）+ 宽幅热搜卡片。
  * 数据来自 Mikomi-Res 远程 `search-hot/search_hot.json`（经 SearchHotRepository 缓存到 Room），
- * 封面与艺术字都是远程素材，规格见 [HotCardAspectRatio] 与 [HotArtHeightFraction]。
+ * 封面与艺术字都是远程素材，规格见 [HotCardAspectRatio] 与 [HotTitleArtHeightFraction]。
  *
  * 卡片尺寸按 [HotCardAspectRatio] 走，宽度随内容区、高度等比（平板单列不拉长不变形）。
  * 卡片从下到上：
  * 1. 清晰封面整张铺满（素材按同一比例出图）；
- * 2. 顶层放透明底标题艺术字（[SearchHot.artUrl]），裁掉透明留白后垂直居中、左缘对齐；
- *    艺术字高度按卡片高度的 [HotArtHeightFraction] 等比，随卡片放大；没有艺术字时退回标题大字兜底。
+ * 2. 顶层放透明底标题艺术字（[SearchHot.titleArtUrl]），裁掉透明留白后垂直居中、左缘对齐；
+ *    艺术字高度按卡片高度的 [HotTitleArtHeightFraction] 等比，随卡片放大；没有艺术字时退回标题大字兜底。
  *
  * 只负责呈现与点击；分类切换由调用方持有（[selectedCategory] / [onCategorySelect]），
  * 数据获取与缓存归页面 ViewModel 与数据层仓库。
@@ -197,8 +197,8 @@ private fun HotCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    var coverLoaded by rememberSaveable(item.coverUrl) { mutableStateOf(false) }
-    var skeletonVisible by rememberSaveable(item.coverUrl) { mutableStateOf(true) }
+    var coverLoaded by rememberSaveable(item.bannerUrl) { mutableStateOf(false) }
+    var skeletonVisible by rememberSaveable(item.bannerUrl) { mutableStateOf(true) }
     val skeletonAlpha = animateFloatAsState(
         targetValue = if (coverLoaded) 0f else 1f,
         animationSpec = tween(durationMillis = Theme.motion.quickMs),
@@ -206,7 +206,7 @@ private fun HotCard(
         finishedListener = { if (it <= 0f) skeletonVisible = false },
     )
     // 恢复后直接是 0（已加载过）时 finishedListener 不会回调，这里补一次卸载
-    LaunchedEffect(item.coverUrl) {
+    LaunchedEffect(item.bannerUrl) {
         snapshotFlow { skeletonAlpha.value }.first { it <= 0f }
         skeletonVisible = false
     }
@@ -218,7 +218,7 @@ private fun HotCard(
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         // 艺术字可见高度跟卡片高度等比：手机约 44dp，平板单列自动放大
-        val artHeight = maxHeight * HotArtHeightFraction
+        val titleArtHeight = maxHeight * HotTitleArtHeightFraction
         // 封面层（底图）作为共享封面素材：热搜图是宽幅（17:6），
         // 进详情时只共享容器边界、两端内容裁切淡换，不硬缩进竖版封面。
         // 圆角裁切必须挂在共享节点本身上（sharedCoverElement 之后）：进共享元素转场后节点会被提到 overlay，
@@ -237,7 +237,7 @@ private fun HotCard(
             // 静止时不裁切，取景中心无感；转场中节点被压窄成详情封面比例时，用与详情同一份取景中心，
             // 两端裁出同一块画面，交叉淡换才不会有画面左右错位
             Image(
-                model = item.coverUrl,
+                model = item.bannerUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = item.coverCrop.toImageAlignment(),
@@ -259,12 +259,12 @@ private fun HotCard(
         }
         // 标题层：透明底标题艺术字（裁掉透明留白，可见内容左缘统一对齐到卡片内边距）；没有艺术字时用中文名大字兜底。
         // 与封面分开登记为共享标题：它共享自己的边界，不跟着整卡封面一起被裁切
-        val artUrl = item.artUrl
-        if (!artUrl.isNullOrBlank()) {
+        val titleArtUrl = item.titleArtUrl
+        if (!titleArtUrl.isNullOrBlank()) {
             TrimmedImage(
-                model = artUrl,
+                model = titleArtUrl,
                 contentDescription = item.title,
-                height = artHeight,
+                height = titleArtHeight,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)

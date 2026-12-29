@@ -10,14 +10,14 @@ package com.liomix.mikomi.core.model
  * @param name 展示名：制作人员优先中文名，角色就是角色名
  * @param subtitle 副行：角色是第一位配音演员，制作人员是原名（与展示名不同时才有）
  * @param role 角色关系（主角 / 配角 / 客串）或职位（导演 / 原作 / 系列构成……）
- * @param imageUrl 头像图；没有图时为 null，由头像组件走默认图
+ * @param avatarUrl 头像图；没有图时为 null，由头像组件走默认图
  */
 data class AnimeCredit(
     val id: String,
     val name: String,
     val subtitle: String? = null,
     val role: String = "",
-    val imageUrl: String? = null,
+    val avatarUrl: String? = null,
 )
 
 /** 详情页的角色与主创两段；本地还没有缓存时两段都是空列表 */
@@ -50,7 +50,7 @@ data class CreditDetail(
     val id: String,
     val name: String,
     val localizedName: String? = null,
-    val imageUrl: String? = null,
+    val avatarUrl: String? = null,
     val info: String? = null,
     val summary: String? = null,
 )

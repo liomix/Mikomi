@@ -21,6 +21,6 @@ data class AnimeCreditsEntity(
     val name: String,
     val subtitle: String? = null,
     val role: String,
-    val imageUrl: String? = null,
+    val avatarUrl: String? = null,
     val position: Int,
 )

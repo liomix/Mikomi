@@ -11,7 +11,7 @@ fun AnimeCreditsEntity.toAnimeCredit(): AnimeCredit = AnimeCredit(
     name = name,
     subtitle = subtitle,
     role = role,
-    imageUrl = imageUrl,
+    avatarUrl = avatarUrl,
 )
 
 /** 某部番剧的全部缓存行 → 角色 / 主创两段 */
@@ -40,6 +40,6 @@ fun AnimeCredit.toAnimeCreditsEntity(
     name = name,
     subtitle = subtitle,
     role = role,
-    imageUrl = imageUrl,
+    avatarUrl = avatarUrl,
     position = position,
 )

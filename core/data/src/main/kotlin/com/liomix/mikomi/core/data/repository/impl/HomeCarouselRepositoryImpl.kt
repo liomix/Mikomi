@@ -41,7 +41,7 @@ class HomeCarouselRepositoryImpl @Inject constructor(
 
             mikomiSource.getHomeCarousels().map { list ->
                 val cleaned = list
-                    .filter { it.id.isNotBlank() && it.animeId.isNotBlank() && it.imageUrl.isNotBlank() }
+                    .filter { it.id.isNotBlank() && it.animeId.isNotBlank() && it.bannerUrl.isNotBlank() }
                     // 排序权重小的在前，同权按 id 稳定兜底
                     .sortedWith(compareBy<Carousel>({ it.sort }, { it.id }))
                     .distinctBy { it.id }

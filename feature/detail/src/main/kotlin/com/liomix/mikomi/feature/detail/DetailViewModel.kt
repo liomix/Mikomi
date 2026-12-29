@@ -53,9 +53,9 @@ class DetailViewModel @Inject constructor(
     /** 从入口卡片带来的入场素材：详情数据回来前先撑住头部，封面就是共享元素转入的那一张 */
     private val previewAnime: Anime? = route.preview?.toAnime()
     /** 入口条目的共享元素转场归属：只有入口给了才和入口端配对，直接进详情（无预览）为 null */
-    private val previewSharedElementKey: String? = route.preview?.sharedElementKey
+    private val sharedElementKey: String? = route.preview?.sharedElementKey
     /** 入场封面的取景中心：跟着入口声明的图片尺寸走，无预览时居中 */
-    private val previewCrop = route.preview?.coverCrop ?: CoverCrop.Center
+    private val coverCrop = route.preview?.coverCrop ?: CoverCrop.Center
 
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
@@ -107,9 +107,9 @@ class DetailViewModel @Inject constructor(
             // 有缓存或入场已知信息时 isLoading 恒为 false：刷新失败也不遮住已经可读的头部
             isLoading = shown == null && loading,
             isFactsLoading = anime == null && loading,
-            previewCoverShape = route.previewCoverShape,
-            previewSharedElementKey = previewSharedElementKey,
-            previewCrop = previewCrop,
+            coverShape = route.coverShape,
+            sharedElementKey = sharedElementKey,
+            coverCrop = coverCrop,
             credits = credits,
             // 空内容且还没成功加载过才显示骨架；失败后交给错误态，有缓存直接展示旧值
             isCreditsLoading = credits.isEmpty &&
@@ -129,9 +129,9 @@ class DetailViewModel @Inject constructor(
             anime = previewAnime,
             isLoading = previewAnime == null,
             isFactsLoading = previewAnime != null,
-            previewCoverShape = route.previewCoverShape,
-            previewSharedElementKey = previewSharedElementKey,
-            previewCrop = previewCrop,
+            coverShape = route.coverShape,
+            sharedElementKey = sharedElementKey,
+            coverCrop = coverCrop,
         ),
     )
 

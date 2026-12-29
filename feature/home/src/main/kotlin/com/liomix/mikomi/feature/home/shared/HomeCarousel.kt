@@ -125,7 +125,7 @@ private const val AutoScrollMillis = 620
  * 宽度铺满父容器（出血到屏幕两侧由调用方用布局偏移处理），高度等比；
  * 平板单列时等比放大，封面素材与区域比例始终一致、不裁切。
  *
- * @param items 轮播项，图取 [Carousel.imageUrl]，标题取 [Carousel.title]
+ * @param items 轮播项，图取 [Carousel.bannerUrl]，标题取 [Carousel.title]
  * @param onAnimeClick 点了某张图，回调这张轮播项（[Carousel]）
  * @param autoPlay 当前是否允许自动翻页：滚出屏幕后由页面置 false，省掉不可见的切图与解码
  * @param showTitle 是否在图上显示标题（对应设置里的「隐藏标题」取反）；隐藏时仍由图片承担读屏描述
@@ -172,8 +172,8 @@ fun HomeCarousel(
                     )
 
                     // 当前页远程图已成功载入 → 立刻粉碎盖在上面的默认图
-                    val currentUrl = items[pagerState.currentPage.mod(items.size)].imageUrl
-                    val currentReady = currentUrl in loadedUrls.value
+                    val bannerUrl = items[pagerState.currentPage.mod(items.size)].bannerUrl
+                    val currentReady = bannerUrl in loadedUrls.value
                     LaunchedEffect(revealed, currentReady) {
                         if (!revealed && currentReady) {
                             shatterState.shatter()
@@ -227,8 +227,8 @@ fun HomeCarousel(
                             // 在别的页面转场时把轮播图画到插值位置闪一下
                             sharedElementKey = if (page == pagerState.currentPage) carousel.sharedElementKey else null,
                             onLoaded = {
-                                val url = carousel.imageUrl
-                                if (url !in loadedUrls.value) loadedUrls.value = loadedUrls.value + url
+                                val bannerUrl = carousel.bannerUrl
+                                if (bannerUrl !in loadedUrls.value) loadedUrls.value = loadedUrls.value + bannerUrl
                             },
                             onClick = { onAnimeClick(carousel) },
                             // 整页自身不缩放不淡出：两页贴边交接，不留底色缝
@@ -334,7 +334,7 @@ private fun CarouselItem(
                 .clipToBounds(),
         ) {
             Image(
-                model = carousel.imageUrl,
+                model = carousel.bannerUrl,
                 // 标题显示时由下面的文字朗读；隐藏后改由图片承担这份读屏描述
                 contentDescription = if (showTitle) null else carousel.title,
                 contentScale = ContentScale.Crop,

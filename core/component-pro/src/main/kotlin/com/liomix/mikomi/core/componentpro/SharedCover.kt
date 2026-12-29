@@ -60,7 +60,7 @@ fun Modifier.sharedTitleElement(sharedElementKey: String?): Modifier {
  * 封面的共享元素转场注册口：入口端与详情端都调它，只声明「这个入口的这张封面是什么形态」，
  * 具体怎么变由这里按几何统一定：
  *
- * - [CoverShape.Poster]：两端同构（2:3 海报 → 2:3 详情封面），共享元素整块随边界等比缩放，
+ * - [CoverShape.Portrait]：两端同构（2:3 海报 → 2:3 详情封面），共享元素整块随边界等比缩放，
  *   任意进度宽高比恒为 2:3，不会变形；
  * - [CoverShape.Wide]：两端异构（宽幅运营图 → 2:3 详情封面），只共享边界、两端内容各自裁切后淡换，
  *   同一张图读起来是取景窗口收窄；节奏取标准页面时长，与页面交叉淡入同步（同搜索胶囊）。
@@ -77,7 +77,7 @@ fun Modifier.sharedCoverElement(
     coverShape: CoverShape,
     shape: Shape,
 ): Modifier = when (coverShape) {
-    CoverShape.Poster -> sharedElementNode(
+    CoverShape.Portrait -> sharedElementNode(
         key = sharedCoverKey(sharedElementKey),
         shape = shape,
     )
@@ -155,11 +155,11 @@ fun SharedCover(
 ) {
     SharedCoverFrame(
         modifier = modifier,
-        coverShape = CoverShape.Poster,
+        coverShape = CoverShape.Portrait,
         sharedElementKey = sharedElementKey,
     ) {
         Image(
-            model = anime.coverImageUrl,
+            model = anime.coverUrl ?: anime.bannerUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -181,7 +181,7 @@ fun SharedCover(
     modifier: Modifier = Modifier,
     painter: Painter,
     alignment: Alignment = Alignment.Center,
-    coverShape: CoverShape = CoverShape.Poster,
+    coverShape: CoverShape = CoverShape.Portrait,
     sharedElementKey: String? = anime.sharedElementKey,
 ) {
     SharedCoverFrame(
@@ -241,9 +241,3 @@ private fun SharedCoverFrame(
 fun CoverCrop.toImageAlignment(): Alignment =
     BiasAlignment(horizontalBias = horizontal * 2f - 1f, verticalBias = 0f)
 
-/**
- * 入场封面与详情头部背景共用的一张图：优先 coverUrl（首页卡片已加载并落盘），
- * 缺失才退回横幅图。同一份来源，详情头部不用再等另一张未缓存的图。
- */
-val Anime.coverImageUrl: String?
-    get() = coverUrl ?: bannerUrl

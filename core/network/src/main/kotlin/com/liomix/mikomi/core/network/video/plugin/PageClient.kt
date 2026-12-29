@@ -5,8 +5,10 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * 页面 `fetchPage` 收到非 2xx 状态码时抛出。数据层据此把失败归为 HttpError 而不是 NetworkError。
@@ -66,6 +68,30 @@ class PageClient(baseClient: OkHttpClient) {
             response.body.string()
         }
     }
+
+    /**
+     * POST 一个 JSON 请求并返回响应体字符串（站点解析接口用）；非 2xx 抛 [HttpStatusException]，网络错误抛 [IOException]。
+     *
+     * 请求头由调用方传入（UA / Referer 等），这里只兜底补 JSON 的 `Content-Type`，不自行加 Referer。
+     */
+    suspend fun postJson(url: String, json: String, headers: Map<String, String>): String =
+        withContext(Dispatchers.IO) {
+            val requestHeaders = buildMap {
+                if (headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
+                    put("Content-Type", JSON_CONTENT_TYPE)
+                }
+                putAll(headers)
+            }
+            val httpRequest = Request.Builder()
+                .url(url)
+                .apply { requestHeaders.forEach { (name, value) -> header(name, value) } }
+                .post(json.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            pageClient.newCall(httpRequest).execute().use { response ->
+                if (!response.isSuccessful) throw HttpStatusException(response.code, url)
+                response.body.string()
+            }
+        }
 
     /**
      * 探一次流地址：带 `Range` 只读开头 2KB，不为了验证下载整部片子。
@@ -179,5 +205,7 @@ class PageClient(baseClient: OkHttpClient) {
         const val FAST_MS = 300L
         const val PROBE_BYTES = 2048
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
+        const val JSON_CONTENT_TYPE = "application/json"
+        val JSON_MEDIA_TYPE = JSON_CONTENT_TYPE.toMediaType()
     }
 }

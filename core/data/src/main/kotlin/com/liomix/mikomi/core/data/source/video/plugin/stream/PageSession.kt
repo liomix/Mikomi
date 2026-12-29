@@ -62,6 +62,23 @@ class PageSession internal constructor(
     }
 
     /**
+     * POST 一个 JSON 解析请求（如站点播放脚本的 `/api/parse`）：失败口径与 [html] 一致，
+     * 非 2xx → HttpError，网络错误 → NetworkError。不进页面缓存（解析结果带时效）。
+     */
+    suspend fun postJson(url: String, json: String, referer: String? = baseReferer): String {
+        val requestHeaders = PlaybackHeaders.page(userAgent, referer)
+        return try {
+            pageClient.postJson(url, json, requestHeaders)
+        } catch (e: HttpStatusException) {
+            throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
+        } catch (e: IOException) {
+            throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
+        } catch (e: IllegalArgumentException) {
+            throw VideoSourceException(VideoFailureReason.RuleBroken, url, e)
+        }
+    }
+
+    /**
      * 探一次流地址：经 PageClient 取回原始回包，再由 StreamValidator 判类型 / 组装。
      * 失败抛 VideoSourceException（StreamUnreachable 等），由调用方决定换候选还是继续下一步。
      */

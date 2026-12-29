@@ -49,8 +49,9 @@ data class EnterRhythm(
  *   详情用 `EnterStart.Immediately` 与共享封面飞行同窗（`coverEnterMs`）；
  * - **L3 页内标签切换**（`core:component-pro` 的 `TabPager`）：同一页里切标签时内容区跟随指示器的
  *   连续位置做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，不另开时钟、不重播 L2；
- * - **横向：共享元素飞行**（`SharedFlightLayout` / `SharedFlightHost`）：跨页配对封面 / 标题与搜索胶囊，
- *   由入口条目发 `flightKey`；它决定 L1 的 Cover 语义，并与 L2 详情窗口对齐；
+ * - **横向：共享元素飞行**（`SharedFlightLayout` / `SharedFlightHost`）：按飞行族声明的配对 —
+ *   海报网格族（首页 / 搜索结果 / 收藏区 / 收藏页）彼此及与详情、搜索胶囊族、宽幅封面源与详情；
+ *   进详情放大用 `coverEnterMs`，返回与同层联动一律 `standardMs`；决定 L1 的 Cover 语义；
  * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；日夜擦除（独立特效）：`revealMs` / `revealEasing`。
  * 原则：同一时刻只做一次主入场；跨页与组件内时长曲线都从这里取值，新场景第二次出现再提炼令牌。
  */

@@ -87,12 +87,15 @@ fun SharedFlightLayout(
  * 单个页面的共享飞行作用域：在导航目标的 `composable` 里包住页面，
  * 把该页的 `animatedVisibilityScope` 交给共享转场，它才知道这一页何时进场 / 退场。
  *
- * 默认边界曲线沿用封面飞入的节奏：目标更宽（展开 / 放大）走 `coverEnterMs`，
- * 缩回 / 收回走标准页面时长。Search 这类不需要那么长的共享飞行可在调用处显式传 `boundsTransform`。
+ * 边界节奏按页面角色统一（不再看两边宽度猜）：
+ * - [coverEntry] = true 只给封面落点页（详情）：放大进入按 `coverEnterMs`，与详情区块入场同窗；
+ * - 其余页面（来源页、返回、同层卡片联动）一律 `standardMs`，同一对页面不会因列宽差异忽快忽慢。
+ * Search 这类需要更短节奏的可在调用处显式传 `boundsTransform`（搜索胶囊本身已有自己的标准节奏）。
  */
 @Composable
 fun SharedFlightHost(
     animatedVisibilityScope: AnimatedVisibilityScope,
+    coverEntry: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val shared = LocalSharedTransitionScope.current
@@ -101,14 +104,14 @@ fun SharedFlightHost(
         return
     }
     val motion = Theme.motion
-    val scope = remember(shared, animatedVisibilityScope, motion) {
+    val scope = remember(shared, animatedVisibilityScope, motion, coverEntry) {
         SharedFlightScope(
             shared = shared,
             visibility = animatedVisibilityScope,
             defaultBoundsTransform = BoundsTransform { initialBounds, targetBounds ->
-                val expanding = targetBounds.width > initialBounds.width
+                val expandingIntoCover = coverEntry && targetBounds.width > initialBounds.width
                 tween(
-                    durationMillis = if (expanding) motion.coverEnterMs else motion.standardMs,
+                    durationMillis = if (expandingIntoCover) motion.coverEnterMs else motion.standardMs,
                     easing = motion.enterEasing,
                 )
             },

@@ -63,7 +63,11 @@ data class AnimePreview(
     )
 }
 
-/** 竖版海报卡的归属：按所在列表的番剧 id（同屏网格按 id 去重） */
+/**
+ * 竖版海报卡的归属：按所在列表的番剧 id（同屏网格按 id 去重）。
+ * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页同属「海报网格飞行族」，共用这把 key；
+ * 哪些路由配对可飞统一由 app 的 `PageTransitions` 声明，这里只负责条目身份。
+ */
 fun posterFlightKey(animeId: String) = "poster:$animeId"
 
 /** 轮播条目的归属：按轮播运营条目自己的 id（同一番剧换图再上线是不同条目） */

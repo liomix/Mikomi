@@ -15,12 +15,15 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Immutable
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.feature.detail.DetailRoute
 import com.liomix.mikomi.feature.home.HomeRoute
 import com.liomix.mikomi.feature.player.PlayerRoute
+import com.liomix.mikomi.feature.profile.ProfileCollectRoute
+import com.liomix.mikomi.feature.profile.ProfileRoute
 import com.liomix.mikomi.feature.search.SearchRoute
 import com.liomix.mikomi.feature.search.SearchResultRoute
 
@@ -29,13 +32,18 @@ import com.liomix.mikomi.feature.search.SearchResultRoute
  *
  * - [Push]：一级页 → 二级页、二级页之间（有层级关系）—— 带方向的轻推入/推出；
  * - [Tab]：一级页之间（平级）—— 只交叉淡入淡出，不带方向位移；
- * - [Cover]：任一封面入口（首页 / 搜索结果 ⇄ 详情，封面飞）或首页 ⇄ 搜索页（搜索框飞）——
+ * - [Cover]：共享元素配对页 —— 任一封面入口（首页 / 搜索结果 / 个人页收藏区 / 收藏完整页 ⇄ 详情，封面飞）、
+ *   首页 ⇄ 搜索页（搜索框飞）、个人页收藏预览 ⇄ 完整收藏页（同一批海报卡片飞行展开）；
  *   共享元素自己飞，页面本体只交叉淡入淡出，不抢共享元素的运动方向；
  * - [Stage]：详情页 ⇄ 播放页 —— 播放页像舞台从下方升起盖在详情之上，详情原地淡出微退；
  *   返回时播放页下沉退回、详情原地淡入归位；
  * - [Fade]：设置里选了「淡入淡出」时，所有切换统一走纯淡入淡出。
  */
-private enum class PageTransitionKind { Push, Tab, Cover, Stage, Fade }
+    /**
+     * 共享元素配对页（与哪一页共享由飞行族决定，见 [isSharedFlightPair]）：
+     * 共享元素自己飞，页面本体只交叉淡入淡出，不抢共享元素的运动方向。
+     */
+    private enum class PageTransitionKind { Push, Tab, Cover, Stage, Fade }
 
 /**
  * 默认页面转场系统：全 App 唯一一处配置（挂在 `NavHost` 上），页面自己不写任何转场。
@@ -124,19 +132,53 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
         const val StageExitScale = 0.98f
     }
 
-    /** 封面 / 搜索框的共享飞行对：首页与搜索、搜索结果 ⇄ 详情（封面飞），首页 ⇄ 搜索（搜索框飞） */
-    private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedFlightPair(): Boolean {
-        val fromHome = initialState.destination.hasRoute<HomeRoute>()
-        val toHome = targetState.destination.hasRoute<HomeRoute>()
-        val fromDetail = initialState.destination.hasRoute<DetailRoute>()
-        val toDetail = targetState.destination.hasRoute<DetailRoute>()
-        val fromSearch = initialState.destination.hasRoute<SearchRoute>()
-        val toSearch = targetState.destination.hasRoute<SearchRoute>()
-        val fromSearchResult = initialState.destination.hasRoute<SearchResultRoute>()
-        val toSearchResult = targetState.destination.hasRoute<SearchResultRoute>()
-        return (fromHome && (toDetail || toSearch)) ||
-            ((fromDetail || fromSearch) && toHome) ||
-            ((fromSearch || fromSearchResult) && toDetail) ||
-            (fromDetail && (toSearch || toSearchResult))
-    }
+/**
+ * 共享飞行配对规则（唯一声明处）：
+ *
+ * 页面只声明自己属于哪个「飞行面」，配对矩阵统一在这里判：
+ * - **海报网格族**（首页动漫区、搜索结果、个人页收藏区、收藏完整页）彼此之间以及与详情之间可飞；
+ *   同族之间是卡片同层展开 / 收起（如 首页 ⇄ 个人页收藏 tab）；
+ * - **宽幅封面源**（搜索页热搜卡片）⇄ 详情可飞；
+ * - **搜索胶囊族**（首页搜索入口、搜索页顶栏、搜索结果顶栏）彼此可飞；
+ * - 其余路由组合一律不配对。
+ *
+ * 配对命中后页面本体走 [PageTransitionKind.Cover] 纯交叉淡化，共享元素自己飞；
+ * 进入详情时详情页的 `SharedFlightHost(coverEntry = true)` 负责展开时长 `coverEnterMs`，
+ * 返回与同层飞行都是 `standardMs`（见 `SharedFlightHost`）。
+ */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedFlightPair(): Boolean {
+    val from = initialState.destination
+    val to = targetState.destination
+    val fromDetail = from.hasRoute<DetailRoute>()
+    val toDetail = to.hasRoute<DetailRoute>()
+
+    // 海报网格族：彼此同层配对；与详情互为展开 / 收回配对
+    val fromPoster = from.isPosterGridSurface()
+    val toPoster = to.isPosterGridSurface()
+    val posterPair = (fromPoster && toPoster) ||
+        (fromPoster && toDetail) ||
+        (fromDetail && toPoster)
+
+    // 宽幅封面源 ⇄ 详情（热搜卡片；轮播在首页，已由海报网格族覆盖）
+    val widePair = (from.hasRoute<SearchRoute>() && toDetail) ||
+        (fromDetail && to.hasRoute<SearchRoute>())
+
+    // 搜索胶囊族：首页入口 / 搜索页 / 搜索结果页共用同一枚胶囊 key
+    val pillPair = from.isSearchPillSurface() && to.isSearchPillSurface()
+
+    return posterPair || widePair || pillPair
+}
+
+/** 海报网格飞行面：这些路由里的 `AnimeCard` 共用 `poster:<id>` key */
+private fun NavDestination.isPosterGridSurface(): Boolean =
+    hasRoute<HomeRoute>() ||
+        hasRoute<SearchResultRoute>() ||
+        hasRoute<ProfileRoute>() ||
+        hasRoute<ProfileCollectRoute>()
+
+/** 搜索胶囊飞行面：这些路由里的搜索框共用同一枚胶囊 key */
+private fun NavDestination.isSearchPillSurface(): Boolean =
+    hasRoute<HomeRoute>() ||
+        hasRoute<SearchRoute>() ||
+        hasRoute<SearchResultRoute>()
 }

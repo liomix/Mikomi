@@ -23,11 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.AlertDialog
-import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
@@ -35,9 +32,10 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.componentpro.DeleteDialog
+import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.model.WatchHistory
-import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
@@ -73,12 +71,8 @@ internal fun HistoryContent(
     // 读数中：等真实历史到位，不闪「暂无历史」
     if (items == null) return
     val toast = LocalToastState.current
-    val haptic = rememberHaptic()
+    val delete = rememberDeleteState()
     var sort by rememberSaveable { mutableStateOf(HistorySort.RecentFirst) }
-    // 删除确认弹窗：目标保留到下次长按，退场动画期间标题不能先空掉
-    var deleteTarget by remember { mutableStateOf<WatchHistory?>(null) }
-    var deleteVisible by remember { mutableStateOf(false) }
-    var deleteAnchor by remember { mutableStateOf(Offset.Unspecified) }
     val ordered = remember(items, sort) {
         when (sort) {
             HistorySort.RecentFirst -> items.sortedByDescending { it.updatedAtEpochMs }
@@ -120,16 +114,24 @@ internal fun HistoryContent(
                             .weight(1f),
                     ) {
                         itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
-                            WatchHistoryRow(
-                                item = item,
-                                onClick = { onItemClick(item) },
-                                onLongClick = { windowOffset ->
-                                    haptic(HapticToken.LongPress)
-                                    deleteTarget = item
-                                    deleteAnchor = windowOffset
-                                    deleteVisible = true
-                                },
-                            )
+                            DeleteTarget(
+                                state = delete,
+                                id = item.animeId,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                WatchHistoryRow(
+                                    item = item,
+                                    onClick = { onItemClick(item) },
+                                    onLongClick = { windowOffset ->
+                                        delete.requestSingle(
+                                            id = item.animeId,
+                                            title = "你确定要删除「${item.animeTitle}」吗？",
+                                            anchor = windowOffset,
+                                            onDeleted = { onDeleteHistory(item.animeId) },
+                                        )
+                                    },
+                                )
+                            }
                             if (index < ordered.lastIndex) {
                                 HorizontalDivider(
                                     thickness = Theme.dimension.hairline,
@@ -142,22 +144,7 @@ internal fun HistoryContent(
                 }
             }
         }
-        deleteTarget?.let { target ->
-            AlertDialog(
-                visible = deleteVisible,
-                type = AlertType.Error,
-                title = "你确定要删除「${target.animeTitle}」吗？",
-                anchor = deleteAnchor,
-                onDismissRequest = { deleteVisible = false },
-                confirmText = "删除",
-                onConfirm = {
-                    deleteVisible = false
-                    onDeleteHistory(target.animeId)
-                },
-                dismissText = "取消",
-                onDismissAction = { deleteVisible = false },
-            )
-        }
+        DeleteDialog(state = delete)
     }
 }
 

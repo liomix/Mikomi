@@ -31,8 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.AlertDialog
-import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
@@ -40,11 +38,13 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.componentpro.DeleteDialog
+import com.liomix.mikomi.core.componentpro.DeleteState
+import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.WatchHistory
-import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.profile.ProfileViewModel
@@ -88,16 +88,9 @@ fun ProfileHistoryScreen(
     val items = loadedItems.orEmpty()
     val loaded = loadedItems != null
     val toast = LocalToastState.current
-    val haptic = rememberHaptic()
+    val delete = rememberDeleteState()
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    // 确认弹窗文案里的条数单独留存：点「删除」清空选中后退场动画期间标题不能跳成 0
-    var deleteCount by remember { mutableStateOf(0) }
-    // 长按单条删除：目标与指尖坐标保留到下次长按，锚定弹窗关闭动画期间不跳位
-    var longPressTarget by remember { mutableStateOf<WatchHistory?>(null) }
-    var longPressVisible by remember { mutableStateOf(false) }
-    var longPressAnchor by remember { mutableStateOf(Offset.Unspecified) }
 
     // 列表变化（如别处删掉了某条）后修剪选中集合；全部删空时退出多选
     LaunchedEffect(loaded, items) {
@@ -153,8 +146,17 @@ fun ProfileHistoryScreen(
                                 selecting = true
                                 selected = emptySet()
                             } else if (selected.isNotEmpty()) {
-                                deleteCount = selected.size
-                                confirmDelete = true
+                                val ids = selected.toList()
+                                delete.requestBatch(
+                                    ids = ids,
+                                    title = "确定删除选中的 ${ids.size} 条历史吗？",
+                                    onDeleted = {
+                                        selected = emptySet()
+                                        selecting = false
+                                        viewModel.removeHistory(ids)
+                                        toast.show("已删除 ${ids.size} 条历史")
+                                    },
+                                )
                             }
                         },
                         enabled = !selecting || selected.isNotEmpty(),
@@ -195,6 +197,7 @@ fun ProfileHistoryScreen(
             groups.forEach { group ->
                 HistoryGroupSection(
                     group = group,
+                    delete = delete,
                     selecting = selecting,
                     selected = selected,
                     onItemClick = { item ->
@@ -209,55 +212,24 @@ fun ProfileHistoryScreen(
                         }
                     },
                     onItemLongClick = { item, windowOffset ->
-                        haptic(HapticToken.LongPress)
-                        longPressTarget = item
-                        longPressAnchor = windowOffset
-                        longPressVisible = true
+                        delete.requestSingle(
+                            id = item.animeId,
+                            title = "你确定要删除「${item.animeTitle}」吗？",
+                            anchor = windowOffset,
+                            onDeleted = { viewModel.removeHistory(listOf(item.animeId)) },
+                        )
                     },
                 )
             }
         }
     }
-
-    AlertDialog(
-        visible = confirmDelete,
-        type = AlertType.Error,
-        title = "确定删除选中的 $deleteCount 条历史吗？",
-        onDismissRequest = { confirmDelete = false },
-        confirmText = "删除",
-        onConfirm = {
-            confirmDelete = false
-            val ids = selected.toList()
-            selected = emptySet()
-            selecting = false
-            viewModel.removeHistory(ids)
-            toast.show("已删除 ${ids.size} 条历史")
-        },
-        dismissText = "取消",
-        onDismissAction = { confirmDelete = false },
-    )
-
-    longPressTarget?.let { target ->
-        AlertDialog(
-            visible = longPressVisible,
-            type = AlertType.Error,
-            title = "你确定要删除「${target.animeTitle}」吗？",
-            anchor = longPressAnchor,
-            onDismissRequest = { longPressVisible = false },
-            confirmText = "删除",
-            onConfirm = {
-                longPressVisible = false
-                viewModel.removeHistory(listOf(target.animeId))
-            },
-            dismissText = "取消",
-            onDismissAction = { longPressVisible = false },
-        )
-    }
+    DeleteDialog(state = delete)
 }
 
 @Composable
 private fun HistoryGroupSection(
     group: HistoryDayGroup,
+    delete: DeleteState,
     selecting: Boolean,
     selected: Set<String>,
     onItemClick: (WatchHistory) -> Unit,
@@ -292,12 +264,18 @@ private fun HistoryGroupSection(
             contentPadding = PaddingValues(0.dp),
         ) {
             group.items.forEachIndexed { index, item ->
-                WatchHistoryRow(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = { windowOffset -> onItemLongClick(item, windowOffset) },
-                    selected = if (selecting) item.animeId in selected else null,
-                )
+                DeleteTarget(
+                    state = delete,
+                    id = item.animeId,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    WatchHistoryRow(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongClick = { windowOffset -> onItemLongClick(item, windowOffset) },
+                        selected = if (selecting) item.animeId in selected else null,
+                    )
+                }
                 if (index < group.items.lastIndex) {
                     HorizontalDivider(
                         thickness = Theme.dimension.hairline,

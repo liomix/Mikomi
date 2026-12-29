@@ -21,11 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.liomix.mikomi.core.component.AlertDialog
-import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
@@ -33,13 +30,14 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.AnimeCard
+import com.liomix.mikomi.core.componentpro.DeleteDialog
+import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.toPreview
-import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
@@ -80,11 +78,8 @@ internal fun CollectContent(
     // 读数中：不画任何内容，等真实收藏到位（共享元素也能直接落到卡片上）
     if (items == null) return
     val toast = LocalToastState.current
-    val haptic = rememberHaptic()
+    val delete = rememberDeleteState()
     var sort by rememberSaveable { mutableStateOf(CollectSort.RecentFirst) }
-    var removeTarget by remember { mutableStateOf<Anime?>(null) }
-    var removeVisible by remember { mutableStateOf(false) }
-    var removeAnchor by remember { mutableStateOf(Offset.Unspecified) }
     val ordered = remember(items, sort) {
         when (sort) {
             CollectSort.RecentFirst -> items
@@ -136,39 +131,36 @@ internal fun CollectContent(
                     verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
                 ) {
                     items(ordered, key = { it.id }) { anime ->
-                        AnimeCard(
-                            anime = anime,
-                            onClick = { onAnimeClick(anime.toPreview()) },
-                            onLongClick = { windowOffset ->
-                                haptic(HapticToken.LongPress)
-                                removeTarget = anime
-                                removeAnchor = windowOffset
-                                removeVisible = true
-                            },
-                        )
+                        DeleteTarget(
+                            state = delete,
+                            id = anime.id,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            AnimeCard(
+                                anime = anime,
+                                onClick = { onAnimeClick(anime.toPreview()) },
+                                onLongClick = { windowOffset ->
+                                    delete.requestSingle(
+                                        id = anime.id,
+                                        title = "确定取消收藏「${anime.title}」吗？",
+                                        anchor = windowOffset,
+                                        confirmText = "取消收藏",
+                                        onDeleted = {
+                                            onRemoveCollected(anime.id)
+                                            toast.show("已取消收藏「${anime.title}」")
+                                        },
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    removeTarget?.let { target ->
-        AlertDialog(
-            visible = removeVisible,
-            type = AlertType.Error,
-            title = "确定取消收藏「${target.title}」吗？",
-            anchor = removeAnchor,
-            onDismissRequest = { removeVisible = false },
-            confirmText = "取消收藏",
-            onConfirm = {
-                removeVisible = false
-                onRemoveCollected(target.id)
-                toast.show("已取消收藏「${target.title}」")
-            },
-            dismissText = "取消",
-            onDismissAction = { removeVisible = false },
-        )
-    }
+    DeleteDialog(state = delete)
 }
 
 @Composable

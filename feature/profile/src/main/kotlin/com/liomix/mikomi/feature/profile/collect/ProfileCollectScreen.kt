@@ -35,8 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.AlertDialog
-import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.Container
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
@@ -44,15 +42,16 @@ import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.AnimeCard
+import com.liomix.mikomi.core.componentpro.DeleteDialog
+import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.toPreview
-import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.profile.ProfileViewModel
@@ -83,16 +82,9 @@ fun ProfileCollectScreen(
     val items = loadedItems.orEmpty()
     val loaded = loadedItems != null
     val toast = LocalToastState.current
-    val haptic = rememberHaptic()
+    val delete = rememberDeleteState()
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    // 确认弹窗文案里的数量单独留存：点「取消收藏」清空选中后退场动画期间文案不能跳成 0
-    var removeCount by remember { mutableStateOf(0) }
-    // 长按单张海报取消收藏：目标与指尖坐标保留到下次长按，锚定弹窗关闭动画期间不跳位
-    var longPressTarget by remember { mutableStateOf<Anime?>(null) }
-    var longPressVisible by remember { mutableStateOf(false) }
-    var longPressAnchor by remember { mutableStateOf(Offset.Unspecified) }
 
     // 列表变化（如别处取消了收藏）后修剪选中集合；全部空掉时退出多选
     LaunchedEffect(loaded, items) {
@@ -148,8 +140,18 @@ fun ProfileCollectScreen(
                                 selecting = true
                                 selected = emptySet()
                             } else if (selected.isNotEmpty()) {
-                                removeCount = selected.size
-                                confirmRemove = true
+                                val ids = selected.toList()
+                                delete.requestBatch(
+                                    ids = ids,
+                                    title = "确定取消收藏选中的 ${ids.size} 部番剧吗？",
+                                    confirmText = "取消收藏",
+                                    onDeleted = {
+                                        selected = emptySet()
+                                        selecting = false
+                                        viewModel.removeCollected(ids)
+                                        toast.show("已取消收藏 ${ids.size} 部番剧")
+                                    },
+                                )
                             }
                         },
                         enabled = !selecting || selected.isNotEmpty(),
@@ -193,68 +195,45 @@ fun ProfileCollectScreen(
                 verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
             ) {
                 items(items, key = { it.id }) { anime ->
-                    CollectCell(
-                        anime = anime,
-                        selecting = selecting,
-                        selected = anime.id in selected,
-                        onClick = {
-                            if (selecting) {
-                                selected = if (anime.id in selected) {
-                                    selected - anime.id
+                    DeleteTarget(
+                        state = delete,
+                        id = anime.id,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        CollectCell(
+                            anime = anime,
+                            selecting = selecting,
+                            selected = anime.id in selected,
+                            onClick = {
+                                if (selecting) {
+                                    selected = if (anime.id in selected) {
+                                        selected - anime.id
+                                    } else {
+                                        selected + anime.id
+                                    }
                                 } else {
-                                    selected + anime.id
+                                    onCollectClick(anime.toPreview())
                                 }
-                            } else {
-                                onCollectClick(anime.toPreview())
-                            }
-                        },
-                        onLongClick = { windowOffset ->
-                            haptic(HapticToken.LongPress)
-                            longPressTarget = anime
-                            longPressAnchor = windowOffset
-                            longPressVisible = true
-                        },
-                    )
+                            },
+                            onLongClick = { windowOffset ->
+                                delete.requestSingle(
+                                    id = anime.id,
+                                    title = "确定取消收藏「${anime.title}」吗？",
+                                    anchor = windowOffset,
+                                    confirmText = "取消收藏",
+                                    onDeleted = {
+                                        viewModel.removeCollected(listOf(anime.id))
+                                        toast.show("已取消收藏「${anime.title}」")
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
     }
-
-    AlertDialog(
-        visible = confirmRemove,
-        type = AlertType.Error,
-        title = "确定取消收藏选中的 $removeCount 部番剧吗？",
-        onDismissRequest = { confirmRemove = false },
-        confirmText = "取消收藏",
-        onConfirm = {
-            confirmRemove = false
-            val ids = selected.toList()
-            selected = emptySet()
-            selecting = false
-            viewModel.removeCollected(ids)
-            toast.show("已取消收藏 ${ids.size} 部番剧")
-        },
-        dismissText = "取消",
-        onDismissAction = { confirmRemove = false },
-    )
-
-    longPressTarget?.let { target ->
-        AlertDialog(
-            visible = longPressVisible,
-            type = AlertType.Error,
-            title = "确定取消收藏「${target.title}」吗？",
-            anchor = longPressAnchor,
-            onDismissRequest = { longPressVisible = false },
-            confirmText = "取消收藏",
-            onConfirm = {
-                longPressVisible = false
-                viewModel.removeCollected(listOf(target.id))
-                toast.show("已取消收藏「${target.title}」")
-            },
-            dismissText = "取消",
-            onDismissAction = { longPressVisible = false },
-        )
-    }
+    DeleteDialog(state = delete)
 }
 
 /** 海报卡片 + 多选态右上角勾选框；勾选框垫一层表面底色，压在深色封面上仍清晰可辨 */

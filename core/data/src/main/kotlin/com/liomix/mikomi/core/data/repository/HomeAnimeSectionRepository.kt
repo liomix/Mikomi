@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
  * @param items 已按趋势榜顺序排好的条目（来自本地缓存）
  * @param endReached 数据源已经到末页，界面不再触发加载更多
  */
-data class HomeAniFeed(
+data class HomeAnimeFeed(
     val items: List<Anime> = emptyList(),
     val endReached: Boolean = false,
 )
@@ -25,10 +25,10 @@ data class HomeAniFeed(
  *
  * 任意一条失败都保留已有缓存，不把页面清空。
  */
-interface HomeAniSectionRepository {
+interface HomeAnimeSectionRepository {
 
     /** 订阅首页动漫区列表与末页状态（来自本地缓存，顺序与趋势榜一致） */
-    fun observeHomeAnime(): Flow<HomeAniFeed>
+    fun observeHomeAnime(): Flow<HomeAnimeFeed>
 
     /**
      * 取第一页并重置本地缓存与分页游标；[force] 为 true 时忽略 TTL 强制联网。

@@ -60,9 +60,9 @@ import com.liomix.mikomi.feature.home.shared.HomeAction
 import com.liomix.mikomi.feature.home.shared.HomeActionBar
 import com.liomix.mikomi.feature.home.shared.HomeCarousel
 import com.liomix.mikomi.feature.home.shared.HomeCarouselDefaults
-import com.liomix.mikomi.feature.home.shared.HomeAniSection
-import com.liomix.mikomi.feature.home.shared.HomeAniSectionDefaults
-import com.liomix.mikomi.feature.home.shared.HomeAniSectionSkeleton
+import com.liomix.mikomi.feature.home.shared.HomeAnimeSection
+import com.liomix.mikomi.feature.home.shared.HomeAnimeSectionDefaults
+import com.liomix.mikomi.feature.home.shared.HomeAnimeSectionSkeleton
 import com.liomix.mikomi.feature.home.shared.HomeTopBar
 import com.liomix.mikomi.feature.home.shared.HomeTopBarDefaults
 import kotlin.math.roundToInt
@@ -114,7 +114,7 @@ private data class HomeChrome(
 
 /**
  * 首页：整屏页，不走 `BaseLayout`。**所有编排都在这里**：
- * 顶栏浮层、轮播、操作栏、动漫区（`HomeAniSection`）、加载与空态。
+ * 顶栏浮层、轮播、操作栏、动漫区（`HomeAnimeSection`）、加载与空态。
  *
  * 轮播与操作栏是常驻头部：轮播无数据时在原位显示加载动画，高度始终不变；
  * 骨架屏只作用于动漫区那一段，不设空状态，空列表就一直保持加载态。
@@ -276,7 +276,7 @@ fun HomeScreen(
                     },
                 ) {
                     GridLayout(
-                        columns = GridCells.Adaptive(HomeAniSectionDefaults.MinCoverWidth),
+                        columns = GridCells.Adaptive(HomeAnimeSectionDefaults.MinCoverWidth),
                         // 下拉时整列（轮播 / 操作栏 / 海报）一起从顶部被拽长；顶栏是浮层不参与
                         modifier = Modifier
                             .fillMaxSize()
@@ -311,9 +311,9 @@ fun HomeScreen(
                         // 骨架只作用于动漫区：首次无数据或正在刷新（无论下拉还是普通刷新）
                         // 都用骨架占住，不让旧列表冒充这次刷新的结果；刷新完再换成新数据
                         if (state.trending.isEmpty() || refreshState.isRefreshing) {
-                            HomeAniSectionSkeleton()
+                            HomeAnimeSectionSkeleton()
                         } else {
-                            HomeAniSection(
+                            HomeAnimeSection(
                                 items = state.trending,
                                 // 网格卡片是竖版海报（2:3）：封面形态走默认的 Portrait
                                 onAnimeClick = { anime -> onAnimeClick(anime.toPreview()) },

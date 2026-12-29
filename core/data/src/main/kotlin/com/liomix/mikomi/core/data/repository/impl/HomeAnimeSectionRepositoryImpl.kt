@@ -5,8 +5,8 @@ import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.data.cache.CacheArea
 import com.liomix.mikomi.core.data.cache.CachePolicy
 import com.liomix.mikomi.core.data.cache.CacheTimestamps
-import com.liomix.mikomi.core.data.repository.HomeAniFeed
-import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
+import com.liomix.mikomi.core.data.repository.HomeAnimeFeed
+import com.liomix.mikomi.core.data.repository.HomeAnimeSectionRepository
 import com.liomix.mikomi.core.data.source.bangumi.BangumiSource
 import com.liomix.mikomi.core.data.source.local.MikomiLocalSource
 import javax.inject.Inject
@@ -25,17 +25,17 @@ import kotlinx.coroutines.sync.withLock
  *   顺序直接沿用趋势榜返回顺序；不改刷新时间（TTL 只由首屏刷新重置）；
  * - 刷新与加载更多共用同一把锁串行化，进入锁后二次检查状态，避免重复请求与交叉写入。
  */
-class HomeAniSectionRepositoryImpl @Inject constructor(
+class HomeAnimeSectionRepositoryImpl @Inject constructor(
     private val bangumiSource: BangumiSource,
     private val localSource: MikomiLocalSource,
     private val cacheTimestamps: CacheTimestamps,
-) : HomeAniSectionRepository {
+) : HomeAnimeSectionRepository {
 
     private val refreshMutex = Mutex()
 
-    override fun observeHomeAnime(): Flow<HomeAniFeed> =
-        localSource.observeHomeAniSection().map { snapshot ->
-            HomeAniFeed(items = snapshot.items, endReached = snapshot.endReached)
+    override fun observeHomeAnime(): Flow<HomeAnimeFeed> =
+        localSource.observeHomeAnimeSection().map { snapshot ->
+            HomeAnimeFeed(items = snapshot.items, endReached = snapshot.endReached)
         }
 
     override suspend fun refreshHomeAnime(force: Boolean): DataResult<Unit> =
@@ -47,11 +47,11 @@ class HomeAniSectionRepositoryImpl @Inject constructor(
             bangumiSource.getHomeAnime(offset = 0).map { page ->
                 val items = page.items.distinctBy { it.id }
                 // 内容没变就不重写数据库：Room 不会白白再发一轮，页面也就不重组一次
-                val unchanged = localSource.homeAniSectionSnapshot() == items &&
-                    localSource.homeAniSectionNextOffset() == page.nextOffset &&
-                    localSource.homeAniSectionEndReached() == page.endReached
+                val unchanged = localSource.homeAnimeSectionSnapshot() == items &&
+                    localSource.homeAnimeSectionNextOffset() == page.nextOffset &&
+                    localSource.homeAnimeSectionEndReached() == page.endReached
                 if (!unchanged) {
-                    localSource.replaceHomeAniSection(
+                    localSource.replaceHomeAnimeSection(
                         items = items,
                         nextOffset = page.nextOffset,
                         endReached = page.endReached,
@@ -63,19 +63,19 @@ class HomeAniSectionRepositoryImpl @Inject constructor(
 
     override suspend fun loadMoreHomeAnime(): DataResult<Unit> =
         refreshMutex.withLock {
-            if (localSource.homeAniSectionEndReached()) return@withLock DataResult.Success(Unit)
+            if (localSource.homeAnimeSectionEndReached()) return@withLock DataResult.Success(Unit)
 
-            val cached = localSource.homeAniSectionSnapshot()
+            val cached = localSource.homeAnimeSectionSnapshot()
             // 首屏还没拉到时不做分页：交给 refresh 拉第一页并建立游标
             if (cached.isEmpty()) return@withLock DataResult.Success(Unit)
 
-            val offset = localSource.homeAniSectionNextOffset()
+            val offset = localSource.homeAnimeSectionNextOffset()
             bangumiSource.getHomeAnime(offset = offset).map { page ->
                 // 趋势榜翻页期间条目会升降位，按 id 去重、先到先留，保持服务端顺序
                 val seenIds = cached.mapTo(HashSet()) { it.id }
                 val appended = page.items.filter { seenIds.add(it.id) }
                 // 只追加新条目并推进游标；刷新时间只在首屏刷新时记录，翻页不延长 TTL
-                localSource.appendHomeAniSection(
+                localSource.appendHomeAnimeSection(
                     newItems = appended,
                     nextOffset = page.nextOffset,
                     endReached = page.endReached,

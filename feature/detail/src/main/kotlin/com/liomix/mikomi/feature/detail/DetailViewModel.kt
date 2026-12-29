@@ -7,7 +7,7 @@ import androidx.navigation.toRoute
 import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.componentpro.PlaybackPickerState
 import com.liomix.mikomi.core.componentpro.withProbes
-import com.liomix.mikomi.core.data.repository.AniCommentRepository
+import com.liomix.mikomi.core.data.repository.AnimeCommentRepository
 import com.liomix.mikomi.core.data.repository.CollectRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
@@ -42,7 +42,7 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val detailOverviewRepository: DetailOverviewRepository,
     private val detailCreditsRepository: DetailCreditsRepository,
-    private val aniCommentRepository: AniCommentRepository,
+    private val aniCommentRepository: AnimeCommentRepository,
     private val videoSourceRepository: VideoSourceRepository,
     private val collectRepository: CollectRepository,
 ) : ViewModel() {

@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
+import com.liomix.mikomi.core.data.repository.HomeAnimeSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val homeCarouselRepository: HomeCarouselRepository,
-    private val homeAniSectionRepository: HomeAniSectionRepository,
+    private val homeAnimeSectionRepository: HomeAnimeSectionRepository,
     private val settingsRepository: UserSettingsRepository,
 ) : ViewModel() {
 
@@ -35,7 +35,7 @@ class HomeViewModel @Inject constructor(
 
     val uiState: StateFlow<HomeUiState> = combine(
         homeCarouselRepository.observeHomeCarousel(),
-        homeAniSectionRepository.observeHomeAnime(),
+        homeAnimeSectionRepository.observeHomeAnime(),
         settingsRepository.settings,
         isLoadingMore,
     ) { carouselList, homeAnime, settings, loadingMore ->
@@ -87,7 +87,7 @@ class HomeViewModel @Inject constructor(
         loadMoreJob = viewModelScope.launch {
             isLoadingMore.value = true
             try {
-                homeAniSectionRepository.loadMoreHomeAnime()
+                homeAnimeSectionRepository.loadMoreHomeAnime()
             } finally {
                 isLoadingMore.value = false
             }
@@ -98,7 +98,7 @@ class HomeViewModel @Inject constructor(
     private suspend fun runRefresh(force: Boolean) {
         coroutineScope {
             launch { homeCarouselRepository.refreshHomeCarousel(force) }
-            launch { homeAniSectionRepository.refreshHomeAnime(force) }
+            launch { homeAnimeSectionRepository.refreshHomeAnime(force) }
         }
     }
 }

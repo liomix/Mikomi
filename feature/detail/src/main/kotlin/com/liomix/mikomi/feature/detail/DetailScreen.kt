@@ -30,8 +30,8 @@ import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.detail.shared.DetailCommentContent
-import com.liomix.mikomi.feature.detail.shared.DetailAniSummary
-import com.liomix.mikomi.feature.detail.shared.DetailAniSummarySkeleton
+import com.liomix.mikomi.feature.detail.shared.DetailAnimeSummary
+import com.liomix.mikomi.feature.detail.shared.DetailAnimeSummarySkeleton
 import com.liomix.mikomi.feature.detail.shared.DetailTab
 import com.liomix.mikomi.feature.detail.shared.CreditDetailSheet
 import com.liomix.mikomi.feature.detail.shared.DetailCreditsContent
@@ -44,7 +44,7 @@ import com.liomix.mikomi.feature.detail.shared.DetailOverviewContent
  * 详情页：自绘头部 + 标签栏 + 内容区。
  *
  * 走统一的 [BaseLayout] 滚动骨架（和其他页共享同一套过度滚动手感），
- * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [DetailAniSummary] 自己按状态栏让位。
+ * 只显式声明 `underStatusBar = true`：头部背景铺到状态栏后面，由 [DetailAnimeSummary] 自己按状态栏让位。
  * 加载时头部用同构骨架屏占位；概览、角色&主创、评论均已接入。
  * 右下角悬浮栏 [DetailFloatingBar] 承接收藏 / 播放入口，收藏反馈由页面级 [Toast] 提示。
  * 角色 / 主创卡片点击后由根 `Box` 上层的主创详情抽屉 [CreditDetailSheet] 承接。
@@ -103,7 +103,7 @@ fun DetailScreen(
         ) {
             when {
                 anime != null -> {
-                    DetailAniSummary(
+                    DetailAnimeSummary(
                         anime = anime,
                         isFactsLoading = state.isFactsLoading,
                         coverShape = state.coverShape,
@@ -155,7 +155,7 @@ fun DetailScreen(
                 }
 
                 state.isLoading -> {
-                    DetailAniSummarySkeleton()
+                    DetailAnimeSummarySkeleton()
                     DetailTabBar(
                         selectedTab = selectedTab,
                         onSelect = { selectedTab = it },

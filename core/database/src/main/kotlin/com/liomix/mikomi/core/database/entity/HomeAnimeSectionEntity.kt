@@ -10,8 +10,8 @@ import androidx.room.PrimaryKey
  * @param id 番剧 ID，也是点进详情的跳转目标
  * @param position 列表展示顺序（0 起，越小越靠前；直接沿用趋势榜返回顺序）
  */
-@Entity(tableName = "home_ani_section")
-data class HomeAniSectionEntity(
+@Entity(tableName = "home_anime_section")
+data class HomeAnimeSectionEntity(
     @PrimaryKey val id: String,
     val title: String,
     val coverUrl: String? = null,

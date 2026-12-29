@@ -9,7 +9,7 @@ import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.AnimeCardSkeleton
 import com.liomix.mikomi.core.model.Anime
 
-object HomeAniSectionDefaults {
+object HomeAnimeSectionDefaults {
     /** 海报网格最小列宽：手机竖屏约 3 列，宽屏自动增加列数 */
     val MinCoverWidth = 100.dp
 
@@ -28,7 +28,7 @@ object HomeAniSectionDefaults {
  * 给一组 [items] 就按 id 稳定复用，卡片是谁、单卡加载态怎么显示都交给 [AnimeCard]；
  * 入场装饰（如错峰淡入）由页面通过 [cardModifier] 按序号挂到卡片上。
  */
-fun LazyGridScope.HomeAniSection(
+fun LazyGridScope.HomeAnimeSection(
     items: List<Anime>,
     onAnimeClick: (Anime) -> Unit,
     cardModifier: @Composable (index: Int) -> Modifier = { Modifier },
@@ -36,7 +36,7 @@ fun LazyGridScope.HomeAniSection(
     itemsIndexed(
         items = items,
         key = { _, anime -> anime.id },
-        contentType = { _, _ -> HomeAniSectionDefaults.CoverContentType },
+        contentType = { _, _ -> HomeAnimeSectionDefaults.CoverContentType },
     ) { index, anime ->
         AnimeCard(
             anime = anime,
@@ -56,10 +56,10 @@ fun LazyGridScope.HomeAniSection(
  * 扫光固定左右：海报墙横向排布，亮带跟着列表的排布方向走才不别扭
  * （上下扫光留给纵向条目组件）。
  */
-fun LazyGridScope.HomeAniSectionSkeleton() {
+fun LazyGridScope.HomeAnimeSectionSkeleton() {
     items(
-        count = HomeAniSectionDefaults.SkeletonCardCount,
-        contentType = { HomeAniSectionDefaults.SkeletonContentType },
+        count = HomeAnimeSectionDefaults.SkeletonCardCount,
+        contentType = { HomeAnimeSectionDefaults.SkeletonContentType },
     ) {
         AnimeCardSkeleton()
     }

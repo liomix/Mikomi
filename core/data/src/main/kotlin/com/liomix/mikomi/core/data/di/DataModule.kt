@@ -1,10 +1,10 @@
 package com.liomix.mikomi.core.data.di
 
-import com.liomix.mikomi.core.data.repository.AniCommentRepository
+import com.liomix.mikomi.core.data.repository.AnimeCommentRepository
 import com.liomix.mikomi.core.data.repository.CollectRepository
 import com.liomix.mikomi.core.data.repository.DetailCreditsRepository
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
-import com.liomix.mikomi.core.data.repository.HomeAniSectionRepository
+import com.liomix.mikomi.core.data.repository.HomeAnimeSectionRepository
 import com.liomix.mikomi.core.data.repository.HomeCarouselRepository
 import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchHotRepository
@@ -12,11 +12,11 @@ import com.liomix.mikomi.core.data.repository.SearchRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.WatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
-import com.liomix.mikomi.core.data.repository.impl.AniCommentRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.AnimeCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.CollectRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailCreditsRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.DetailOverviewRepositoryImpl
-import com.liomix.mikomi.core.data.repository.impl.HomeAniSectionRepositoryImpl
+import com.liomix.mikomi.core.data.repository.impl.HomeAnimeSectionRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.HomeCarouselRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchHistoryRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.SearchHotRepositoryImpl
@@ -36,9 +36,9 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindAniCommentRepository(
-        impl: AniCommentRepositoryImpl,
-    ): AniCommentRepository
+    abstract fun bindAnimeCommentRepository(
+        impl: AnimeCommentRepositoryImpl,
+    ): AnimeCommentRepository
 
     @Binds
     @Singleton
@@ -60,9 +60,9 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindHomeAniSectionRepository(
-        impl: HomeAniSectionRepositoryImpl,
-    ): HomeAniSectionRepository
+    abstract fun bindHomeAnimeSectionRepository(
+        impl: HomeAnimeSectionRepositoryImpl,
+    ): HomeAnimeSectionRepository
 
     @Binds
     @Singleton

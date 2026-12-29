@@ -9,7 +9,7 @@ import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
-import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
+import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
 import com.liomix.mikomi.core.database.dao.SearchHotDao
 import com.liomix.mikomi.core.database.dao.WatchHistoryDao
 import com.liomix.mikomi.core.database.dao.VideoSourceDao
@@ -17,8 +17,8 @@ import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
 import com.liomix.mikomi.core.database.entity.AnimeEntity
 import com.liomix.mikomi.core.database.entity.CarouselEntity
 import com.liomix.mikomi.core.database.entity.EpisodeEntity
-import com.liomix.mikomi.core.database.entity.HomeAniSectionEntity
-import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
+import com.liomix.mikomi.core.database.entity.HomeAnimeSectionEntity
+import com.liomix.mikomi.core.database.entity.HomeAnimeSectionMetaEntity
 import com.liomix.mikomi.core.database.entity.SearchHotEntity
 import com.liomix.mikomi.core.database.entity.WatchHistoryEntity
 import com.liomix.mikomi.core.database.entity.VideoSourceEntity
@@ -29,13 +29,13 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         AnimeCreditsEntity::class,
         EpisodeEntity::class,
         WatchHistoryEntity::class,
-        HomeAniSectionEntity::class,
-        HomeAniSectionMetaEntity::class,
+        HomeAnimeSectionEntity::class,
+        HomeAnimeSectionMetaEntity::class,
         CarouselEntity::class,
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -48,7 +48,7 @@ abstract class MikomiDatabase : RoomDatabase() {
 
     abstract fun watchHistoryDao(): WatchHistoryDao
 
-    abstract fun homeAniSectionDao(): HomeAniSectionDao
+    abstract fun homeAnimeSectionDao(): HomeAnimeSectionDao
 
     abstract fun carouselDao(): CarouselDao
 
@@ -337,6 +337,18 @@ abstract class MikomiDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE `anime`")
                 db.execSQL("ALTER TABLE `anime_new` RENAME TO `anime`")
+            }
+        }
+
+        /**
+         * 17 → 18：`Ani` 缩写统一为 `Anime`，首页动漫区两张表改名——
+         * home_ani_section → home_anime_section、home_ani_section_meta → home_anime_section_meta。
+         * 直接表改名保留已有缓存与分页游标。
+         */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `home_ani_section` RENAME TO `home_anime_section`")
+                db.execSQL("ALTER TABLE `home_ani_section_meta` RENAME TO `home_anime_section_meta`")
             }
         }
     }

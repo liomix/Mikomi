@@ -4,7 +4,7 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.model.Comment
 
 /** 动漫评论分页的固定规格 */
-object AniCommentDefaults {
+object AnimeCommentDefaults {
     /** 单页条数：评论区首屏一屏多一点，滚到底再取下一页 */
     const val PageSize = 20
 }
@@ -25,7 +25,7 @@ data class CommentPage(
  * 评论是持续变化的动态数据，不进 Room 离线库：按页直接返回远端结果，
  * 页面自己累积、保留已加载页并处理滚动追加；失败由评论区就地重试。
  */
-interface AniCommentRepository {
+interface AnimeCommentRepository {
 
     /**
      * 拉一页动漫评论；[animeId] 是领域 id（Bangumi 数字 id 字符串），
@@ -34,6 +34,6 @@ interface AniCommentRepository {
     suspend fun getComments(
         animeId: String,
         offset: Int = 0,
-        limit: Int = AniCommentDefaults.PageSize,
+        limit: Int = AnimeCommentDefaults.PageSize,
     ): DataResult<CommentPage>
 }

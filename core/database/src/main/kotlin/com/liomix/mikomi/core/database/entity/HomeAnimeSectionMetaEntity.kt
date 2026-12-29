@@ -10,8 +10,8 @@ import androidx.room.PrimaryKey
  * - [nextOffset] 下次向数据源请求的偏移量（按原始返回条数推进，重复项不影响游标）；
  * - [endReached] 数据源已经到末页，界面据此停止触底加载更多。
  */
-@Entity(tableName = "home_ani_section_meta")
-data class HomeAniSectionMetaEntity(
+@Entity(tableName = "home_anime_section_meta")
+data class HomeAnimeSectionMetaEntity(
     @PrimaryKey val id: Int = SINGLETON_ID,
     val nextOffset: Int = 0,
     val endReached: Boolean = false,

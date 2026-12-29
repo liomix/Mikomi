@@ -80,7 +80,7 @@ private const val HeaderSecondaryAlpha = 0.9f
  * @param coverCrop 入场封面的横向取景中心（入口按自己图片的尺寸与构图声明）；无预览时居中
  */
 @Composable
-fun DetailAniSummary(
+fun DetailAnimeSummary(
     anime: Anime,
     modifier: Modifier = Modifier,
     isFactsLoading: Boolean = false,
@@ -148,14 +148,14 @@ fun DetailAniSummary(
 }
 
 /**
- * 头部加载骨架：与 [DetailAniSummary] 同构 —— 同样的状态栏让位、内容边距、
+ * 头部加载骨架：与 [DetailAnimeSummary] 同构 —— 同样的状态栏让位、内容边距、
  * 标题行 / 封面比例 / 三行事实位置，数据到达后原地替换不跳动。
  *
  * 组件内部自套 [SkeletonGroup]：标题、封面、摘要共用一拍扫光；
  * 数据就绪后整块骨架卸载，扫光时钟也随之消失。
  */
 @Composable
-fun DetailAniSummarySkeleton(modifier: Modifier = Modifier) {
+fun DetailAnimeSummarySkeleton(modifier: Modifier = Modifier) {
     val titleHeight = with(LocalDensity.current) {
         MaterialTheme.typography.headlineSmall.lineHeight.toDp()
     }

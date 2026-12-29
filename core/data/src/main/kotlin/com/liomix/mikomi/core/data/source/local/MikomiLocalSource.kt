@@ -9,13 +9,13 @@ import com.liomix.mikomi.core.data.source.local.mapper.toCarousel
 import com.liomix.mikomi.core.data.source.local.mapper.toSearchHot
 import com.liomix.mikomi.core.data.source.local.mapper.toSearchHotEntity
 import com.liomix.mikomi.core.data.source.local.mapper.toCarouselEntity
-import com.liomix.mikomi.core.data.source.local.mapper.toHomeAniSectionEntity
+import com.liomix.mikomi.core.data.source.local.mapper.toHomeAnimeSectionEntity
 import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
-import com.liomix.mikomi.core.database.dao.HomeAniSectionDao
+import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
 import com.liomix.mikomi.core.database.dao.SearchHotDao
-import com.liomix.mikomi.core.database.entity.HomeAniSectionMetaEntity
+import com.liomix.mikomi.core.database.entity.HomeAnimeSectionMetaEntity
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.AnimeCredits
@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.map
  *   统一由 `core/data/cache` 的刷新时间存储管理。
  */
 class MikomiLocalSource @Inject constructor(
-    private val homeAniSectionDao: HomeAniSectionDao,
+    private val homeAnimeSectionDao: HomeAnimeSectionDao,
     private val carouselDao: CarouselDao,
     private val searchHotDao: SearchHotDao,
     private val animeDao: AnimeDao,
@@ -43,38 +43,38 @@ class MikomiLocalSource @Inject constructor(
 ) {
 
     /** 首页动漫区快照：按展示顺序订阅当前已加载的番剧与末页状态（同一条查询） */
-    fun observeHomeAniSection(): Flow<HomeAniSectionSnapshot> =
-        homeAniSectionDao.observeSnapshot().map { rows ->
-            HomeAniSectionSnapshot(
+    fun observeHomeAnimeSection(): Flow<HomeAnimeSectionSnapshot> =
+        homeAnimeSectionDao.observeSnapshot().map { rows ->
+            HomeAnimeSectionSnapshot(
                 items = rows.mapNotNull { it.toAnimeOrNull() },
                 endReached = rows.firstOrNull()?.endReached ?: false,
             )
         }
 
     /** 读取当前缓存快照：加载下一页时与已有条目合并用 */
-    suspend fun homeAniSectionSnapshot(): List<Anime> =
-        homeAniSectionDao.getAll().map { it.toAnime() }
+    suspend fun homeAnimeSectionSnapshot(): List<Anime> =
+        homeAnimeSectionDao.getAll().map { it.toAnime() }
 
     /** 下一次向数据源请求的 offset */
-    suspend fun homeAniSectionNextOffset(): Int = homeAniSectionDao.getMeta()?.nextOffset ?: 0
+    suspend fun homeAnimeSectionNextOffset(): Int = homeAnimeSectionDao.getMeta()?.nextOffset ?: 0
 
     /** 当前游标是否已经到末页 */
-    suspend fun homeAniSectionEndReached(): Boolean = homeAniSectionDao.getMeta()?.endReached ?: false
+    suspend fun homeAnimeSectionEndReached(): Boolean = homeAnimeSectionDao.getMeta()?.endReached ?: false
 
     /**
      * 整批替换首页动漫区缓存并落游标（刷新首屏用）：列表顺序即展示顺序，
      * 条目表与游标表在同一个事务里落盘。
      */
-    suspend fun replaceHomeAniSection(
+    suspend fun replaceHomeAnimeSection(
         items: List<Anime>,
         nextOffset: Int,
         endReached: Boolean,
     ) {
-        homeAniSectionDao.replaceAll(
+        homeAnimeSectionDao.replaceAll(
             items = items.mapIndexed { position, anime ->
-                anime.toHomeAniSectionEntity(position = position)
+                anime.toHomeAnimeSectionEntity(position = position)
             },
-            meta = HomeAniSectionMetaEntity(
+            meta = HomeAnimeSectionMetaEntity(
                 nextOffset = nextOffset,
                 endReached = endReached,
             ),
@@ -85,17 +85,17 @@ class MikomiLocalSource @Inject constructor(
      * 追加下一页（加载更多用）：只插入新条目，position 接在已有条目之后；
      * 已有行不重写，游标与末页状态和插入放在同一个事务里。
      */
-    suspend fun appendHomeAniSection(
+    suspend fun appendHomeAnimeSection(
         newItems: List<Anime>,
         nextOffset: Int,
         endReached: Boolean,
     ) {
-        val startPosition = homeAniSectionDao.count()
-        homeAniSectionDao.append(
+        val startPosition = homeAnimeSectionDao.count()
+        homeAnimeSectionDao.append(
             items = newItems.mapIndexed { index, anime ->
-                anime.toHomeAniSectionEntity(position = startPosition + index)
+                anime.toHomeAnimeSectionEntity(position = startPosition + index)
             },
-            meta = HomeAniSectionMetaEntity(
+            meta = HomeAnimeSectionMetaEntity(
                 nextOffset = nextOffset,
                 endReached = endReached,
             ),

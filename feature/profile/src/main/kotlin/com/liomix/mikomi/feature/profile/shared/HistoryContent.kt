@@ -59,15 +59,19 @@ private val HistoryCardShape = RoundedCornerShape(20.dp)
  *
  * 数据由 ProfileViewModel 从 `WatchHistoryRepository` 订阅，点击行把整条记录交给导航层直接续播；
  * 长按行在指尖位置弹出错误态确认弹窗，确认后删除该条历史。
+ *
+ * @param items `null` 表示历史流尚未首次发射（仍在读库）：不渲染空态，避免进页 / 转场闪空态
  */
 @Composable
 internal fun HistoryContent(
-    items: List<WatchHistory>,
+    items: List<WatchHistory>?,
     onItemClick: (WatchHistory) -> Unit,
     onDeleteHistory: (animeId: String) -> Unit,
     onOpenHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // 读数中：等真实历史到位，不闪「暂无历史」
+    if (items == null) return
     val toast = LocalToastState.current
     val haptic = rememberHaptic()
     var sort by rememberSaveable { mutableStateOf(HistorySort.RecentFirst) }

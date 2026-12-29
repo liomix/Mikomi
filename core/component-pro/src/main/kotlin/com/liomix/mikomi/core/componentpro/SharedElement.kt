@@ -87,9 +87,10 @@ fun SharedElementLayout(
  * 单个页面的共享元素转场宿主：在导航目标的 `composable` 里包住页面，
  * 把该页的 `animatedVisibilityScope` 交给共享元素转场，它才知道这一页何时进场 / 退场。
  *
- * 边界节奏按页面角色统一：
+ * 边界节奏按页面角色声明，不做几何猜测：
  * - [coverTarget] = true 只给封面落点页（详情）：放大进入按 `detailCoverEnterMs`，与详情区块入场同窗；
- * - 其余页面（来源页、返回、同层卡片联动）一律 `standardMs`，同一对页面不会因列宽差异忽快忽慢。
+ * - 其余页面（来源页、返回、同层卡片联动）一律 `standardMs`；
+ * - 宽幅封面 / 标题 / 搜索胶囊自带显式节奏，不依赖宿主默认值。
  */
 @Composable
 fun SharedElementHost(
@@ -104,15 +105,12 @@ fun SharedElementHost(
     }
     val motion = Theme.motion
     val scope = remember(shared, animatedVisibilityScope, motion, coverTarget) {
+        val durationMs = if (coverTarget) motion.detailCoverEnterMs else motion.standardMs
         SharedElementScope(
             shared = shared,
             visibility = animatedVisibilityScope,
-            defaultBoundsTransform = BoundsTransform { initialBounds, targetBounds ->
-                val expandingIntoCover = coverTarget && targetBounds.width > initialBounds.width
-                tween(
-                    durationMillis = if (expandingIntoCover) motion.detailCoverEnterMs else motion.standardMs,
-                    easing = motion.enterEasing,
-                )
+            defaultBoundsTransform = BoundsTransform { _, _ ->
+                tween(durationMillis = durationMs, easing = motion.enterEasing)
             },
         )
     }
@@ -163,22 +161,13 @@ internal fun Modifier.sharedBoundsNode(
  * - 唯一 key：两端不各自写字符串，改一处就同步；
  * - 都是 40dp 高的圆形胶囊，外壳随边界从首页位置展开到顶栏；
  * - 两端内容（提示文字 / 输入框）按共享边界的默认进入 / 退出淡入淡出；
- * - 转场时长用标准页面节奏（`standardMs`）而不是封面的 `detailCoverEnterMs`：
+ * - 节奏直接跟宿主默认（首页 / 搜索页都不是封面落点页 → `standardMs`），不单独出锅：
  *   页面其余部分同时淡入，搜索框不该独自结束时还停在屏幕上等半拍。
  */
 private const val SearchPillKey = "shared-search-pill"
 
 @Composable
-fun Modifier.sharedSearchPill(): Modifier {
-    val motion = Theme.motion
-    val boundsTransform = remember(motion) {
-        BoundsTransform { _, _ ->
-            tween(durationMillis = motion.standardMs, easing = motion.enterEasing)
-        }
-    }
-    return sharedBoundsNode(
-        key = SearchPillKey,
-        shape = CircleShape,
-        boundsTransform = boundsTransform,
-    )
-}
+fun Modifier.sharedSearchPill(): Modifier = sharedBoundsNode(
+    key = SearchPillKey,
+    shape = CircleShape,
+)

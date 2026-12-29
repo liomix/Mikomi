@@ -64,15 +64,20 @@ private const val CollectPreviewColumns = 3
  *
  * 数据由 ProfileViewModel 从 `CollectRepository` 订阅；点卡片把 [AnimePreview] 交给页面回传导航层进详情，
  * 长按卡片在指尖位置弹错误态确认框，确认后取消该条收藏。
+ *
+ * @param items `null` 表示收藏流尚未首次发射（仍在读库）：不渲染空态也不渲染占位，避免进页 / 转场闪空态；
+ *   只有确实拿到空列表时才展示「暂无收藏」
  */
 @Composable
 internal fun CollectContent(
-    items: List<Anime>,
+    items: List<Anime>?,
     onAnimeClick: (AnimePreview) -> Unit,
     onRemoveCollected: (animeId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCollections: () -> Unit = {},
 ) {
+    // 读数中：不画任何内容，等真实收藏到位（共享元素也能直接落到卡片上）
+    if (items == null) return
     val toast = LocalToastState.current
     val haptic = rememberHaptic()
     var sort by rememberSaveable { mutableStateOf(CollectSort.RecentFirst) }

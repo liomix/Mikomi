@@ -83,7 +83,10 @@ fun ProfileHistoryScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val items = state.history
+    // 历史尚未首次发射（读数中）时保持空白，只有确定为空列表才显示空态
+    val loadedItems = state.history
+    val items = loadedItems.orEmpty()
+    val loaded = loadedItems != null
     val toast = LocalToastState.current
     val haptic = rememberHaptic()
     var selecting by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +100,8 @@ fun ProfileHistoryScreen(
     var longPressAnchor by remember { mutableStateOf(Offset.Unspecified) }
 
     // 列表变化（如别处删掉了某条）后修剪选中集合；全部删空时退出多选
-    LaunchedEffect(items) {
+    LaunchedEffect(loaded, items) {
+        if (!loaded) return@LaunchedEffect
         val ids = items.map { it.animeId }.toSet()
         if (selected.any { it !in ids }) selected = selected intersect ids
         if (items.isEmpty()) {
@@ -171,7 +175,9 @@ fun ProfileHistoryScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
     ) {
-        if (items.isEmpty()) {
+        if (!loaded) {
+            // 读数中：等真实历史到位，不闪空态
+        } else if (items.isEmpty()) {
             Container(
                 modifier = Modifier
                     .fillMaxWidth()

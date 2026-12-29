@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -75,23 +76,35 @@ class PageClient(baseClient: OkHttpClient) {
      * 请求头由调用方传入（UA / Referer 等），这里只兜底补 JSON 的 `Content-Type`，不自行加 Referer。
      */
     suspend fun postJson(url: String, json: String, headers: Map<String, String>): String =
-        withContext(Dispatchers.IO) {
-            val requestHeaders = buildMap {
-                if (headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-                    put("Content-Type", JSON_CONTENT_TYPE)
-                }
-                putAll(headers)
+        postBody(url, json, JSON_MEDIA_TYPE, JSON_CONTENT_TYPE, headers)
+
+    /** POST 一个 `application/x-www-form-urlencoded` 表单（站点播放接口用），其余口径同 [postJson] */
+    suspend fun postForm(url: String, form: String, headers: Map<String, String>): String =
+        postBody(url, form, FORM_MEDIA_TYPE, FORM_CONTENT_TYPE, headers)
+
+    private suspend fun postBody(
+        url: String,
+        body: String,
+        mediaType: MediaType,
+        contentType: String,
+        headers: Map<String, String>,
+    ): String = withContext(Dispatchers.IO) {
+        val requestHeaders = buildMap {
+            if (headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
+                put("Content-Type", contentType)
             }
-            val httpRequest = Request.Builder()
-                .url(url)
-                .apply { requestHeaders.forEach { (name, value) -> header(name, value) } }
-                .post(json.toRequestBody(JSON_MEDIA_TYPE))
-                .build()
-            pageClient.newCall(httpRequest).execute().use { response ->
-                if (!response.isSuccessful) throw HttpStatusException(response.code, url)
-                response.body.string()
-            }
+            putAll(headers)
         }
+        val httpRequest = Request.Builder()
+            .url(url)
+            .apply { requestHeaders.forEach { (name, value) -> header(name, value) } }
+            .post(body.toRequestBody(mediaType))
+            .build()
+        pageClient.newCall(httpRequest).execute().use { response ->
+            if (!response.isSuccessful) throw HttpStatusException(response.code, url)
+            response.body.string()
+        }
+    }
 
     /**
      * 探一次流地址：带 `Range` 只读开头 2KB，不为了验证下载整部片子。
@@ -207,5 +220,7 @@ class PageClient(baseClient: OkHttpClient) {
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
         const val JSON_CONTENT_TYPE = "application/json"
         val JSON_MEDIA_TYPE = JSON_CONTENT_TYPE.toMediaType()
+        const val FORM_CONTENT_TYPE = "application/x-www-form-urlencoded; charset=UTF-8"
+        val FORM_MEDIA_TYPE = FORM_CONTENT_TYPE.toMediaType()
     }
 }

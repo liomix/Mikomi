@@ -15,10 +15,13 @@ import org.json.JSONObject
  */
 object PlayerConfig {
 
+    /** 页面里的整份 `player_xxx` 配置对象（含 `url / from / encrypt` 等字段）；没有或不是合法 JSON 时为 null */
+    fun config(html: String): JSONObject? =
+        objectAt(html)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
     /** 解出配置里的地址；页面没有该配置或解不出合法地址时返回 null */
     fun decode(html: String): String? {
-        val json = objectAt(html) ?: return null
-        val config = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val config = config(html) ?: return null
         val raw = config.optString("url").trim()
         if (raw.isEmpty()) return null
         return decodeUrl(raw, config.optInt("encrypt", 0))?.takeIf { it.startsWith("http") }

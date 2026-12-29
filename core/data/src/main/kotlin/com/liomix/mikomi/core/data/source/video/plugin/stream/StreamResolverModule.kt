@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.data.source.video.plugin.stream
 
 import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.Dm84StreamResolver
+import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.Lmm21StreamResolver
 import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.SefunStreamResolver
 import dagger.Binds
 import dagger.Module
@@ -20,6 +21,10 @@ abstract class StreamResolverModule {
     @Binds
     @IntoSet
     abstract fun bindSefun(impl: SefunStreamResolver): StreamResolver
+
+    @Binds
+    @IntoSet
+    abstract fun bindLmm21(impl: Lmm21StreamResolver): StreamResolver
 
     @Binds
     @IntoSet

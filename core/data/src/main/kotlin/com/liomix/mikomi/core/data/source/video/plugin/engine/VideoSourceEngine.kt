@@ -4,6 +4,8 @@ import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleDocument
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleSelector
 import com.liomix.mikomi.core.data.source.video.plugin.rule.attr
 import com.liomix.mikomi.core.data.source.video.plugin.rule.text
+import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchGate
+import com.liomix.mikomi.core.data.source.video.plugin.stream.StreamResolverRegistry
 import com.liomix.mikomi.core.data.source.video.shared.PlaybackHeaders
 import com.liomix.mikomi.core.model.video.VideoEpisode
 import com.liomix.mikomi.core.model.video.VideoFailureReason
@@ -31,12 +33,13 @@ import org.w3c.dom.Node
 @Singleton
 class VideoSourceEngine @Inject constructor(
     private val pageClient: PageClient,
+    private val resolvers: StreamResolverRegistry,
 ) {
 
     /** 按规则搜索：命中按页面出现顺序返回；空列表表示源能跑但没搜到 */
     suspend fun search(rule: VideoRuleDocument, keyword: String): List<VideoSearchHit> {
         val url = rule.searchUrl.replace(KEYWORD_TOKEN, URLEncoder.encode(keyword, Charsets.UTF_8.name()))
-        val html = fetchPage(rule, url, rule.baseUrl.ifBlank { null })
+        val html = unlockIfChallenged(rule, url, fetchPage(rule, url, rule.baseUrl.ifBlank { null }))
         val document = VideoRuleSelector.document(html, url)
         return VideoRuleSelector.select(document, rule.searchList).mapNotNull { node ->
             val title = VideoRuleSelector.firstText(node, rule.searchName) ?: return@mapNotNull null
@@ -81,6 +84,25 @@ class VideoSourceEngine @Inject constructor(
                 }
             }.awaitAll()
         }
+    }
+
+    /** 搜索页撞上站点验证挑战时，让声明了 [SearchGate] 的站点 resolver 解锁一次再重抓；其余情况原样返回 */
+    private suspend fun unlockIfChallenged(rule: VideoRuleDocument, url: String, html: String): String {
+        val gate = try {
+            resolvers.resolverFor(rule.engineId) as? SearchGate
+        } catch (e: VideoSourceException) {
+            null
+        } ?: return html
+        if (!gate.isChallenge(html)) return html
+        val unlocked = try {
+            gate.unlock(rule, url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (!unlocked) return html
+        return fetchPage(rule, url, rule.baseUrl.ifBlank { null })
     }
 
     /** 量首集页延迟：超时 / 网络失败都算量不到（null），绝不让它把探源拖成失败 */

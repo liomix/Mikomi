@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "LMM21",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://www.lmm21.com/",
+    "searchURL": "https://www.lmm21.com/vod/search.html?wd=@keyword",
+    "searchList": "//div[contains(@class,'video-img-box')]",
+    "searchName": "//h6[contains(@class,'title')]/a",
+    "searchResult": "//h6[contains(@class,'title')]/a",
+    "chapterRoads": "//div[contains(@class,'module-player-list')]",
+    "chapterResult": "//a",
+    "engine": "lmm21"
+}

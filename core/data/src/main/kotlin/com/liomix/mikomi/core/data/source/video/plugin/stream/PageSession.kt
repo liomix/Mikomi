@@ -78,6 +78,20 @@ class PageSession internal constructor(
         }
     }
 
+    /** POST 一个表单请求（如站点播放接口）：失败口径与 [postJson] 一致 */
+    suspend fun postForm(url: String, form: String, referer: String? = baseReferer): String {
+        val requestHeaders = PlaybackHeaders.page(userAgent, referer)
+        return try {
+            pageClient.postForm(url, form, requestHeaders)
+        } catch (e: HttpStatusException) {
+            throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
+        } catch (e: IOException) {
+            throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
+        } catch (e: IllegalArgumentException) {
+            throw VideoSourceException(VideoFailureReason.RuleBroken, url, e)
+        }
+    }
+
     /**
      * 探一次流地址：经 PageClient 取回原始回包，再由 StreamValidator 判类型 / 组装。
      * 失败抛 VideoSourceException（StreamUnreachable 等），由调用方决定换候选还是继续下一步。

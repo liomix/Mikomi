@@ -125,7 +125,7 @@ internal fun WatchHistoryRow(
             )
             HistoryEpisodeRow(
                 episodeNumber = item.episodeNumber,
-                subtitle = item.episodeTitle,
+                episodeTitle = item.episodeTitle,
             )
             HistoryMetaRow(
                 icon = IconSource.Cloud,
@@ -211,7 +211,7 @@ private fun HistoryCover(item: WatchHistory, modifier: Modifier = Modifier) {
 
 /** 剧集信息行：品牌图标 + 第 x 集 + 该集小标题（过长时匀速滚动） */
 @Composable
-private fun HistoryEpisodeRow(episodeNumber: Int, subtitle: String) {
+private fun HistoryEpisodeRow(episodeNumber: Int, episodeTitle: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
@@ -228,9 +228,9 @@ private fun HistoryEpisodeRow(episodeNumber: Int, subtitle: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        if (subtitle.isNotBlank()) {
+        if (episodeTitle.isNotBlank()) {
             TextScrolling(
-                text = subtitle,
+                text = episodeTitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),

@@ -74,8 +74,8 @@ private val FullscreenControlHeight = 36.dp
 @Composable
 internal fun VideoPlaybackFull(
     controller: PlaybackController,
-    title: String,
-    episodeSubtitle: String,
+    animeTitle: String,
+    episodeLine: String,
     scale: VideoScale,
     danmakuEnabled: Boolean,
     isResolving: Boolean,
@@ -132,8 +132,8 @@ internal fun VideoPlaybackFull(
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             FullscreenTopBar(
-                title = title,
-                episodeSubtitle = episodeSubtitle,
+                animeTitle = animeTitle,
+                episodeLine = episodeLine,
                 onBack = {
                     controls.onInteraction()
                     onBack()
@@ -217,8 +217,8 @@ internal fun VideoPlaybackFull(
 /** 全屏顶栏：返回 + 两行标题（番名 / 集名）+ 设置，白字压在顶部暗色渐隐上 */
 @Composable
 private fun FullscreenTopBar(
-    title: String,
-    episodeSubtitle: String,
+    animeTitle: String,
+    episodeLine: String,
     onBack: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -254,7 +254,7 @@ private fun FullscreenTopBar(
                 onClick = onBack,
             )
             Text(
-                text = title,
+                text = animeTitle,
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = Theme.spacing.xs),
@@ -271,9 +271,9 @@ private fun FullscreenTopBar(
             )
         }
         // 集信息单独一行落在标题下方，左缘与标题对齐；不加额外顶距，紧贴标题
-        if (episodeSubtitle.isNotBlank()) {
+        if (episodeLine.isNotBlank()) {
             Text(
-                text = episodeSubtitle,
+                text = episodeLine,
                 modifier = Modifier
                     .padding(
                         start = titleStart,

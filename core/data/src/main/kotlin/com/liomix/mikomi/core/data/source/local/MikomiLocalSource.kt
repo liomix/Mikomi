@@ -155,7 +155,7 @@ class MikomiLocalSource @Inject constructor(
      */
     suspend fun setCollected(anime: Anime, collected: Boolean) {
         animeDao.setCollected(
-            entity = anime.toAnimeEntity(isFavorite = collected),
+            entity = anime.toAnimeEntity(isCollected = collected),
             collected = collected,
             collectedAtEpochMs = System.currentTimeMillis(),
         )

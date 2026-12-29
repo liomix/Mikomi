@@ -15,7 +15,7 @@ interface AnimeDao {
 
     /** 全部已收藏番剧：最近收藏在前，同一时刻按标题稳定排序 */
     @Query(
-        "SELECT * FROM anime WHERE isFavorite = 1 ORDER BY collectedAtEpochMs DESC, title ASC",
+        "SELECT * FROM anime WHERE isCollected = 1 ORDER BY collectedAtEpochMs DESC, title ASC",
     )
     fun observeCollected(): Flow<List<AnimeEntity>>
 
@@ -41,7 +41,7 @@ interface AnimeDao {
         val existing = findById(entity.id)
         if (existing == null && !collected) return
         val updated = (existing ?: entity).copy(
-            isFavorite = collected,
+            isCollected = collected,
             collectedAtEpochMs = if (collected) collectedAtEpochMs else 0L,
         )
         if (updated != existing) upsertAll(listOf(updated))
@@ -59,7 +59,7 @@ interface AnimeDao {
         } else {
             entity.copy(
                 isTrending = existing.isTrending,
-                isFavorite = existing.isFavorite,
+                isCollected = existing.isCollected,
                 collectedAtEpochMs = existing.collectedAtEpochMs,
             )
         }
@@ -67,7 +67,7 @@ interface AnimeDao {
     }
 
     /** 批量取消收藏（只改标记，不删行，保留详情缓存） */
-    @Query("UPDATE anime SET isFavorite = 0, collectedAtEpochMs = 0 WHERE id IN (:ids)")
+    @Query("UPDATE anime SET isCollected = 0, collectedAtEpochMs = 0 WHERE id IN (:ids)")
     suspend fun clearCollected(ids: List<String>)
 
     /** 整批替换首页推荐流，避免旧数据残留。 */

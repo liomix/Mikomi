@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -308,6 +308,35 @@ abstract class MikomiDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE `anime_credit`")
                 db.execSQL("ALTER TABLE `anime_credit_new` RENAME TO `anime_credit`")
+            }
+        }
+
+        /**
+         * 16 → 17：收藏命名收口，`anime.isFavorite` → `isCollected`。
+         * 为兼容低版本 SQLite（不支持 RENAME COLUMN），按新列名重建并保留原数据。
+         */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `anime_new` (" +
+                        "`id` TEXT NOT NULL, `title` TEXT NOT NULL, `originalTitle` TEXT, " +
+                        "`coverUrl` TEXT, `bannerUrl` TEXT, `synopsis` TEXT, `genres` TEXT NOT NULL, " +
+                        "`status` TEXT NOT NULL, `rating` REAL, `ratingCount` INTEGER, " +
+                        "`totalEpisodes` INTEGER, `releaseYear` INTEGER, `studio` TEXT, " +
+                        "`isTrending` INTEGER NOT NULL, `isCollected` INTEGER NOT NULL, " +
+                        "`collectedAtEpochMs` INTEGER NOT NULL DEFAULT 0, `airDate` TEXT, `rank` INTEGER, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `anime_new` (`id`, `title`, `originalTitle`, `coverUrl`, `bannerUrl`, `synopsis`, " +
+                        "`genres`, `status`, `rating`, `ratingCount`, `totalEpisodes`, `releaseYear`, `studio`, " +
+                        "`isTrending`, `isCollected`, `collectedAtEpochMs`, `airDate`, `rank`) " +
+                        "SELECT `id`, `title`, `originalTitle`, `coverUrl`, `bannerUrl`, `synopsis`, " +
+                        "`genres`, `status`, `rating`, `ratingCount`, `totalEpisodes`, `releaseYear`, `studio`, " +
+                        "`isTrending`, `isFavorite`, `collectedAtEpochMs`, `airDate`, `rank` FROM `anime`",
+                )
+                db.execSQL("DROP TABLE `anime`")
+                db.execSQL("ALTER TABLE `anime_new` RENAME TO `anime`")
             }
         }
     }

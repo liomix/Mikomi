@@ -37,7 +37,6 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Puzzle
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPause as FilledPlayerPause
 import io.github.lyxnx.compose.ui.tablericons.filled.PlayerPlay as FilledPlayerPlay
 import io.github.lyxnx.compose.ui.tablericons.outline.CirclePlay
-import io.github.lyxnx.compose.ui.tablericons.outline.Heart
 import io.github.lyxnx.compose.ui.tablericons.outline.Home
 import io.github.lyxnx.compose.ui.tablericons.outline.InfoCircle
 import io.github.lyxnx.compose.ui.tablericons.outline.Map2
@@ -73,7 +72,6 @@ object IconSource {
     val Route: ImageVector by lazy { TablerIcons.Outline.Route }
     val Profile: ImageVector by lazy { TablerIcons.Outline.User }
     val Settings: ImageVector by lazy { TablerIcons.Outline.Settings }
-    val Favorite: ImageVector by lazy { TablerIcons.Outline.Heart }
     val History: ImageVector by lazy { TablerIcons.Outline.History }
     val Carambola: ImageVector by lazy { TablerIcons.Outline.Carambola }
     val Play: ImageVector by lazy { TablerIcons.Outline.PlayerPlay }

@@ -39,9 +39,9 @@ class VideoSourceEngine @Inject constructor(
         val html = fetchPage(rule, url, rule.baseUrl.ifBlank { null })
         val document = VideoRuleSelector.document(html, url)
         return VideoRuleSelector.select(document, rule.searchList).mapNotNull { node ->
-            val name = VideoRuleSelector.firstText(node, rule.searchName) ?: return@mapNotNull null
+            val title = VideoRuleSelector.firstText(node, rule.searchName) ?: return@mapNotNull null
             val href = VideoRuleSelector.firstHref(node, rule.searchResult, url) ?: return@mapNotNull null
-            VideoSearchHit(name = name, url = href)
+            VideoSearchHit(title = title, url = href)
         }
     }
 
@@ -66,7 +66,7 @@ class VideoSourceEngine @Inject constructor(
                         val rawHref = link.attr("href") ?: link.attr("data-href")
                         val href = VideoRuleSelector.resolve(detailUrl, rawHref) ?: return@mapIndexedNotNull null
                         VideoEpisode(
-                            name = link.text().orEmpty().ifBlank { "第 ${position + 1} 集" },
+                            title = link.text().orEmpty().ifBlank { "第 ${position + 1} 集" },
                             url = href,
                         )
                     }

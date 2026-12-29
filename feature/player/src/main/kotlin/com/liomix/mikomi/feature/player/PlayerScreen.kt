@@ -142,7 +142,7 @@ fun PlayerScreen(
     }
 
     val selectedEpisode = state.episodes.firstOrNull { it.id == state.selectedEpisodeId }
-    val episodeSubtitle = buildString {
+    val episodeLine = buildString {
         append("第 ${state.currentEpisodeNumber} 集")
         val episodeTitle = selectedEpisode?.title?.takeIf { it.isNotBlank() }
         if (episodeTitle != null) append(" · ").append(episodeTitle)
@@ -208,8 +208,8 @@ fun PlayerScreen(
         // 播放舞台：唯一一份 PlayerSurface；全屏铺满整屏，行内恰好盖住顶部视频占位
         VideoPlayback(
             controller = viewModel.controller,
-            title = state.title,
-            episodeSubtitle = episodeSubtitle,
+            animeTitle = state.animeTitle,
+            episodeLine = episodeLine,
             isFullscreen = isFullscreen,
             scale = videoScale,
             danmakuEnabled = state.danmakuEnabled,

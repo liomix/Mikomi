@@ -46,7 +46,7 @@ import com.liomix.mikomi.core.componentpro.sharedCoverElement
 import com.liomix.mikomi.core.componentpro.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.CoverShape
-import com.liomix.mikomi.core.model.coverCrop
+import com.liomix.mikomi.core.model.bannerCrop
 import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
@@ -197,10 +197,10 @@ private fun HotCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    var coverLoaded by rememberSaveable(item.bannerUrl) { mutableStateOf(false) }
+    var bannerLoaded by rememberSaveable(item.bannerUrl) { mutableStateOf(false) }
     var skeletonVisible by rememberSaveable(item.bannerUrl) { mutableStateOf(true) }
     val skeletonAlpha = animateFloatAsState(
-        targetValue = if (coverLoaded) 0f else 1f,
+        targetValue = if (bannerLoaded) 0f else 1f,
         animationSpec = tween(durationMillis = Theme.motion.quickMs),
         label = "search-hot-card-skeleton",
         finishedListener = { if (it <= 0f) skeletonVisible = false },
@@ -240,10 +240,10 @@ private fun HotCard(
                 model = item.bannerUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alignment = item.coverCrop.toImageAlignment(),
+                alignment = item.bannerCrop.toImageAlignment(),
                 onLoadStateChange = { state ->
                     // 只有加载成功才撤骨架；加载中、失败都继续扫光占位
-                    if (state == ImageLoadState.Success) coverLoaded = true
+                    if (state == ImageLoadState.Success) bannerLoaded = true
                 },
                 modifier = Modifier.matchParentSize(),
             )

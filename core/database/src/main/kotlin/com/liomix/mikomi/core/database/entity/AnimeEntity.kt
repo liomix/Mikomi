@@ -21,7 +21,7 @@ data class AnimeEntity(
     val releaseYear: Int? = null,
     val studio: String? = null,
     val isTrending: Boolean = false,
-    val isFavorite: Boolean = false,
+    val isCollected: Boolean = false,
     /** 收藏时间，用于收藏列表按最近收藏在前排序；未收藏或旧数据为 0 */
     @ColumnInfo(defaultValue = "0")
     val collectedAtEpochMs: Long = 0L,

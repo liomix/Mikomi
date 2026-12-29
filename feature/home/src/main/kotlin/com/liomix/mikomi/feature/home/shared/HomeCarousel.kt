@@ -50,7 +50,7 @@ import com.liomix.mikomi.core.componentpro.rememberShatterState
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
-import com.liomix.mikomi.core.model.coverCrop
+import com.liomix.mikomi.core.model.bannerCrop
 import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
@@ -144,7 +144,7 @@ fun HomeCarousel(
     var revealed by rememberSaveable { mutableStateOf(false) }
     val shatterState = rememberShatterState()
     // 已成功载入的远程图地址：只用来按「当前页」判定揭晓时机
-    val loadedUrls = remember(ids) { mutableStateOf(emptySet<String>()) }
+    val loadedBannerUrls = remember(ids) { mutableStateOf(emptySet<String>()) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -173,7 +173,7 @@ fun HomeCarousel(
 
                     // 当前页远程图已成功载入 → 立刻粉碎盖在上面的默认图
                     val bannerUrl = items[pagerState.currentPage.mod(items.size)].bannerUrl
-                    val currentReady = bannerUrl in loadedUrls.value
+                    val currentReady = bannerUrl in loadedBannerUrls.value
                     LaunchedEffect(revealed, currentReady) {
                         if (!revealed && currentReady) {
                             shatterState.shatter()
@@ -228,7 +228,7 @@ fun HomeCarousel(
                             sharedElementKey = if (page == pagerState.currentPage) carousel.sharedElementKey else null,
                             onLoaded = {
                                 val bannerUrl = carousel.bannerUrl
-                                if (bannerUrl !in loadedUrls.value) loadedUrls.value = loadedUrls.value + bannerUrl
+                                if (bannerUrl !in loadedBannerUrls.value) loadedBannerUrls.value = loadedBannerUrls.value + bannerUrl
                             },
                             onClick = { onAnimeClick(carousel) },
                             // 整页自身不缩放不淡出：两页贴边交接，不留底色缝
@@ -339,7 +339,7 @@ private fun CarouselItem(
                 contentDescription = if (showTitle) null else carousel.title,
                 contentScale = ContentScale.Crop,
                 // 转场中节点被压窄成详情封面比例时，与详情端用同一取景中心，两端裁出同一块画面
-                alignment = carousel.coverCrop.toImageAlignment(),
+                alignment = carousel.bannerCrop.toImageAlignment(),
                 onLoadStateChange = { state ->
                     if (state == ImageLoadState.Success) onLoaded()
                 },

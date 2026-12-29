@@ -48,8 +48,8 @@ import kotlinx.coroutines.flow.map
  * 页面不需要自己拿 ExoPlayer。
  *
  * @param controller 全应用唯一的播放器控制器
- * @param title 番名（顶栏第一行 / 全屏顶栏标题）
- * @param episodeSubtitle 全屏顶栏第二行：`第 N 集 · 集标题`
+ * @param animeTitle 番名（顶栏第一行 / 全屏顶栏标题）
+ * @param episodeLine 全屏顶栏第二行：`第 N 集 · 集标题`
  * @param isFullscreen 全屏形态：铺满舞台并交给 [VideoPlaybackFull] 画控件
  * @param scale 画面填充方式
  * @param danmakuEnabled 弹幕开关（全屏弹幕图标随它变）
@@ -71,8 +71,8 @@ import kotlinx.coroutines.flow.map
 @Composable
 fun VideoPlayback(
     controller: PlaybackController,
-    title: String,
-    episodeSubtitle: String,
+    animeTitle: String,
+    episodeLine: String,
     isFullscreen: Boolean,
     scale: VideoScale,
     danmakuEnabled: Boolean,
@@ -128,8 +128,8 @@ fun VideoPlayback(
         if (isFullscreen) {
             VideoPlaybackFull(
                 controller = controller,
-                title = title,
-                episodeSubtitle = episodeSubtitle,
+                animeTitle = animeTitle,
+                episodeLine = episodeLine,
                 scale = scale,
                 danmakuEnabled = danmakuEnabled,
                 isResolving = isResolving,
@@ -149,7 +149,7 @@ fun VideoPlayback(
         } else {
             InlinePlaybackOverlay(
                 controller = controller,
-                title = title,
+                animeTitle = animeTitle,
                 isResolving = isResolving,
                 onBack = onBack,
                 onMoreClick = onMoreClick,
@@ -163,7 +163,7 @@ fun VideoPlayback(
 @Composable
 private fun BoxScope.InlinePlaybackOverlay(
     controller: PlaybackController,
-    title: String,
+    animeTitle: String,
     isResolving: Boolean,
     onBack: () -> Unit,
     onMoreClick: () -> Unit,
@@ -186,7 +186,7 @@ private fun BoxScope.InlinePlaybackOverlay(
         modifier = Modifier.align(Alignment.TopCenter),
     ) {
         InlineTopBar(
-            title = title,
+            animeTitle = animeTitle,
             onBack = onBack,
             onMoreClick = onMoreClick,
             onInteraction = controls::onInteraction,
@@ -208,7 +208,7 @@ private fun BoxScope.InlinePlaybackOverlay(
 /** 行内顶栏：返回（无箭尾的单折角）+ 左对齐标题 + 更多。 */
 @Composable
 private fun InlineTopBar(
-    title: String,
+    animeTitle: String,
     onBack: () -> Unit,
     onMoreClick: () -> Unit,
     onInteraction: () -> Unit,
@@ -240,7 +240,7 @@ private fun InlineTopBar(
         )
         // 标题左缘从 40dp 起，与底栏进度条轨道左端对齐（返回按钮触控区收窄省掉了左侧留白）
         Text(
-            text = title,
+            text = animeTitle,
             modifier = Modifier
                 .weight(1f),
             style = MaterialTheme.typography.titleMedium,

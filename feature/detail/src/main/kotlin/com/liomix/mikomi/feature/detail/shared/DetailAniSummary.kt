@@ -49,6 +49,7 @@ import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.resolvedCoverUrl
 import com.liomix.mikomi.core.theme.Theme
 import java.util.Locale
 
@@ -88,7 +89,7 @@ fun DetailAniSummary(
     coverCrop: CoverCrop = CoverCrop.Center,
 ) {
     // 头图上是深纱 + 白字，状态栏图标用浅色——由 app 按落点路由统一决定（见宿主的状态栏口径）
-    val coverUrl = anime.coverUrl ?: anime.bannerUrl
+    val coverUrl = anime.resolvedCoverUrl
     // 背景与左侧封面共用同一份 Painter：整页只向 ImageLoader 发一次请求
     val coverPainter = rememberImagePainter(coverUrl)
     // 背景与封面共用同一份由入口声明的取景中心：轮播、热搜图尺寸不同，各按各的构图裁

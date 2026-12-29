@@ -25,6 +25,7 @@ import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
+import com.liomix.mikomi.core.model.resolvedCoverUrl
 import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.theme.Theme
 
@@ -159,7 +160,7 @@ fun SharedCover(
         sharedElementKey = sharedElementKey,
     ) {
         Image(
-            model = anime.coverUrl ?: anime.bannerUrl,
+            model = anime.resolvedCoverUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

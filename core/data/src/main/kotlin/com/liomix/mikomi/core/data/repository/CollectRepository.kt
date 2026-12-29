@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * 收藏仓库：收藏列表与收藏状态读写的唯一入口（详情页收藏按钮、个人页收藏区共用）。
  *
- * 单一事实源是本地 Room 的 `anime` 行（`isFavorite` 标记 + `collectedAtEpochMs` 收藏时间）：
+ * 单一事实源是本地 Room 的 `anime` 行（`isCollected` 标记 + `collectedAtEpochMs` 收藏时间）：
  * 订阅流按最近收藏在前发射；收藏 / 取消只改标记与时间，不删除番剧缓存行，详情页仍能离线回看。
  */
 interface CollectRepository {

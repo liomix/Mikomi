@@ -178,9 +178,9 @@ fun DetailScreen(
 
         if (anime != null) {
             DetailFloatingBar(
-                // 注意：本地缓存未回来前 anime 可能是首页带来的预览（无收藏信息，isFavorite 恒 false），
+                // 注意：本地缓存未回来前 anime 可能是首页带来的预览（无收藏信息，isCollected 恒 false），
                 // 收藏状态稍后才由 Room 观察流校正 —— 等收藏链路彻底实现后再收紧入场动画时机
-                isCollected = anime.isFavorite,
+                isCollected = anime.isCollected,
                 onCollectedChange = { collected ->
                     viewModel.setCollected(anime, collected)
                     toast.show(if (collected) "收藏成功" else "已取消收藏")

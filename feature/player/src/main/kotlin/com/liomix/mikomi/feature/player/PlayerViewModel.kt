@@ -67,7 +67,7 @@ class PlayerViewModel @Inject constructor(
     private var currentLine: VideoLine? = null
     private var currentEpisodeNumber: Int = route.episodeNumber
     private var currentEpisodeId: String = route.episodeId
-    private var currentEpisodeSubtitle: String? = null
+    private var currentEpisodeTitle: String? = null
     private var currentAnimeTitle: String = ""
     private var currentAnimeCoverUrl: String? = null
     private var lastHistorySavedAtMs: Long = 0L
@@ -130,7 +130,7 @@ class PlayerViewModel @Inject constructor(
                 if (anime == null) return@collect
                 currentAnimeTitle = anime.title
                 currentAnimeCoverUrl = anime.coverUrl
-                _uiState.update { it.copy(title = anime.title) }
+                _uiState.update { it.copy(animeTitle = anime.title) }
                 if (!prepared) {
                     prepared = true
                     keyword = anime.title.ifBlank { anime.originalTitle.orEmpty() }
@@ -190,7 +190,7 @@ class PlayerViewModel @Inject constructor(
         startPositionMs: Long = 0L,
     ) {
         val items = line.episodes.mapIndexed { index, episode ->
-            EpisodeItem(id = episode.url, number = index + 1, title = cleanEpisodeTitle(episode.name))
+            EpisodeItem(id = episode.url, number = index + 1, title = cleanEpisodeTitle(episode.title))
         }
         if (items.isEmpty()) {
             _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该线路没有剧集") }
@@ -204,7 +204,7 @@ class PlayerViewModel @Inject constructor(
         currentLine = line
         currentEpisodeNumber = target.number
         currentEpisodeId = target.id
-        currentEpisodeSubtitle = target.title
+        currentEpisodeTitle = target.title
         pendingStartPositionMs = startPositionMs
         _uiState.update {
             it.copy(
@@ -372,7 +372,7 @@ class PlayerViewModel @Inject constructor(
         flushWatchHistory()
         currentEpisodeNumber = episodeNumber
         currentEpisodeId = target.url
-        currentEpisodeSubtitle = cleanEpisodeTitle(target.name)
+        currentEpisodeTitle = cleanEpisodeTitle(target.title)
         pendingStartPositionMs = 0L
         _uiState.update {
             it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
@@ -503,7 +503,7 @@ class PlayerViewModel @Inject constructor(
             episodeId = currentEpisodeId,
             animeTitle = currentAnimeTitle,
             episodeNumber = currentEpisodeNumber,
-            episodeTitle = currentEpisodeSubtitle.orEmpty(),
+            episodeTitle = currentEpisodeTitle.orEmpty(),
             coverUrl = currentAnimeCoverUrl,
             sourceId = currentSourceId.orEmpty(),
             sourceName = _uiState.value.sourceName,

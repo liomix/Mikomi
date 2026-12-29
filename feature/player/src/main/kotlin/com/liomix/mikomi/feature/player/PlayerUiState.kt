@@ -11,7 +11,7 @@ import com.liomix.mikomi.feature.player.shared.PlayerTab
  * 选集排序方向与当前播放集。
  */
 data class PlayerUiState(
-    val title: String = "",
+    val animeTitle: String = "",
     val selectedTab: PlayerTab = PlayerTab.Episodes,
     val danmakuEnabled: Boolean = true,
     val sourceName: String = "",

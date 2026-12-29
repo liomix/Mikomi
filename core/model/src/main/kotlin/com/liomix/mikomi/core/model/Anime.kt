@@ -20,7 +20,7 @@ data class Anime(
     val totalEpisodes: Int? = null,
     val releaseYear: Int? = null,
     val studio: String? = null,
-    val isFavorite: Boolean = false,
+    val isCollected: Boolean = false,
 )
 
 enum class AnimeStatus {
@@ -29,6 +29,10 @@ enum class AnimeStatus {
     Upcoming,
     Unknown,
 }
+
+/** 卡片与详情统一的取图口径：优先竖版封面，缺失或空白时退到宽幅图 */
+val Anime.resolvedCoverUrl: String?
+    get() = coverUrl?.takeIf { it.isNotBlank() } ?: bannerUrl?.takeIf { it.isNotBlank() }
 
 val Anime.statusLabel: String
     get() = when (status) {

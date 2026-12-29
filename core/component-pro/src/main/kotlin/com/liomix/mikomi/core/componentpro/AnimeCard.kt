@@ -41,6 +41,7 @@ import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.component.rememberImageCached
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
+import com.liomix.mikomi.core.model.resolvedCoverUrl
 import com.liomix.mikomi.core.model.sharedElementKey
 import kotlinx.coroutines.flow.first
 
@@ -72,7 +73,7 @@ fun AnimeCard(
     modifier: Modifier = Modifier,
     onLongClick: ((windowOffset: Offset) -> Unit)? = null,
 ) {
-    val coverUrl = anime.coverUrl ?: anime.bannerUrl
+    val coverUrl = anime.resolvedCoverUrl
     // Coil 内存缓存已命中时直接按已加载起帧：同图卡片跨页出现不重播骨架，共享封面 / 标题不闪加载态
     val coverCached = rememberImageCached(coverUrl)
     var coverLoaded by rememberSaveable(coverUrl) { mutableStateOf(coverCached) }

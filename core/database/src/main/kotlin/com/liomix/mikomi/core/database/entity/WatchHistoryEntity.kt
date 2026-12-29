@@ -11,6 +11,8 @@ data class WatchHistoryEntity(
     val episodeId: String,
     val animeTitle: String,
     val episodeNumber: Int,
+    @ColumnInfo(defaultValue = "")
+    val episodeTitle: String = "",
     val coverUrl: String? = null,
     @ColumnInfo(defaultValue = "")
     val sourceId: String = "",

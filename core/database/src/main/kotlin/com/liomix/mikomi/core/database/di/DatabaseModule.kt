@@ -40,6 +40,7 @@ object DatabaseModule {
                 MikomiDatabase.MIGRATION_11_12,
                 MikomiDatabase.MIGRATION_12_13,
                 MikomiDatabase.MIGRATION_13_14,
+                MikomiDatabase.MIGRATION_14_15,
             )
             .build()
 

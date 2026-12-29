@@ -13,6 +13,7 @@ import io.github.lyxnx.compose.ui.tablericons.outline.AdjustmentsHorizontal
 import io.github.lyxnx.compose.ui.tablericons.outline.ArrowsSort
 import io.github.lyxnx.compose.ui.tablericons.outline.AspectRatio
 import io.github.lyxnx.compose.ui.tablericons.outline.BlendMode
+import io.github.lyxnx.compose.ui.tablericons.outline.BrandBilibili
 import io.github.lyxnx.compose.ui.tablericons.outline.CameraStar
 import io.github.lyxnx.compose.ui.tablericons.outline.Carambola
 import io.github.lyxnx.compose.ui.tablericons.outline.Calendar
@@ -22,7 +23,6 @@ import io.github.lyxnx.compose.ui.tablericons.outline.Category
 import io.github.lyxnx.compose.ui.tablericons.outline.Cloud
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronRight
 import io.github.lyxnx.compose.ui.tablericons.outline.ChevronUp
-import io.github.lyxnx.compose.ui.tablericons.outline.DeviceMobile
 import io.github.lyxnx.compose.ui.tablericons.outline.DotsVertical
 import io.github.lyxnx.compose.ui.tablericons.outline.Gauge
 import io.github.lyxnx.compose.ui.tablericons.outline.History
@@ -86,9 +86,11 @@ object IconSource {
     val Palette: ImageVector by lazy { TablerIcons.Outline.Palette }
     val Carousel: ImageVector by lazy { TablerIcons.Outline.CarouselHorizontal }
     val Network: ImageVector by lazy { TablerIcons.Outline.Wifi }
+    /** Bilibili 品牌图标：历史行的剧集信息 */
+    val Bilibili: ImageVector by lazy { TablerIcons.Outline.BrandBilibili }
+
     /** 云（视频源 / 云端资源） */
     val Cloud: ImageVector by lazy { TablerIcons.Outline.Cloud }
-    val DeviceMobile: ImageVector by lazy { TablerIcons.Outline.DeviceMobile }
     /** 拼图：插件源 */
     val Puzzle: ImageVector by lazy { TablerIcons.Outline.Puzzle }
     /** 刷新：重新探测 / 重新获取 */

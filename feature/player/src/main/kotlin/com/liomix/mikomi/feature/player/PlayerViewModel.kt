@@ -67,6 +67,7 @@ class PlayerViewModel @Inject constructor(
     private var currentLine: VideoLine? = null
     private var currentEpisodeNumber: Int = route.episodeNumber
     private var currentEpisodeId: String = route.episodeId
+    private var currentEpisodeSubtitle: String? = null
     private var currentAnimeTitle: String = ""
     private var currentAnimeCoverUrl: String? = null
     private var lastHistorySavedAtMs: Long = 0L
@@ -203,6 +204,7 @@ class PlayerViewModel @Inject constructor(
         currentLine = line
         currentEpisodeNumber = target.number
         currentEpisodeId = target.id
+        currentEpisodeSubtitle = target.title
         pendingStartPositionMs = startPositionMs
         _uiState.update {
             it.copy(
@@ -370,6 +372,7 @@ class PlayerViewModel @Inject constructor(
         flushWatchHistory()
         currentEpisodeNumber = episodeNumber
         currentEpisodeId = target.url
+        currentEpisodeSubtitle = cleanEpisodeTitle(target.name)
         pendingStartPositionMs = 0L
         _uiState.update {
             it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
@@ -500,6 +503,7 @@ class PlayerViewModel @Inject constructor(
             episodeId = currentEpisodeId,
             animeTitle = currentAnimeTitle,
             episodeNumber = currentEpisodeNumber,
+            episodeTitle = currentEpisodeSubtitle.orEmpty(),
             coverUrl = currentAnimeCoverUrl,
             sourceId = currentSourceId.orEmpty(),
             sourceName = _uiState.value.sourceName,

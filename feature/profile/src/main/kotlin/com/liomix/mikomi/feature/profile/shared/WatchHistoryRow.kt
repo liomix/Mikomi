@@ -123,6 +123,10 @@ internal fun WatchHistoryRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth(),
             )
+            HistoryEpisodeRow(
+                episodeNumber = item.episodeNumber,
+                subtitle = item.episodeTitle,
+            )
             HistoryMetaRow(
                 icon = IconSource.Cloud,
                 text = remember(item.sourceName, item.lineName) {
@@ -133,9 +137,11 @@ internal fun WatchHistoryRow(
                         .ifBlank { "未知视频源" }
                 },
             )
-            HistoryMetaRow(
-                icon = IconSource.DeviceMobile,
+            Text(
                 text = remember(item.updatedAtEpochMs) { formatWatchedDate(item.updatedAtEpochMs) },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
         if (selected != null) {
@@ -200,6 +206,36 @@ private fun HistoryCover(item: WatchHistory, modifier: Modifier = Modifier) {
                 .padding(Theme.spacing.xs)
                 .height(18.dp),
         )
+    }
+}
+
+/** 剧集信息行：品牌图标 + 第 x 集 + 该集小标题（过长时匀速滚动） */
+@Composable
+private fun HistoryEpisodeRow(episodeNumber: Int, subtitle: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+    ) {
+        MikomiIcon(
+            source = IconSource.Bilibili,
+            contentDescription = null,
+            size = IconSize.Small,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "第${episodeNumber}集",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        if (subtitle.isNotBlank()) {
+            TextScrolling(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

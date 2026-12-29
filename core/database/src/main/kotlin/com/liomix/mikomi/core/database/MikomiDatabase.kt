@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         SearchHotEntity::class,
         VideoSourceEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -250,6 +250,15 @@ abstract class MikomiDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE `anime` ADD COLUMN `collectedAtEpochMs` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
+        /** 14 → 15：观看历史补当前集小标题一列，历史行展示「第x集 + 小标题」 */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `watch_history` ADD COLUMN `episodeTitle` TEXT NOT NULL DEFAULT ''",
                 )
             }
         }

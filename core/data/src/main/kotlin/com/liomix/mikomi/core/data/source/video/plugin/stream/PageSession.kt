@@ -10,6 +10,7 @@ import com.liomix.mikomi.core.network.video.plugin.HttpStatusException
 import com.liomix.mikomi.core.network.video.plugin.PageClient
 import com.liomix.mikomi.core.network.video.plugin.PageRequest
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -23,6 +24,7 @@ import kotlinx.coroutines.sync.withPermit
 class PageSession internal constructor(
     private val pageClient: PageClient,
     val rule: VideoRuleDocument,
+    private val gate: SearchGate? = null,
 ) {
 
     private val pageCache = mutableMapOf<String, String>()
@@ -47,18 +49,51 @@ class PageSession internal constructor(
     suspend fun html(url: String, referer: String? = baseReferer): String {
         pageCache[url]?.let { return it }
         val request = PageRequest(url, PlaybackHeaders.page(userAgent, referer))
-        val html = try {
-            pageClient.fetchPage(request)
+        var html = fetchHtml(request, url)
+        val activeGate = gate
+        if (activeGate != null && activeGate.isChallenge(html) && unlockGate(activeGate, url)) {
+            html = fetchHtml(request, url)
+        }
+        pageCache[url] = html
+        loadedPages++
+        return html
+    }
+
+    /** 抓页；403 时让站点验证门解锁一次再重试，其余错误照常翻译成 VideoSourceException */
+    private suspend fun fetchHtml(request: PageRequest, url: String): String {
+        try {
+            return pageClient.fetchPage(request)
         } catch (e: HttpStatusException) {
+            if (e.statusCode == HTTP_FORBIDDEN) {
+                val activeGate = gate
+                if (activeGate != null && unlockGate(activeGate, url)) {
+                    return retryFetch(request, url)
+                }
+            }
             throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
         } catch (e: IOException) {
             throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
         } catch (e: IllegalArgumentException) {
             throw VideoSourceException(VideoFailureReason.RuleBroken, url, e)
         }
-        pageCache[url] = html
-        loadedPages++
-        return html
+    }
+
+    private suspend fun retryFetch(request: PageRequest, url: String): String = try {
+        pageClient.fetchPage(request)
+    } catch (e: HttpStatusException) {
+        throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
+    } catch (e: IOException) {
+        throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
+    } catch (e: IllegalArgumentException) {
+        throw VideoSourceException(VideoFailureReason.RuleBroken, url, e)
+    }
+
+    private suspend fun unlockGate(gate: SearchGate, url: String): Boolean = try {
+        gate.unlock(rule, url)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     /**
@@ -116,5 +151,6 @@ class PageSession internal constructor(
 
     private companion object {
         const val PROBE_CONCURRENCY = 2
+        const val HTTP_FORBIDDEN = 403
     }
 }

@@ -8,6 +8,7 @@ import com.liomix.mikomi.core.data.source.video.plugin.local.VideoSourceStore
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleCache
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleDocument
 import com.liomix.mikomi.core.data.source.video.plugin.stream.PageSession
+import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchGate
 import com.liomix.mikomi.core.data.source.video.plugin.stream.StreamHintCache
 import com.liomix.mikomi.core.data.source.video.plugin.stream.StreamResolverRegistry
 import com.liomix.mikomi.core.data.source.video.prependSteps
@@ -52,7 +53,12 @@ class PluginSourceGateway @Inject constructor(
 
     override suspend fun resolve(source: VideoSource, request: StreamRequest): VideoStreamPlan {
         val rule = ruleOf(source)
-        val pages = PageSession(pageClient, rule)
+        val gate = try {
+            resolvers.resolverFor(rule.engineId) as? SearchGate
+        } catch (e: VideoSourceException) {
+            null
+        }
+        val pages = PageSession(pageClient, rule, gate)
         val hintSteps = mutableListOf<PlanStep>()
 
         val hint = hintCache.get(request.sourceId, request.lineName, request.episodeUrl)

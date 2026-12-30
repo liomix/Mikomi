@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "SKR",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://skr.skr3.cc:666",
+    "searchURL": "@base/vodsearch/-------------/?wd=@keyword",
+    "searchList": "//li[contains(concat(' ', normalize-space(@class), ' '), ' searchlist_item ')]",
+    "searchName": "//h4[contains(concat(' ', normalize-space(@class), ' '), ' vodlist_title ')]/a/text()[normalize-space()]",
+    "searchResult": "//h4[contains(concat(' ', normalize-space(@class), ' '), ' vodlist_title ')]/a",
+    "chapterRoads": "//div[contains(concat(' ', normalize-space(@class), ' '), ' play_list_box ')]",
+    "chapterResult": "//div[contains(concat(' ', normalize-space(@class), ' '), ' playlist_full ')]//a[contains(@href,'/vodplay/')]",
+    "engine": "skr"
+}

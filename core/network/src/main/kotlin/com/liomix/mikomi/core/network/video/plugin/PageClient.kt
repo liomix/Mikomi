@@ -22,6 +22,15 @@ class HttpStatusException(
     val url: String,
 ) : IOException("HTTP $statusCode: $url")
 
+/** 一次抓页的状态码与响应体：非 2xx 也保留正文，供读取站点验证挑战页 */
+data class PageFetchResult(
+    val statusCode: Int,
+    val body: String,
+) {
+    val isSuccessful: Boolean
+        get() = statusCode in 200..299
+}
+
 /**
  * 插件源的原始 HTTP 入口：抓页面与探流共用同一份会话 Cookie，其余什么都不决定。
  *
@@ -90,6 +99,17 @@ class PageClient(baseClient: OkHttpClient) {
             }
             if (!first.isSuccessful) throw HttpStatusException(first.code, request.url)
             first.body.string()
+        }
+    }
+
+    /**
+     * 抓页并保留状态码：非 2xx 不抛，返回状态码与正文。
+     *
+     * 只用于读取站点的人机验证挑战页（如 403 返回的验证脚本页）；正常抓页仍走 [fetchPage]。
+     */
+    suspend fun fetchPageWithStatus(request: PageRequest): PageFetchResult = withContext(Dispatchers.IO) {
+        executePage(request).use { response ->
+            PageFetchResult(statusCode = response.code, body = response.body.string())
         }
     }
 

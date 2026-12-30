@@ -7,6 +7,7 @@ import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.KekeStreamRe
 import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.LibvioStreamResolver
 import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.Lmm21StreamResolver
 import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.SefunStreamResolver
+import com.liomix.mikomi.core.data.source.video.plugin.stream.sites.SkrStreamResolver
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -45,6 +46,10 @@ abstract class StreamResolverModule {
     @Binds
     @IntoSet
     abstract fun bindCyfz(impl: CyfzStreamResolver): StreamResolver
+
+    @Binds
+    @IntoSet
+    abstract fun bindSkr(impl: SkrStreamResolver): StreamResolver
 
     @Binds
     @IntoSet

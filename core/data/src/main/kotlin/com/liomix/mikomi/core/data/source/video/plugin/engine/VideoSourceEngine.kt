@@ -163,12 +163,18 @@ class VideoSourceEngine @Inject constructor(
         null
     }
 
-    /** 抓页并把传输异常统一翻译成 VideoSourceException */
+    /** 抓页并把传输异常统一翻译成 VideoSourceException；403 时让站点验证门解锁一次再重试 */
     private suspend fun fetchPage(rule: VideoRuleDocument, url: String, referer: String?): String {
-        val headers = PlaybackHeaders.page(rule.userAgent, referer)
-        return try {
-            pageClient.fetchPage(PageRequest(url, headers))
+        val request = PageRequest(url, PlaybackHeaders.page(rule.userAgent, referer))
+        try {
+            return pageClient.fetchPage(request)
         } catch (e: HttpStatusException) {
+            if (e.statusCode == HTTP_FORBIDDEN) {
+                val gate = gateFor(rule)
+                if (gate != null && unlock(gate, rule, url)) {
+                    return fetchPageOnce(request, url)
+                }
+            }
             throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
         } catch (e: IOException) {
             throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
@@ -177,4 +183,17 @@ class VideoSourceEngine @Inject constructor(
         }
     }
 
+    private suspend fun fetchPageOnce(request: PageRequest, url: String): String = try {
+        pageClient.fetchPage(request)
+    } catch (e: HttpStatusException) {
+        throw VideoSourceException(VideoFailureReason.HttpError, "HTTP ${e.statusCode}", e)
+    } catch (e: IOException) {
+        throw VideoSourceException(VideoFailureReason.NetworkError, e.message ?: e::class.java.simpleName, e)
+    } catch (e: IllegalArgumentException) {
+        throw VideoSourceException(VideoFailureReason.RuleBroken, url, e)
+    }
+
+    private companion object {
+        const val HTTP_FORBIDDEN = 403
+    }
 }

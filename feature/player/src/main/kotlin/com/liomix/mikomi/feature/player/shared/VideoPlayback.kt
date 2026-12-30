@@ -1,9 +1,9 @@
 package com.liomix.mikomi.feature.player.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,13 +11,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,11 +35,12 @@ import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlayerSurface
 import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.theme.Theme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * 播放舞台：画面本体 + 内容层 + 状态层 + 控件层，行内与全屏共用同一份 [PlayerSurface]。
+ * 播放舞台：画面本体 + 内容层 + 状态层 + 手势层 + 控件层 + 手势反馈层，行内与全屏共用同一份 [PlayerSurface]。
  *
  * 全屏切换只换舞台外框尺寸与控件层（[VideoPlaybackFull] / [InlinePlaybackOverlay]），
  * 画面本体在组合里始终是同一个节点 —— 不重建 Surface，切全屏不会黑一帧
@@ -41,6 +48,9 @@ import kotlinx.coroutines.flow.map
  *
  * 行内形态**不沉浸**：状态栏白底黑字与白色占位由页面负责，这里只画 16:9 画面；
  * 全屏形态铺满整屏（页面配沉浸系统栏）。
+ *
+ * 控件显隐、锁定态、手势反馈都收在本层：行内与全屏只负责按状态画各自版式，
+ * 手势层统一在控件层之下（按钮优先收到点击），反馈层在控件层之上（不拦截触摸）。
  *
  * 画面与控制层都只认 [controller]：命令直接交给它，进度只订阅它的状态，
  * 页面不需要自己拿 ExoPlayer。
@@ -99,14 +109,45 @@ fun VideoPlayback(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = PlaybackActivity(false, false))
 
+    val gestureState = remember { PlayerGestureState() }
+    var locked by rememberSaveable { mutableStateOf(false) }
+    var unlockHintVisible by remember { mutableStateOf(false) }
+    var unlockHintTick by remember { mutableIntStateOf(0) }
+    val controls = rememberPlaybackOverlayState(controller, isResolving, locked)
+
+    // 退出全屏时清掉只属于全屏的锁定态
+    LaunchedEffect(isFullscreen) {
+        if (!isFullscreen) {
+            locked = false
+            unlockHintVisible = false
+            gestureState.zoomScale = 1f
+            gestureState.zoomOffset = Offset.Zero
+        }
+    }
+    // 锁定后点画面露出的解锁胶囊：几秒无操作自动收起
+    LaunchedEffect(unlockHintVisible, unlockHintTick) {
+        if (unlockHintVisible) {
+            delay(ControlsAutoHideMillis)
+            unlockHintVisible = false
+        }
+    }
+
     Box(
         modifier = modifier
-            .background(Color.Black),
+            .background(Color.Black)
+            .clipToBounds(),
     ) {
-        // 1. 画面本体：始终是同一个 AndroidView，全屏只是舞台外框变大
+        // 1. 画面本体：始终是同一个 AndroidView，全屏只是舞台外框变大；双指缩放只作用于画面层
         PlayerSurface(
             controller = controller,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = gestureState.zoomScale
+                    scaleY = gestureState.zoomScale
+                    translationX = gestureState.zoomOffset.x
+                    translationY = gestureState.zoomOffset.y
+                },
             scale = scale,
             visible = surfaceVisible,
         )
@@ -122,10 +163,28 @@ fun VideoPlayback(
                 size = PlayerLoadingSize,
             )
         }
-        // 4. 控件层：行内（返回 / 标题 / 更多 + 进度条底栏）或全屏（VideoPlaybackFull）
+        // 4. 手势层：透明铺满，位于控件之下；解析中禁用
+        PlayerGestureLayer(
+            controller = controller,
+            state = gestureState,
+            enabled = !isResolving,
+            locked = isFullscreen && locked,
+            onTap = controls::toggle,
+            onUnlockHint = {
+                unlockHintVisible = true
+                unlockHintTick++
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+        // 5. 控件层：行内（返回 / 标题 / 更多 + 进度条底栏）或全屏（VideoPlaybackFull）
         if (isFullscreen) {
             VideoPlaybackFull(
                 controller = controller,
+                controls = controls,
+                locked = locked,
+                onLockedChange = { locked = it },
+                unlockHintVisible = unlockHintVisible,
+                onUnlockHintVisibleChange = { unlockHintVisible = it },
                 animeTitle = animeTitle,
                 episodeLine = episodeLine,
                 scale = scale,
@@ -147,6 +206,7 @@ fun VideoPlayback(
         } else {
             InlinePlaybackOverlay(
                 controller = controller,
+                controls = controls,
                 animeTitle = animeTitle,
                 isResolving = isResolving,
                 onBack = onBack,
@@ -154,31 +214,26 @@ fun VideoPlayback(
                 onToggleFullscreen = onToggleFullscreen,
             )
         }
+        // 6. 手势反馈层：双击图标 / 倍速 / 亮度音量 / seek 预览，不拦截触摸
+        PlayerGestureFeedback(
+            state = gestureState,
+            fullPreview = isFullscreen,
+            modifier = Modifier.matchParentSize(),
+        )
     }
 }
 
-/** 行内控件层：手势切显隐 + 顶栏（返回 / 标题 / 更多）+ 底栏（播放 / 进度 / 时间 / 全屏） */
+/** 行内控件层：顶栏（返回 / 标题 / 更多）+ 底栏（播放 / 进度 / 时间 / 全屏） */
 @Composable
 private fun BoxScope.InlinePlaybackOverlay(
     controller: PlaybackController,
+    controls: PlaybackOverlayState,
     animeTitle: String,
     isResolving: Boolean,
     onBack: () -> Unit,
     onMoreClick: () -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
-    val controls = rememberPlaybackOverlayState(controller, isResolving)
-    val resolvingNow by rememberUpdatedState(isResolving)
-    // 手势层：点空白处切换控件显隐；解析期间停用，避免误触
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { if (!resolvingNow) controls.toggle() },
-                )
-            },
-    )
     ControlsVisibility(
         visible = controls.visible,
         modifier = Modifier.align(Alignment.TopCenter),
@@ -265,7 +320,7 @@ private fun InlineTopBar(
  * 行内底栏：播放键 + 细轨道进度条 + 时间 + 全屏。
  *
  * 只有这一层订阅播放状态（200ms 一次的进度变化只让底栏重组，画面与顶栏不动）；
- * 拖动进度时用本地 `scrubbing` 跟手，松手才真的 seek，避免播放器被来回拽。
+ * 拖动进度条时上方浮出紧凑时间胶囊，松手才真的 seek，避免播放器被来回拽。
  */
 @Composable
 private fun InlineBottomBar(
@@ -293,54 +348,67 @@ private fun InlineBottomBar(
         ?.let { (it * durationMs).toLong() }
         ?: state.positionMs
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(BottomScrim)
-            // 两侧不再留内边距：按钮触控盒里已经自带一圈空白，省下来全给进度条
-            .padding(
-                top = Theme.spacing.xxl,
-                // 底边不留：底栏图标贴画面底缘（图标在按钮盒里自带 14dp 内缩）
-                bottom = Theme.spacing.none,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OverlayIconButton(
-            icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
-            contentDescription = if (state.isPlaying) "暂停" else "播放",
-            modifier = Modifier.padding(start = SideControlInset),
-            hitWidth = SideControlHitWidth,
-            onClick = {
-                onInteraction()
-                controller.togglePlayPause()
-            },
-        )
-        PlaybackSeekBar(
-            played = played,
-            buffered = buffered,
-            scrubState = scrubState,
-            enabled = durationMs > 0L,
-            onInteraction = onInteraction,
-            onSeekingChanged = onSeekingChanged,
-            onSeek = { fraction -> if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong()) },
-            // 也不加横向内边距：进度条吃满剩余宽度，只在两端留滑块自己的半径
-            modifier = Modifier.weight(1f),
-        )
-        PlaybackTimeText(
-            positionMs = shownPositionMs,
-            durationMs = state.durationMs,
-            // 收窄时间左侧留白（右侧由全屏按钮的 14dp 图标留白承担），宽度让给进度条
-            modifier = Modifier.padding(start = Theme.spacing.xs),
-        )
-        OverlayIconButton(
-            icon = IconSource.Fullscreen,
-            contentDescription = "全屏",
-            modifier = Modifier.padding(end = SideControlInset),
-            hitWidth = SideControlHitWidth,
-            onClick = {
-                onInteraction()
-                onToggleFullscreen()
-            },
-        )
+        if (scrubState.isScrubbing) {
+            SeekPreviewPopup(
+                targetMs = shownPositionMs,
+                durationMs = state.durationMs,
+                compact = true,
+                modifier = Modifier.padding(bottom = Theme.spacing.xs),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BottomScrim)
+                // 两侧不再留内边距：按钮触控盒里已经自带一圈空白，省下来全给进度条
+                .padding(
+                    top = Theme.spacing.xxl,
+                    // 底边不留：底栏图标贴画面底缘（图标在按钮盒里自带 14dp 内缩）
+                    bottom = Theme.spacing.none,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OverlayIconButton(
+                icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
+                contentDescription = if (state.isPlaying) "暂停" else "播放",
+                modifier = Modifier.padding(start = SideControlInset),
+                hitWidth = SideControlHitWidth,
+                onClick = {
+                    onInteraction()
+                    controller.togglePlayPause()
+                },
+            )
+            PlaybackSeekBar(
+                played = played,
+                buffered = buffered,
+                scrubState = scrubState,
+                enabled = durationMs > 0L,
+                onInteraction = onInteraction,
+                onSeekingChanged = onSeekingChanged,
+                onSeek = { fraction -> if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong()) },
+                // 也不加横向内边距：进度条吃满剩余宽度，只在两端留滑块自己的半径
+                modifier = Modifier.weight(1f),
+            )
+            PlaybackTimeText(
+                positionMs = shownPositionMs,
+                durationMs = state.durationMs,
+                // 收窄时间左侧留白（右侧由全屏按钮的 14dp 图标留白承担），宽度让给进度条
+                modifier = Modifier.padding(start = Theme.spacing.xs),
+            )
+            OverlayIconButton(
+                icon = IconSource.Fullscreen,
+                contentDescription = "全屏",
+                modifier = Modifier.padding(end = SideControlInset),
+                hitWidth = SideControlHitWidth,
+                onClick = {
+                    onInteraction()
+                    onToggleFullscreen()
+                },
+            )
+        }
     }
 }

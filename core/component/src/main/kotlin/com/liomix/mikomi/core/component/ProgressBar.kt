@@ -34,16 +34,23 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.theme.Hue
 import com.liomix.mikomi.core.theme.Theme
 
-/** 两档高度：默认 16dp，色相环 24dp */
+/** 三档高度：默认 16dp，色相环 24dp，浮层细条 4dp */
 object ProgressBarDefaults {
     val Height: Dp = 16.dp
     val TallHeight: Dp = 24.dp
+    val ThinHeight: Dp = 4.dp
 }
 
-/** 轨道样式：品牌色填充，或色相光谱底 */
-enum class ProgressBarStyle {
-    Brand,
-    Spectrum,
+/** 轨道样式：品牌色填充、色相光谱底，或压媒体 / 浮层上的半透明细条 */
+sealed interface ProgressBarStyle {
+    /** 品牌色填充 */
+    data object Brand : ProgressBarStyle
+
+    /** 色相光谱底 */
+    data object Spectrum : ProgressBarStyle
+
+    /** 压媒体 / 浮层上：半透明白轨 + 主题色填充，两端圆头 */
+    data object Overlay : ProgressBarStyle
 }
 
 /** 交互语义：只读展示，或可点可拖的滑杆 */
@@ -80,7 +87,10 @@ fun ProgressBar(
     // 手势块要读最新回调，但 pointerInput 的 key 不能随 lambda 变化
     val onChange = rememberUpdatedState(slider?.onProgressChange)
     val onFinished = rememberUpdatedState(slider?.onProgressChangeFinished)
-    val trackShape = RoundedCornerShape(height / 4)
+    val trackShape = when (style) {
+        ProgressBarStyle.Overlay -> RoundedCornerShape(height / 2)
+        else -> RoundedCornerShape(height / 4)
+    }
     val thumbWidth = height / 3
     val thumbHeight = height * 2 / 3
     val spectrum = remember { Brush.horizontalGradient(Hue.spectrum()) }
@@ -112,6 +122,21 @@ fun ProgressBar(
                         .align(Alignment.CenterStart)
                         .fillMaxHeight()
                         .fillMaxWidth(fraction)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+            ProgressBarStyle.Overlay -> {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color.White.copy(alpha = 0.30f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .fillMaxWidth(fraction)
+                        .clip(trackShape)
                         .background(MaterialTheme.colorScheme.primary),
                 )
             }

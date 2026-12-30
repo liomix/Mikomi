@@ -1,11 +1,13 @@
 package com.liomix.mikomi.core.media.player
 
+import android.view.LayoutInflater
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.liomix.mikomi.core.media.R
 
 /**
  * 画面填充方式：与 Media3 的缩放模式一一对应，不做别的推断。
@@ -30,6 +32,9 @@ enum class VideoScale {
  * - `resizeMode` 跟着 [scale] 走（填充方式就是它）；
  * - `onRelease` 里把 `player` 置空：PlayerView 持有 Surface，不置空会跟着 Activity 泄漏。
  *
+ * 画面用 `texture_view` 而不是默认的 `surface_view`：TextureView 跟随 View 变换，
+ * 播放页的双指缩放（graphicsLayer scale / translate）才能作用到画面上；SurfaceView 独立合成、不吃视图变换。
+ *
  * 不要给这个 `AndroidView` 加 key，也不要在别处再组合一份：Surface 一旦重建，
  * 切全屏 / 出错重试时就会黑一帧。
  *
@@ -46,7 +51,7 @@ fun PlayerSurface(
 ) {
     AndroidView(
         factory = { context ->
-            PlayerView(context).apply {
+            (LayoutInflater.from(context).inflate(R.layout.player_surface, null) as PlayerView).apply {
                 useController = false
                 player = controller.exoPlayer
             }

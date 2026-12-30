@@ -1,7 +1,6 @@
 package com.liomix.mikomi.feature.player.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +17,15 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +41,6 @@ import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.MediaTitleStyle
 import com.liomix.mikomi.core.theme.Theme
-import kotlinx.coroutines.delay
 
 /** 倍速菜单档位：一个连续可选的常用档，当前档在菜单里高亮主题色 */
 private val SpeedOptions = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
@@ -75,6 +69,11 @@ private val FullscreenControlHeight = 36.dp
 @Composable
 internal fun VideoPlaybackFull(
     controller: PlaybackController,
+    controls: PlaybackOverlayState,
+    locked: Boolean,
+    onLockedChange: (Boolean) -> Unit,
+    unlockHintVisible: Boolean,
+    onUnlockHintVisibleChange: (Boolean) -> Unit,
     animeTitle: String,
     episodeLine: String,
     scale: VideoScale,
@@ -94,40 +93,8 @@ internal fun VideoPlaybackFull(
     onExitFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var locked by rememberSaveable { mutableStateOf(false) }
-    var unlockHintVisible by remember { mutableStateOf(false) }
-    var unlockHintTick by remember { mutableIntStateOf(0) }
-    val controls = rememberPlaybackOverlayState(controller, isResolving, locked)
-    val resolvingNow by rememberUpdatedState(isResolving)
-
-    // 锁定后点画面只露一下解锁胶囊，几秒后自动收起
-    LaunchedEffect(unlockHintVisible, unlockHintTick) {
-        if (unlockHintVisible) {
-            delay(ControlsAutoHideMillis)
-            unlockHintVisible = false
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. 手势层：未锁定时点空白切控件显隐；锁定后只唤出解锁胶囊；解析期间停用
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            if (resolvingNow) return@detectTapGestures
-                            if (locked) {
-                                unlockHintVisible = true
-                                unlockHintTick++
-                            } else {
-                                controls.toggle()
-                            }
-                        },
-                    )
-                },
-        )
-        // 2. 顶栏：返回 + 番名 / 集名 + 设置
+        // 1. 顶栏：返回 + 番名 / 集名 + 设置
         ControlsVisibility(
             visible = controls.visible && !locked,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -166,8 +133,8 @@ internal fun VideoPlaybackFull(
                     icon = IconSource.Lock,
                     description = "锁定",
                     onClick = {
-                        locked = true
-                        unlockHintVisible = false
+                        onLockedChange(true)
+                        onUnlockHintVisibleChange(false)
                         controls.hide()
                     },
                 )
@@ -184,8 +151,8 @@ internal fun VideoPlaybackFull(
                 icon = IconSource.Unlock,
                 description = "解锁",
                 onClick = {
-                    locked = false
-                    unlockHintVisible = false
+                    onLockedChange(false)
+                    onUnlockHintVisibleChange(false)
                     controls.onInteraction()
                 },
             )
@@ -381,115 +348,128 @@ private fun FullscreenBottomBar(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(BottomScrim)
-            .padding(
-                start = Theme.spacing.md,
-                end = Theme.spacing.md,
-                top = Theme.spacing.xxl,
-                bottom = Theme.spacing.xs,
-            ),
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PlaybackTimeText(
-            positionMs = shownPositionMs,
-            durationMs = state.durationMs,
-            // 与轨道左端对齐：轨道画布内缩了一个滑块半径
-            modifier = Modifier.padding(start = SeekBarThumbRadius),
-        )
-        PlaybackSeekBar(
-            played = played,
-            buffered = buffered,
-            scrubState = scrubState,
-            enabled = durationMs > 0L,
-            onInteraction = onInteraction,
-            onSeekingChanged = onSeekingChanged,
-            onSeek = { fraction -> if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong()) },
+        if (scrubState.isScrubbing) {
+            SeekPreviewPopup(
+                targetMs = shownPositionMs,
+                durationMs = state.durationMs,
+                compact = false,
+                modifier = Modifier.padding(bottom = Theme.spacing.sm),
+            )
+        }
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SeekBarFullHeight),
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+                .background(BottomScrim)
+                .padding(
+                    start = Theme.spacing.md,
+                    end = Theme.spacing.md,
+                    top = Theme.spacing.xxl,
+                    bottom = Theme.spacing.xs,
+                ),
         ) {
-            // 左组：切集与弹幕
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FullscreenIconButton(
-                    icon = IconSource.PreviousEpisode,
-                    contentDescription = "上一集",
-                    enabled = canPreviousEpisode,
-                    onClick = {
-                        onInteraction()
-                        onPreviousEpisode()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
-                    contentDescription = if (state.isPlaying) "暂停" else "播放",
-                    onClick = {
-                        onInteraction()
-                        controller.togglePlayPause()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = IconSource.NextEpisode,
-                    contentDescription = "下一集",
-                    enabled = canNextEpisode,
-                    onClick = {
-                        onInteraction()
-                        onNextEpisode()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = if (danmakuEnabled) IconSource.DanmakuOn else IconSource.DanmakuOff,
-                    contentDescription = if (danmakuEnabled) "关闭弹幕" else "开启弹幕",
-                    onClick = {
-                        onInteraction()
-                        onDanmakuToggle()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = IconSource.DanmakuSettings,
-                    contentDescription = "弹幕设置",
-                    onClick = {
-                        onInteraction()
-                        onDanmakuSettingsClick()
-                    },
-                )
-            }
-            // 右组：倍速与画面
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SpeedButton(
-                    controller = controller,
-                    speed = state.speed,
-                    onInteraction = onInteraction,
-                )
-                FullscreenIconButton(
-                    icon = IconSource.Fill,
-                    contentDescription = scaleDescription,
-                    onClick = {
-                        onInteraction()
-                        onToggleScale()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = IconSource.Episodes,
-                    contentDescription = "选集",
-                    onClick = {
-                        onInteraction()
-                        onEpisodesClick()
-                    },
-                )
-                FullscreenIconButton(
-                    icon = IconSource.ExitFullscreen,
-                    contentDescription = "退出全屏",
-                    onClick = {
-                        onInteraction()
-                        onExitFullscreen()
-                    },
-                )
+                PlaybackTimeText(
+                positionMs = shownPositionMs,
+                durationMs = state.durationMs,
+                // 与轨道左端对齐：轨道画布内缩了一个滑块半径
+                modifier = Modifier.padding(start = SeekBarThumbRadius),
+            )
+            PlaybackSeekBar(
+                played = played,
+                buffered = buffered,
+                scrubState = scrubState,
+                enabled = durationMs > 0L,
+                onInteraction = onInteraction,
+                onSeekingChanged = onSeekingChanged,
+                onSeek = { fraction -> if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong()) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SeekBarFullHeight),
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+            ) {
+                // 左组：切集与弹幕
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FullscreenIconButton(
+                        icon = IconSource.PreviousEpisode,
+                        contentDescription = "上一集",
+                        enabled = canPreviousEpisode,
+                        onClick = {
+                            onInteraction()
+                            onPreviousEpisode()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = if (state.isPlaying) IconSource.Pause else IconSource.PlayFilled,
+                        contentDescription = if (state.isPlaying) "暂停" else "播放",
+                        onClick = {
+                            onInteraction()
+                            controller.togglePlayPause()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = IconSource.NextEpisode,
+                        contentDescription = "下一集",
+                        enabled = canNextEpisode,
+                        onClick = {
+                            onInteraction()
+                            onNextEpisode()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = if (danmakuEnabled) IconSource.DanmakuOn else IconSource.DanmakuOff,
+                        contentDescription = if (danmakuEnabled) "关闭弹幕" else "开启弹幕",
+                        onClick = {
+                            onInteraction()
+                            onDanmakuToggle()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = IconSource.DanmakuSettings,
+                        contentDescription = "弹幕设置",
+                        onClick = {
+                            onInteraction()
+                            onDanmakuSettingsClick()
+                        },
+                    )
+                }
+                // 右组：倍速与画面
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SpeedButton(
+                        controller = controller,
+                        speed = state.speed,
+                        onInteraction = onInteraction,
+                    )
+                    FullscreenIconButton(
+                        icon = IconSource.Fill,
+                        contentDescription = scaleDescription,
+                        onClick = {
+                            onInteraction()
+                            onToggleScale()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = IconSource.Episodes,
+                        contentDescription = "选集",
+                        onClick = {
+                            onInteraction()
+                            onEpisodesClick()
+                        },
+                    )
+                    FullscreenIconButton(
+                        icon = IconSource.ExitFullscreen,
+                        contentDescription = "退出全屏",
+                        onClick = {
+                            onInteraction()
+                            onExitFullscreen()
+                        },
+                    )
+                }
             }
         }
     }

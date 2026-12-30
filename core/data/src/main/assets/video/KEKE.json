@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "KEKE",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://www.keke1.app|https://www.kkys01.com|https://www.kkys02.com|https://www.kkys03.com",
+    "searchURL": "@base/search?k=@keyword",
+    "searchList": "//a[contains(concat(' ', normalize-space(@class), ' '), ' search-result-item ')]",
+    "searchName": "//div[contains(concat(' ', normalize-space(@class), ' '), ' title ')]",
+    "searchResult": "self::a",
+    "chapterRoads": "//div[contains(concat(' ', normalize-space(@class), ' '), ' episode-list ')]",
+    "chapterResult": "//a",
+    "engine": "keke"
+}

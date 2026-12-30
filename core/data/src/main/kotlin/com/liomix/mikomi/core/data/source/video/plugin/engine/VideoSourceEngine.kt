@@ -4,6 +4,7 @@ import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleDocument
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleSelector
 import com.liomix.mikomi.core.data.source.video.plugin.rule.attr
 import com.liomix.mikomi.core.data.source.video.plugin.rule.text
+import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchDecorator
 import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchGate
 import com.liomix.mikomi.core.data.source.video.plugin.stream.StreamResolverRegistry
 import com.liomix.mikomi.core.data.source.video.shared.PlaybackHeaders
@@ -36,14 +37,45 @@ class VideoSourceEngine @Inject constructor(
     private val resolvers: StreamResolverRegistry,
 ) {
 
-    /** 按规则搜索：命中按页面出现顺序返回；空列表表示源能跑但没搜到 */
+    /**
+     * 按规则搜索：命中按页面出现顺序返回；空列表表示源能跑但没搜到。
+     *
+     * 规则可声明多个同构镜像（baseURL 用 `|` 分隔）：按顺序尝试，抓页失败换下一个镜像，
+     * 第一个成功抓到的页面就按它的结果返回（不因搜不到而重复打其他镜像）。
+     */
     suspend fun search(rule: VideoRuleDocument, keyword: String): List<VideoSearchHit> {
-        val url = rule.searchUrl.replace(KEYWORD_TOKEN, URLEncoder.encode(keyword, Charsets.UTF_8.name()))
-        val html = unlockIfChallenged(rule, url, fetchPage(rule, url, rule.baseUrl.ifBlank { null }))
-        val document = VideoRuleSelector.document(html, url)
+        val encodedKeyword = URLEncoder.encode(keyword, Charsets.UTF_8.name())
+        var lastFailure: Exception? = null
+        for (url in rule.searchUrls(encodedKeyword)) {
+            try {
+                return searchAt(rule, url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastFailure = e
+            }
+        }
+        val cause = lastFailure
+        if (cause is VideoSourceException) throw cause
+        throw VideoSourceException(
+            VideoFailureReason.NetworkError,
+            cause?.message ?: rule.name,
+            cause,
+        )
+    }
+
+    private suspend fun searchAt(rule: VideoRuleDocument, url: String): List<VideoSearchHit> {
+        val fetchUrl = decorateSearch(rule, url)
+        val referer = rule.baseUrl.ifBlank { null }
+        var html = fetchPage(rule, fetchUrl, referer)
+        val gate = gateFor(rule)
+        if (gate != null && gate.isChallenge(html) && unlock(gate, rule, url)) {
+            html = fetchPage(rule, fetchUrl, referer)
+        }
+        val document = VideoRuleSelector.document(html, fetchUrl)
         return VideoRuleSelector.select(document, rule.searchList).mapNotNull { node ->
             val title = VideoRuleSelector.firstText(node, rule.searchName) ?: return@mapNotNull null
-            val href = VideoRuleSelector.firstHref(node, rule.searchResult, url) ?: return@mapNotNull null
+            val href = VideoRuleSelector.firstHref(node, rule.searchResult, fetchUrl) ?: return@mapNotNull null
             VideoSearchHit(title = title, url = href)
         }
     }
@@ -86,23 +118,29 @@ class VideoSourceEngine @Inject constructor(
         }
     }
 
-    /** 搜索页撞上站点验证挑战时，让声明了 [SearchGate] 的站点 resolver 解锁一次再重抓；其余情况原样返回 */
-    private suspend fun unlockIfChallenged(rule: VideoRuleDocument, url: String, html: String): String {
-        val gate = try {
-            resolvers.resolverFor(rule.engineId) as? SearchGate
-        } catch (e: VideoSourceException) {
-            null
-        } ?: return html
-        if (!gate.isChallenge(html)) return html
-        val unlocked = try {
-            gate.unlock(rule, url)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            false
-        }
-        if (!unlocked) return html
-        return fetchPage(rule, url, rule.baseUrl.ifBlank { null })
+    /** 站点 resolver 在搜索前补参数（如 keke 首页令牌）；未声明则用原地址 */
+    private suspend fun decorateSearch(rule: VideoRuleDocument, url: String): String {
+        val decorator = resolverFor(rule.engineId) as? SearchDecorator ?: return url
+        return decorator.decorate(rule, url)
+    }
+
+    /** 搜索页撞上站点验证挑战时，让声明了 [SearchGate] 的站点 resolver 解锁一次 */
+    private fun gateFor(rule: VideoRuleDocument): SearchGate? =
+        resolverFor(rule.engineId) as? SearchGate
+
+    private suspend fun unlock(gate: SearchGate, rule: VideoRuleDocument, url: String): Boolean = try {
+        gate.unlock(rule, url)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+    /** 按 engineId 取站点 resolver；不认识的 engine 视为没有钩子，交给通用流程 */
+    private fun resolverFor(engineId: String): Any? = try {
+        resolvers.resolverFor(engineId)
+    } catch (e: VideoSourceException) {
+        null
     }
 
     /** 量首集页延迟：超时 / 网络失败都算量不到（null），绝不让它把探源拖成失败 */
@@ -128,7 +166,4 @@ class VideoSourceEngine @Inject constructor(
         }
     }
 
-    private companion object {
-        const val KEYWORD_TOKEN = "@keyword"
-    }
 }

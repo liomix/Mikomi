@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "K9DM",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://www.k9dm.com|https://11kt.net",
+    "searchURL": "@base/index.php/vod/search/wd/@keyword.html",
+    "searchList": "//dl[contains(concat(' ', normalize-space(@class), ' '), ' fed-deta-info ')]",
+    "searchName": "//h1[contains(concat(' ', normalize-space(@class), ' '), ' fed-part-eone ')]/a",
+    "searchResult": "//h1[contains(concat(' ', normalize-space(@class), ' '), ' fed-part-eone ')]/a",
+    "chapterRoads": "//div[contains(concat(' ', normalize-space(@class), ' '), ' fed-play-item ')]",
+    "chapterResult": "//a[contains(@href,'/vod/play/')]",
+    "engine": "k9dm"
+}

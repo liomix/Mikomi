@@ -28,14 +28,14 @@ object VideoRuleFormat {
         }
         val name = root.optString("name").trim()
         if (name.isEmpty()) throw VideoSourceException(VideoFailureReason.RuleBroken, "name")
-        val baseUrl = root.optString("baseURL").trim()
-        if (baseUrl.isEmpty()) throw VideoSourceException(VideoFailureReason.RuleBroken, "baseURL")
-        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+        val baseUrls = VideoRuleDocument.parseBaseUrls(root.optString("baseURL"))
+        if (baseUrls.isEmpty()) throw VideoSourceException(VideoFailureReason.RuleBroken, "baseURL")
+        if (baseUrls.any { !it.startsWith("http://") && !it.startsWith("https://") }) {
             throw VideoSourceException(VideoFailureReason.RuleBroken, "baseURL")
         }
         return VideoRuleMeta(
             name = name,
-            baseUrl = baseUrl,
+            baseUrl = baseUrls.first(),
             engineId = root.optString("engine").trim(),
             version = parseVersion(root.optString("version")),
         )

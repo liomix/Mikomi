@@ -34,6 +34,10 @@ enum class AnimeStatus {
 val Anime.resolvedCoverUrl: String?
     get() = coverUrl?.takeIf { it.isNotBlank() } ?: bannerUrl?.takeIf { it.isNotBlank() }
 
+/** 用番名去视频源搜索时的统一关键词：展示名优先，空白时退回原名 */
+val Anime.searchKeyword: String
+    get() = title.ifBlank { originalTitle.orEmpty() }
+
 val Anime.statusLabel: String
     get() = when (status) {
         AnimeStatus.Airing -> "连载中"

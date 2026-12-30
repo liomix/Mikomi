@@ -152,6 +152,7 @@ internal class PlaybackOverlayState {
 
 /**
  * 订阅播放器的起播 / 缓冲翻转并驱动 [PlaybackOverlayState] 的自动显隐。
+ * 行内与全屏各自持有一份状态实例（各自显隐互不影响）。
  *
  * @param isResolving 正在解析播放地址：强制露出顶部控件（返回可用）
  * @param locked 全屏锁定：强制收起控件且不参与自动显隐计时

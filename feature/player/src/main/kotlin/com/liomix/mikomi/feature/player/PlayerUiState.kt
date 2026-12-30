@@ -6,9 +6,8 @@ import com.liomix.mikomi.feature.player.shared.PlayerTab
 /**
  * 播放页状态：版面用到的都收在这里。
  *
- * 视频源层还没接入，选集列表先由页面状态持有（默认空）；
- * 其余项：顶栏标题、当前标签、弹幕开关、当前视频源名（源名未知时为空，标签栏不显示源标签）、
- * 选集排序方向与当前播放集。
+ * 各项：顶栏标题、当前标签、弹幕开关、当前视频源名与线路名（源名未知时为空）、
+ * 选集加载 / 失败态、选集排序方向与当前播放集、换源抽屉、一次性失败提示、播放阶段。
  */
 data class PlayerUiState(
     val animeTitle: String = "",
@@ -20,33 +19,40 @@ data class PlayerUiState(
     val commentCount: Int? = null,
     val isEpisodesLoading: Boolean = false,
     val episodes: List<EpisodeItem> = emptyList(),
+    /** 探源失败原因：选集区据此显示空态与重试入口；重新探测或选中线路时清空 */
+    val episodesError: String? = null,
     val selectedEpisodeId: String? = null,
     val order: EpisodeOrder = EpisodeOrder.Ascending,
     /** 当前正在播 / 选中的集号（1 起）：换源后仍用它定位同一集 */
     val currentEpisodeNumber: Int = 1,
     /** 网页换源抽屉（与详情页共用同一份 PlaybackPickerState / 组件） */
     val playbackPicker: PlaybackPickerState = PlaybackPickerState(),
-    /** 正在出流 / 探测播放地址（用于禁用重复点击与提示） */
-    val isResolving: Boolean = false,
     /** 一次性的播放失败提示；页面展示后调 onPlaybackErrorShown 清掉 */
     val playbackError: String? = null,
-    /** 播放阶段：决定是否挂隐藏 WebView 与解析遮罩 */
+    /** 播放阶段：决定画面状态层与隐藏 WebView 的挂载，是“是否在解析”的唯一事实来源 */
     val phase: PlayerPhase = PlayerPhase.Idle,
 )
 
-/** 播放阶段：嗅探中、等首帧、播放中分开，遮罩只在 Resolving / Starting 期间显示 */
+/** 播放阶段：要流、嗅探、等首帧、播放中分开，遮罩只在 [isResolving] 期间显示 */
 sealed interface PlayerPhase {
 
     data object Idle : PlayerPhase
 
+    /** 正在向视频源要流（解析地址），尚未决定走原生还是网页 */
+    data object Preparing : PlayerPhase
+
     /** 隐藏 WebView 加载播放页，等站点播放器自己发流请求 */
-    data class Resolving(val pageUrl: String, val userAgent: String) : PlayerPhase
+    data class Sniffing(val pageUrl: String, val userAgent: String) : PlayerPhase
 
     /** 已接手流并交给 Media3，等第一帧真的画出来再撤遮罩 */
     data object Starting : PlayerPhase
 
     data object Playing : PlayerPhase
 }
+
+/** 画面区是否处于“解析 / 起播中”：这些阶段显示黑底状态层 */
+val PlayerPhase.isResolving: Boolean
+    get() = this is PlayerPhase.Preparing || this is PlayerPhase.Sniffing || this is PlayerPhase.Starting
 
 /** 选集排序方向：正序（集号小在前）或倒序 */
 enum class EpisodeOrder {

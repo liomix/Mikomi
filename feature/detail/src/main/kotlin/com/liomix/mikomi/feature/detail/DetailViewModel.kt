@@ -16,6 +16,7 @@ import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.AnimeCredit
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CreditKind
+import com.liomix.mikomi.core.model.searchKeyword
 import com.liomix.mikomi.core.model.video.SourceProbe
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -307,7 +308,7 @@ class DetailViewModel @Inject constructor(
         val anime = uiState.value.anime ?: return
         if (playbackPicker.value.visible) return
         playbackPicker.update { it.copy(visible = true, errorMessage = null) }
-        probeSources(anime.keyword(), forceRefresh = false)
+        probeSources(anime.searchKeyword, forceRefresh = false)
     }
 
     fun dismissPlaybackPicker() {
@@ -343,7 +344,7 @@ class DetailViewModel @Inject constructor(
      */
     suspend fun refreshPlaybackPicker() {
         val anime = uiState.value.anime ?: return
-        probeSources(anime.keyword(), forceRefresh = true)
+        probeSources(anime.searchKeyword, forceRefresh = true)
         probeJob?.join()
     }
 
@@ -421,8 +422,6 @@ private data class TabsUi(
 )
 
 /** 探源用番名：优先展示名，空时回退原名 */
-private fun Anime.keyword(): String = title.ifBlank { originalTitle.orEmpty() }
-
 /**
  * 保留入场素材的标题与图片：共享标题 / 共享封面落地就是用户点进来的那一份（轮播 / 热搜的运营标题与配图），
  * 数据回来后不换字也不换图，标题不会落地又变成另一行（Bangumi 标题）；其余事实字段用最新数据。

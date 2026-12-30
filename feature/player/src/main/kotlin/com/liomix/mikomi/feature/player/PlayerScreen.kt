@@ -130,14 +130,14 @@ fun PlayerScreen(
                 surfaceVisible = true
             } else if (wasResumed) {
                 surfaceVisible = false
-                // 退到后台 / 离开页面：把当前进度立刻落盘，不等周期节流
-                viewModel.flushWatchHistory()
+                // 退到后台 / 离开页面：立刻落盘并停声，不让视频在后台继续播
+                viewModel.onLeaveForeground()
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            viewModel.flushWatchHistory()
+            viewModel.onLeaveForeground()
         }
     }
 
@@ -197,6 +197,8 @@ fun PlayerScreen(
                             onEpisodeClick = viewModel::onEpisodeClick,
                             gridState = episodeGridState,
                             bottomContentPadding = floatingClearance,
+                            errorText = state.episodesError,
+                            onRetry = viewModel::onRetryPrepare,
                             modifier = Modifier.fillMaxSize(),
                         )
                         PlayerTab.Comments -> Box(modifier = Modifier.fillMaxSize())
@@ -233,7 +235,7 @@ fun PlayerScreen(
                 videoScale = if (videoScale == VideoScale.Fit) VideoScale.Crop else VideoScale.Fit
             },
             onEpisodesClick = { episodesSheetVisible = true },
-            isResolving = state.phase is PlayerPhase.Resolving || state.phase is PlayerPhase.Starting,
+            isResolving = state.phase.isResolving,
             surfaceVisible = surfaceVisible,
             modifier = if (isFullscreen) {
                 Modifier.fillMaxSize()
@@ -245,7 +247,7 @@ fun PlayerScreen(
             },
             contentOverlay = {
                 val phase = state.phase
-                if (phase is PlayerPhase.Resolving) {
+                if (phase is PlayerPhase.Sniffing) {
                     key(phase.pageUrl, phase.userAgent) {
                         PlayerWebView(
                             pageUrl = phase.pageUrl,
@@ -321,6 +323,11 @@ fun PlayerScreen(
                 onEpisodeClick = { episode ->
                     episodesSheetVisible = false
                     viewModel.onEpisodeClick(episode)
+                },
+                errorText = state.episodesError,
+                onRetry = {
+                    episodesSheetVisible = false
+                    viewModel.onRetryPrepare()
                 },
                 modifier = Modifier
                     .fillMaxWidth()

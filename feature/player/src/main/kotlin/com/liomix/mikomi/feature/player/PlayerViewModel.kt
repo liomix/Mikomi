@@ -6,15 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.componentpro.withProbes
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
-import com.liomix.mikomi.core.data.repository.VideoEpisodeTitleRepository
+import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SniffSession
 import com.liomix.mikomi.core.data.repository.SniffStart
+import com.liomix.mikomi.core.data.repository.VideoEpisodeTitleRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
-import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlaybackEvent
 import com.liomix.mikomi.core.model.WatchHistory
+import com.liomix.mikomi.core.model.searchKeyword
 import com.liomix.mikomi.core.model.video.SourceProbe
 import com.liomix.mikomi.core.model.video.StreamCandidate
 import com.liomix.mikomi.core.model.video.VideoFailureReason
@@ -27,24 +28,24 @@ import com.liomix.mikomi.feature.player.shared.PlayerTab
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /**
  * 播放页状态持有者：路由选择 + 视频源探测 + 出流 + 播放器控制。
  *
  * 详情页选好的 sourceId / lineName 有效就直接用；首页直接进入没有选择时，
  * 按番名探测全部启用源，取优先级最高的可用源与第一条线路并自动播第一集。
+ *
+ * 状态分三层，互不混用：
+ * - [session]：当前「源 + 线路 + 集」不可变快照，历史回写与切集都只读它；
+ * - [_uiState]：版面需要的事实（标题、选集、阶段、抽屉）；
+ * - [historyRecorder]：观看历史的节流与落库。
  */
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
@@ -54,7 +55,7 @@ class PlayerViewModel @Inject constructor(
     private val videoEpisodeTitleRepository: VideoEpisodeTitleRepository,
     private val videoSourceRepository: VideoSourceRepository,
     private val videoStreamRepository: VideoStreamRepository,
-    private val profileWatchHistoryRepository: ProfileWatchHistoryRepository,
+    profileWatchHistoryRepository: ProfileWatchHistoryRepository,
 ) : ViewModel() {
 
     private val route: PlayerRoute = savedStateHandle.toRoute()
@@ -63,32 +64,22 @@ class PlayerViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PlayerUiState(currentEpisodeNumber = route.episodeNumber))
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
-    private var probes: List<SourceProbe> = emptyList()
-    private var currentSourceId: String? = route.sourceId
-    private var currentLine: VideoLine? = null
-    private var currentEpisodeNumber: Int = route.episodeNumber
-    private var currentEpisodeId: String = route.episodeId
-    private var currentEpisodeTitle: String? = null
+    private val historyRecorder = PlaybackHistoryRecorder(profileWatchHistoryRepository)
+
+    private var keyword: String = ""
+    private var animeInfo: AnimeInfo? = null
+    private var session: PlaybackSession? = null
     /** Bangumi 本篇小标题（集号 → 标题）；播放源集名多为纯数字，展示标题优先用它 */
     private var bangumiEpisodeTitles: Map<Int, String> = emptyMap()
-    private var currentAnimeTitle: String = ""
-    private var currentAnimeCoverUrl: String? = null
-    private var lastHistorySavedAtMs: Long = 0L
-    private var lastObservedPositionMs: Long = 0L
-    private var lastObservedPlaying: Boolean = false
 
-    /**
-     * 观看历史写入专用作用域：单并发串行落库（保证先发起的旧进度不会被后发起的覆盖顺序打乱），
-     * 且不随 viewModelScope 一起取消 —— 退出播放页时最后一笔强制回写仍要落盘。
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val historyWriteScope =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private var keyword: String = ""
-    private var playJob: Job? = null
+    private var probes: List<SourceProbe> = emptyList()
+    /** 当前关键词的全量探测是否已完成：未完成时再次打开换源抽屉会从缓存续测剩余源 */
+    private var probesComplete = false
+
+    private var prepareJob: Job? = null
     private var pickerJob: Job? = null
-    private var sniffSession: SniffSession? = null
-    private var sniffTimeoutJob: Job? = null
+    private var playJob: Job? = null
+    private var sniffRun: SniffRun? = null
     private var firstFrameJob: Job? = null
     private var pendingStartPositionMs: Long = route.startPositionMs.coerceAtLeast(0L)
 
@@ -96,36 +87,13 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             controller.events.collect { event ->
                 when (event) {
-                    PlaybackEvent.FirstFrameRendered -> {
-                        if (_uiState.value.phase is PlayerPhase.Starting) {
-                            _uiState.update { it.copy(phase = PlayerPhase.Playing) }
-                        }
-                    }
-                    is PlaybackEvent.Failed -> {
-                        _uiState.update {
-                            it.copy(phase = PlayerPhase.Idle, playbackError = "播放失败（${event.errorCodeName}）")
-                        }
-                    }
+                    PlaybackEvent.FirstFrameRendered -> onFirstFrameRendered()
+                    is PlaybackEvent.Failed -> failPlayback("播放失败（${event.errorCodeName}）")
                 }
             }
         }
         viewModelScope.launch {
-            // 观看历史分两路回写：
-            // - 平时按 HISTORY_SAVE_INTERVAL_MILLIS 节流，进度轮询（200ms）很密，不能每次都落库；
-            // - 暂停、拖动进度（位置跳变）立刻强制写一次，不等节流；
-            // 同一部番剧一条记录，主键覆盖为最近观看的那一集。
-            controller.state.collect { state ->
-                val position = state.positionMs
-                val paused = lastObservedPlaying && !state.isPlaying
-                val jumped = abs(position - lastObservedPositionMs) >= SEEK_JUMP_THRESHOLD_MS
-                lastObservedPlaying = state.isPlaying
-                lastObservedPositionMs = position
-                val now = System.currentTimeMillis()
-                val periodicDue = now - lastHistorySavedAtMs >= HISTORY_SAVE_INTERVAL_MILLIS
-                if (position > 0L && (periodicDue || paused || jumped)) {
-                    persistWatchHistory(position, state.durationMs, now)
-                }
-            }
+            controller.state.collect { state -> historyRecorder.onState(state, ::buildHistoryEntry) }
         }
         viewModelScope.launch {
             videoEpisodeTitleRepository.observeTitles(animeId).collect { titles ->
@@ -140,60 +108,97 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             var prepared = false
             detailOverviewRepository.observeAnime(animeId).collect { anime ->
-                if (anime == null) return@collect
-                currentAnimeTitle = anime.title
-                currentAnimeCoverUrl = anime.coverUrl
+                if (anime == null) {
+                    if (!prepared) showPrepareError("未找到番剧信息")
+                    return@collect
+                }
+                animeInfo = AnimeInfo(anime.title, anime.coverUrl)
+                keyword = anime.searchKeyword
                 _uiState.update { it.copy(animeTitle = anime.title) }
                 if (!prepared) {
                     prepared = true
-                    keyword = anime.title.ifBlank { anime.originalTitle.orEmpty() }
-                    viewModelScope.launch { preparePlayback() }
+                    startPrepare(forceRefresh = false)
                 }
             }
         }
     }
 
-    /** 探测可用源并按路由选择（无路由选择时取优先级最高的可用源） */
-    private suspend fun preparePlayback() {
+    // region 探源
+
+    /** 探测全部启用源并按路由选择（无路由选择时取优先级最高的可用源） */
+    private fun startPrepare(forceRefresh: Boolean) {
         if (keyword.isBlank()) {
-            _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "缺少番名，无法搜索视频源") }
+            showPrepareError(if (animeInfo == null) "未找到番剧信息" else "缺少番名，无法搜索视频源")
             return
         }
-        _uiState.update { it.copy(isEpisodesLoading = true, playbackError = null) }
-        try {
-            val result = videoSourceRepository.probe(keyword)
-            probes = result
-            val ready = result.filterIsInstance<SourceProbe.Ready>()
-            // 优先按源 id 定位；旧观看历史没有 sourceId 时按源名兜底，再退回优先级最高的可用源
-            val chosen = ready.firstOrNull { it.sourceId == route.sourceId }
-                ?: ready.firstOrNull { it.sourceName == route.sourceName }
-                ?: ready.firstOrNull()
-            if (chosen == null) {
-                _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "没有可用的视频源") }
-                return
-            }
-            // 优先按线路名定位；旧历史没有线路名时按记录里的集地址反查所属线路，最后退回第一条线路
-            val line = chosen.lines.firstOrNull { it.name == route.lineName }
-                ?: chosen.lines.firstOrNull { candidate -> candidate.episodes.any { it.url == route.episodeId } }
-                ?: chosen.lines.firstOrNull()
-            if (line == null) {
-                _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该视频源没有线路") }
-                return
-            }
-            // 以记录里的集地址为准定位集号（线路里顺序变化也能回到同一集）；找不到再用集号
-            val episodeNumber = line.episodes.indexOfFirst { it.url == route.episodeId }
-                .takeIf { it >= 0 }
-                ?.plus(1)
-                ?: route.episodeNumber
-            applySelection(chosen, line, episodeNumber, startPositionMs = route.startPositionMs)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _uiState.update {
-                it.copy(isEpisodesLoading = false, playbackError = e.message ?: "探测视频源失败")
+        if (prepareJob?.isActive == true) return
+        _uiState.update { it.copy(isEpisodesLoading = true, episodesError = null, playbackError = null) }
+        prepareJob = viewModelScope.launch {
+            try {
+                val result = videoSourceRepository.probe(keyword, forceRefresh)
+                probes = result
+                probesComplete = true
+                syncPickerIfVisible(result)
+                selectFromProbe(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showPrepareError(e.message ?: "探测视频源失败")
             }
         }
     }
+
+    /** 从探测结果里按路由偏好定位源 / 线路 / 集号，定位到就出流 */
+    private fun selectFromProbe(result: List<SourceProbe>) {
+        val ready = result.filterIsInstance<SourceProbe.Ready>()
+        // 优先按源 id 定位；旧观看历史没有 sourceId 时按源名兜底，再退回优先级最高的可用源
+        val chosen = ready.firstOrNull { it.sourceId == route.sourceId }
+            ?: ready.firstOrNull { it.sourceName == route.sourceName }
+            ?: ready.firstOrNull()
+        if (chosen == null) {
+            showPrepareError("没有可用的视频源")
+            return
+        }
+        // 优先按线路名定位；旧历史没有线路名时按记录里的集地址反查所属线路，最后退回第一条线路
+        val line = chosen.lines.firstOrNull { it.name == route.lineName }
+            ?: chosen.lines.firstOrNull { candidate -> candidate.episodes.any { it.url == route.episodeId } }
+            ?: chosen.lines.firstOrNull()
+        if (line == null) {
+            showPrepareError("该视频源没有线路")
+            return
+        }
+        // 以记录里的集地址为准定位集号（线路里顺序变化也能回到同一集）；找不到再用集号
+        val episodeNumber = line.episodes.indexOfFirst { it.url == route.episodeId }
+            .takeIf { it >= 0 }
+            ?.plus(1)
+            ?: route.episodeNumber
+        applySelection(chosen, line, episodeNumber, startPositionMs = route.startPositionMs)
+    }
+
+    /** 探源失败：一次性提示 + 选集区空态（可重试），抽屉开着时同步收起加载态 */
+    private fun showPrepareError(message: String) {
+        _uiState.update { current ->
+            current.copy(
+                isEpisodesLoading = false,
+                episodesError = message,
+                playbackError = message,
+                playbackPicker = if (current.playbackPicker.visible) {
+                    current.playbackPicker.copy(isLoading = false, errorMessage = message)
+                } else {
+                    current.playbackPicker
+                },
+            )
+        }
+    }
+
+    /** 重试探源：清缓存后按当前关键词重来一遍 */
+    fun onRetryPrepare() {
+        startPrepare(forceRefresh = true)
+    }
+
+    // endregion
+
+    // region 选集与出流
 
     /** 应用一次「源 + 线路 + 集号」选择：刷新选集网格并按该集出流 */
     private fun applySelection(
@@ -204,24 +209,29 @@ class PlayerViewModel @Inject constructor(
     ) {
         val items = buildEpisodeItems(line)
         if (items.isEmpty()) {
-            _uiState.update { it.copy(isEpisodesLoading = false, playbackError = "该线路没有剧集") }
+            showPrepareError("该线路没有剧集")
             return
         }
         // 换源 / 换线路前先把旧源旧线路下的当前进度落盘
         flushWatchHistory()
-        val targetIndex = (episodeNumber - 1).coerceIn(0, items.lastIndex)
-        val target = items[targetIndex]
-        currentSourceId = source.sourceId
-        currentLine = line
-        currentEpisodeNumber = target.number
-        currentEpisodeId = target.id
-        currentEpisodeTitle = target.title
-        pendingStartPositionMs = startPositionMs
+        val target = items[(episodeNumber - 1).coerceIn(0, items.lastIndex)]
+        // 集号被线路集数夹到别的集时，旧进度不再适用，从 0 开始
+        val start = if (target.number == episodeNumber) startPositionMs else 0L
+        session = PlaybackSession(
+            sourceId = source.sourceId,
+            sourceName = source.sourceName,
+            line = line,
+            episodeNumber = target.number,
+            episodeId = target.id,
+            episodeTitle = target.title,
+        )
+        pendingStartPositionMs = start
         _uiState.update {
             it.copy(
                 sourceName = source.sourceName,
                 lineName = line.name,
                 isEpisodesLoading = false,
+                episodesError = null,
                 episodes = items,
                 selectedEpisodeId = target.id,
                 currentEpisodeNumber = target.number,
@@ -233,35 +243,29 @@ class PlayerViewModel @Inject constructor(
 
     /** 按当前源与线路出流：Native 直接播；Web 开隐藏 WebView 嗅探 */
     private fun playEpisode(episodeUrl: String, lineName: String) {
-        val sourceId = currentSourceId ?: return
+        val active = session ?: return
         playJob?.cancel()
         clearSniff()
+        firstFrameJob?.cancel()
         // 新的一轮出流开始就停掉旧声音：解析遮罩是不透明黑底，底下不能再有旧视频在播
         controller.pause()
-        _uiState.update { it.copy(isResolving = true, phase = PlayerPhase.Idle) }
+        _uiState.update { it.copy(phase = PlayerPhase.Preparing, playbackError = null) }
         val startMs = pendingStartPositionMs
         playJob = viewModelScope.launch {
             try {
-                when (val plan = videoStreamRepository.plan(sourceId, lineName, episodeUrl)) {
+                when (val plan = videoStreamRepository.plan(active.sourceId, lineName, episodeUrl)) {
                     is VideoStreamPlan.Native -> {
                         startNative(plan.stream, startMs)
-                        _uiState.update {
-                            it.copy(isResolving = false, playbackError = null, phase = PlayerPhase.Playing)
-                        }
+                        awaitFirstFrame()
                     }
-                    is VideoStreamPlan.Web ->
-                        beginSniff(sourceId, lineName, episodeUrl, plan)
+                    is VideoStreamPlan.Web -> beginSniff(active, episodeUrl, plan)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: VideoSourceException) {
-                _uiState.update {
-                    it.copy(isResolving = false, phase = PlayerPhase.Idle, playbackError = e.reason.label())
-                }
+                failPlayback(e.reason.label())
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isResolving = false, phase = PlayerPhase.Idle, playbackError = e.message ?: "出流失败")
-                }
+                failPlayback(e.message ?: "出流失败")
             }
         }
     }
@@ -275,71 +279,82 @@ class PlayerViewModel @Inject constructor(
         )
     }
 
+    /** 流交给 Media3 后进入 Starting：首帧事件或超时兜底才转 Playing */
+    private fun awaitFirstFrame() {
+        _uiState.update { it.copy(phase = PlayerPhase.Starting) }
+        firstFrameJob?.cancel()
+        firstFrameJob = viewModelScope.launch {
+            delay(FIRST_FRAME_TIMEOUT_MILLIS)
+            if (_uiState.value.phase is PlayerPhase.Starting) {
+                _uiState.update { it.copy(phase = PlayerPhase.Playing) }
+            }
+        }
+    }
+
+    private fun onFirstFrameRendered() {
+        if (_uiState.value.phase !is PlayerPhase.Starting) return
+        firstFrameJob?.cancel()
+        _uiState.update { it.copy(phase = PlayerPhase.Playing) }
+    }
+
     /** Web 计划：插件源开嗅探会话挂隐藏 WebView；API 源给的页面只能显式网页（暂未实现） */
     private suspend fun beginSniff(
-        sourceId: String,
-        lineName: String,
+        active: PlaybackSession,
         episodeUrl: String,
         web: VideoStreamPlan.Web,
     ) {
-        when (val start = videoStreamRepository.beginSniff(sourceId, lineName, episodeUrl, web)) {
+        when (val start = videoStreamRepository.beginSniff(active.sourceId, active.lineName, episodeUrl, web)) {
             is SniffStart.Active -> {
-                sniffSession = start.session
+                val run = SniffRun(start.session, web.pageUrl)
+                sniffRun = run
                 _uiState.update {
-                    it.copy(
-                        isResolving = false,
-                        playbackError = null,
-                        phase = PlayerPhase.Resolving(web.pageUrl, web.userAgent),
-                    )
+                    it.copy(phase = PlayerPhase.Sniffing(web.pageUrl, web.userAgent), playbackError = null)
                 }
-                sniffTimeoutJob?.cancel()
-                sniffTimeoutJob = viewModelScope.launch {
+                run.timeoutJob = viewModelScope.launch {
                     delay(SNIFF_TIMEOUT_MILLIS)
-                    if (_uiState.value.phase is PlayerPhase.Resolving) {
-                        sniffSession = null
-                        _uiState.update {
-                            it.copy(phase = PlayerPhase.Idle, playbackError = "解析播放地址超时")
-                        }
-                    }
+                    if (sniffRun !== run) return@launch
+                    clearSniff()
+                    _uiState.update { it.copy(phase = PlayerPhase.Idle, playbackError = "解析播放地址超时") }
                 }
             }
             is SniffStart.WebPage -> _uiState.update {
-                it.copy(isResolving = false, playbackError = "该源只支持网页播放（暂未实现）")
+                it.copy(phase = PlayerPhase.Idle, playbackError = "该源只支持网页播放（暂未实现）")
             }
         }
     }
 
     /** 隐藏 WebView 的网络层预筛：明显不是视频的请求不往上报 */
     fun isNetworkCandidate(url: String, headers: Map<String, String>): Boolean =
-        sniffSession?.mayBeStream(url, headers) ?: false
+        sniffRun?.session?.mayBeStream(url, headers) ?: false
 
-    /** WebView 嗅探上报一条原始候选；通过校验后把流交给 Media3，等首帧再撤遮罩 */
+    /** WebView 嗅探上报一条原始候选；校验通过后把流交给 Media3，等首帧再撤遮罩 */
     fun onWebCandidate(pageKey: String, candidate: StreamCandidate) {
-        val session = sniffSession ?: return
-        val phase = _uiState.value.phase as? PlayerPhase.Resolving ?: return
-        if (pageKey != phase.pageUrl) return
+        val run = sniffRun ?: return
+        if (pageKey != run.pageUrl) return
         viewModelScope.launch {
-            val stream = session.onCandidate(pageKey, candidate) ?: return@launch
-            if (_uiState.value.phase !is PlayerPhase.Resolving) return@launch
-            sniffTimeoutJob?.cancel()
-            sniffSession = null
-            _uiState.update { it.copy(phase = PlayerPhase.Starting, playbackError = null) }
+            val stream = run.session.onCandidate(pageKey, candidate) ?: return@launch
+            // 候选校验期间可能已切集 / 换源：只认发起这次嗅探的那一轮
+            if (sniffRun !== run) return@launch
+            clearSniff()
             startNative(stream, pendingStartPositionMs)
-            firstFrameJob?.cancel()
-            firstFrameJob = viewModelScope.launch {
-                delay(FIRST_FRAME_TIMEOUT_MILLIS)
-                if (_uiState.value.phase is PlayerPhase.Starting) {
-                    _uiState.update { it.copy(phase = PlayerPhase.Playing) }
-                }
-            }
+            awaitFirstFrame()
         }
     }
 
     private fun clearSniff() {
-        sniffTimeoutJob?.cancel()
-        firstFrameJob?.cancel()
-        sniffSession = null
+        sniffRun?.timeoutJob?.cancel()
+        sniffRun = null
     }
+
+    private fun failPlayback(message: String) {
+        clearSniff()
+        firstFrameJob?.cancel()
+        _uiState.update { it.copy(phase = PlayerPhase.Idle, playbackError = message) }
+    }
+
+    // endregion
+
+    // region 选集与小标题
 
     fun onTabSelect(tab: PlayerTab) {
         _uiState.update { it.copy(selectedTab = tab) }
@@ -367,28 +382,29 @@ class PlayerViewModel @Inject constructor(
 
     /** 全屏「上一集」：首集时不在范围里，直接忽略 */
     fun onPreviousEpisode() {
-        playEpisodeAt(currentEpisodeNumber - 1)
+        playEpisodeAt(_uiState.value.currentEpisodeNumber - 1)
     }
 
     /** 全屏「下一集」：末集时不在范围里，直接忽略 */
     fun onNextEpisode() {
-        playEpisodeAt(currentEpisodeNumber + 1)
+        playEpisodeAt(_uiState.value.currentEpisodeNumber + 1)
     }
 
-    /** 切到指定集号并出流：集号越界忽略，切集从 0 重新开始（不继承上一集的续播位置） */
+    /** 切到指定集号并出流：集号越界忽略；点正在播 / 解析的这一集不重来（失败停在 Idle 时允许重试） */
     private fun playEpisodeAt(episodeNumber: Int) {
-        val line = currentLine ?: return
-        val target = line.episodes.getOrNull(episodeNumber - 1) ?: return
-        // 切集前把上一集的进度落盘（此时字段还是上一集的）
+        val active = session ?: return
+        val target = active.line.episodes.getOrNull(episodeNumber - 1) ?: return
+        if (episodeNumber == active.episodeNumber && _uiState.value.phase !is PlayerPhase.Idle) return
+        // 切集前把上一集的进度落盘（此时 session 还是上一集的）
         flushWatchHistory()
-        currentEpisodeNumber = episodeNumber
-        currentEpisodeId = target.url
-        currentEpisodeTitle = resolveEpisodeTitle(episodeNumber, target.title)
+        session = active.copy(
+            episodeNumber = episodeNumber,
+            episodeId = target.url,
+            episodeTitle = resolveEpisodeTitle(episodeNumber, target.title),
+        )
         pendingStartPositionMs = 0L
-        _uiState.update {
-            it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber)
-        }
-        playEpisode(target.url, line.name)
+        _uiState.update { it.copy(selectedEpisodeId = target.url, currentEpisodeNumber = episodeNumber) }
+        playEpisode(target.url, active.lineName)
     }
 
     /**
@@ -396,12 +412,12 @@ class PlayerViewModel @Inject constructor(
      * 当前集小标题变了就立刻回写历史，不等下一次进度节流。
      */
     private fun applyEpisodeTitles() {
-        val line = currentLine ?: return
-        val items = buildEpisodeItems(line)
-        val title = items.firstOrNull { it.id == currentEpisodeId }?.title
-        val changed = title != currentEpisodeTitle
-        currentEpisodeTitle = title
-        _uiState.update { it.copy(episodes = items) }
+        val active = session ?: return
+        val items = buildEpisodeItems(active.line)
+        val title = items.firstOrNull { it.id == active.episodeId }?.title
+        val changed = title != active.episodeTitle
+        if (changed) session = active.copy(episodeTitle = title)
+        _uiState.update { if (it.episodes == items) it else it.copy(episodes = items) }
         if (changed) flushWatchHistory()
     }
 
@@ -419,28 +435,44 @@ class PlayerViewModel @Inject constructor(
     private fun resolveEpisodeTitle(number: Int, sourceTitle: String?): String? =
         cleanEpisodeTitle(bangumiEpisodeTitles[number]) ?: cleanEpisodeTitle(sourceTitle)
 
-    /** 点标签栏的源名胶囊：打开与详情页共用的选择抽屉 */
+    // endregion
+
+    // region 换源抽屉
+
+    /** 点标签栏的源名胶囊：打开与详情页共用的选择抽屉；探测未完成时从缓存续测剩余源 */
     fun onSourceClick() {
         _uiState.update { current ->
             current.copy(
                 playbackPicker = current.playbackPicker.copy(
                     visible = true,
                     probes = probes,
-                    selectedSourceId = currentSourceId,
-                    selectedLineName = currentLine?.name,
-                    isLoading = probes.isEmpty(),
+                    selectedSourceId = session?.sourceId,
+                    selectedLineName = session?.lineName,
+                    isLoading = !probesComplete,
                     errorMessage = null,
                 ),
             )
         }
-        if (probes.isEmpty() && keyword.isNotBlank()) {
-            pickerJob?.cancel()
-            pickerJob = viewModelScope.launch { probeForPicker(forceRefresh = false) }
+        if (probesComplete) return
+        if (keyword.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    playbackPicker = it.playbackPicker.copy(
+                        isLoading = false,
+                        errorMessage = "缺少番名，无法搜索视频源",
+                    ),
+                )
+            }
+            return
         }
+        // 首次探源在跑时由它完成后同步进抽屉；已有抽屉探测在跑也不重复发起
+        if (prepareJob?.isActive == true || pickerJob?.isActive == true) return
+        pickerJob = viewModelScope.launch { probeForPicker(forceRefresh = false) }
     }
 
     fun onPickerDismiss() {
         pickerJob?.cancel()
+        pickerJob = null
         _uiState.update { it.copy(playbackPicker = it.playbackPicker.copy(visible = false, isLoading = false)) }
     }
 
@@ -490,8 +522,10 @@ class PlayerViewModel @Inject constructor(
             .firstOrNull { it.sourceId == picker.selectedSourceId } ?: return
         val line = source.lines.firstOrNull { it.name == picker.selectedLineName } ?: return
         val resumePosition = controller.state.value.positionMs.takeIf { it > 0L } ?: 0L
-        _uiState.update { it.copy(playbackPicker = it.playbackPicker.copy(visible = false)) }
-        applySelection(source, line, currentEpisodeNumber, startPositionMs = resumePosition)
+        pickerJob?.cancel()
+        pickerJob = null
+        _uiState.update { it.copy(playbackPicker = it.playbackPicker.copy(visible = false, isLoading = false)) }
+        applySelection(source, line, session?.episodeNumber ?: route.episodeNumber, startPositionMs = resumePosition)
     }
 
     private suspend fun probeForPicker(forceRefresh: Boolean) {
@@ -506,6 +540,7 @@ class PlayerViewModel @Inject constructor(
                     current.copy(playbackPicker = current.playbackPicker.withProbes(result, loading = true))
                 }
             }
+            probesComplete = true
             _uiState.update { current ->
                 current.copy(playbackPicker = current.playbackPicker.copy(isLoading = false))
             }
@@ -523,46 +558,101 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    /** 首次探源完成时，若换源抽屉正开着就把结果同步进去（不另发一轮请求） */
+    private fun syncPickerIfVisible(result: List<SourceProbe>) {
+        _uiState.update { current ->
+            if (current.playbackPicker.visible) {
+                current.copy(playbackPicker = current.playbackPicker.withProbes(result, loading = false))
+            } else {
+                current
+            }
+        }
+    }
+
+    // endregion
+
+    // region 播放控制与历史
+
     fun onPlaybackErrorShown() {
         _uiState.update { it.copy(playbackError = null) }
+    }
+
+    /**
+     * 离开前台（退后台 / 返回上一页）：立刻落盘当前进度并暂停声音，
+     * 不等周期节流，也不让视频在后台继续出声。
+     */
+    fun onLeaveForeground() {
+        flushWatchHistory()
+        controller.pause()
     }
 
     /**
      * 立即把当前播放位置写回观看历史，不等周期节流。
      *
      * 触发点：暂停、退到后台、离开 / 销毁播放页、切集、换源、拖动进度；
-     * 平时仍由 [HISTORY_SAVE_INTERVAL_MILLIS] 周期兜底。
+     * 平时仍由 [PlaybackHistoryRecorder] 周期兜底。
      */
     fun flushWatchHistory() {
-        val state = controller.state.value
-        persistWatchHistory(state.positionMs, state.durationMs, System.currentTimeMillis())
+        historyRecorder.flush(controller.state.value, ::buildHistoryEntry)
     }
 
-    /** 快照当前番剧 / 集 / 源信息并排队串行落库；无进度或番名未知时不写 */
-    private fun persistWatchHistory(positionMs: Long, durationMs: Long, updatedAtEpochMs: Long) {
-        if (positionMs <= 0L || currentAnimeTitle.isBlank()) return
-        lastHistorySavedAtMs = updatedAtEpochMs
-        val entry = WatchHistory(
+    /** 用当前会话快照拼一条历史记录；番名未知或尚无会话时返回 null（不写） */
+    private fun buildHistoryEntry(
+        positionMs: Long,
+        durationMs: Long,
+        updatedAtEpochMs: Long,
+    ): WatchHistory? {
+        val active = session ?: return null
+        val info = animeInfo ?: return null
+        if (info.title.isBlank()) return null
+        return WatchHistory(
             animeId = animeId,
-            episodeId = currentEpisodeId,
-            animeTitle = currentAnimeTitle,
-            episodeNumber = currentEpisodeNumber,
-            episodeTitle = currentEpisodeTitle.orEmpty(),
-            coverUrl = currentAnimeCoverUrl,
-            sourceId = currentSourceId.orEmpty(),
-            sourceName = _uiState.value.sourceName,
-            lineName = _uiState.value.lineName,
+            episodeId = active.episodeId,
+            animeTitle = info.title,
+            episodeNumber = active.episodeNumber,
+            episodeTitle = active.episodeTitle.orEmpty(),
+            coverUrl = info.coverUrl,
+            sourceId = active.sourceId,
+            sourceName = active.sourceName,
+            lineName = active.lineName,
             positionMs = positionMs,
             durationMs = durationMs,
             updatedAtEpochMs = updatedAtEpochMs,
         )
-        historyWriteScope.launch { profileWatchHistoryRepository.record(entry) }
     }
 
     override fun onCleared() {
         flushWatchHistory()
         controller.pause()
     }
+
+    // endregion
+}
+
+/** 当前「源 + 线路 + 集」快照：切集只换这份，历史回写与出流都只读它 */
+private data class PlaybackSession(
+    val sourceId: String,
+    val sourceName: String,
+    val line: VideoLine,
+    val episodeNumber: Int,
+    val episodeId: String,
+    val episodeTitle: String?,
+) {
+    val lineName: String get() = line.name
+}
+
+/** 番剧展示信息：标题与封面，历史回写用 */
+private data class AnimeInfo(
+    val title: String,
+    val coverUrl: String?,
+)
+
+/** 一次网页嗅探运行：持有会话与超时任务；回调回来时按实例身份确认仍是这一轮 */
+private class SniffRun(
+    val session: SniffSession,
+    val pageUrl: String,
+) {
+    var timeoutJob: Job? = null
 }
 
 private fun VideoFailureReason.label(): String = when (this) {
@@ -579,12 +669,6 @@ private fun VideoFailureReason.label(): String = when (this) {
 
 private const val SNIFF_TIMEOUT_MILLIS = 12_000L
 private const val FIRST_FRAME_TIMEOUT_MILLIS = 3_000L
-
-/** 观看进度周期落库间隔：平时按 5 秒节流，关键节点另有强制写入 */
-private const val HISTORY_SAVE_INTERVAL_MILLIS = 5_000L
-
-/** 位置跳变阈值：一次进度轮询间隔 200ms，前后差值超过 2 秒视为拖动 seek，立即回写 */
-private const val SEEK_JUMP_THRESHOLD_MS = 2_000L
 
 /** 「第 x 集 / 话」整串：x 可阿拉伯数字（含全角）或中文数字，前后允许空白，结尾必须是集号单位 */
 private val EpisodeNumberTitle = Regex("^第\\s*[0-9０-９零一二三四五六七八九十百千万两〇]+\\s*[集话話]$")

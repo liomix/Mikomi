@@ -41,6 +41,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Container
+import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.Skeleton
@@ -94,6 +95,8 @@ private val CountTagSkeletonWidth = 76.dp
  * @param onEpisodeClick 点某一张卡片
  * @param gridState 网格滚动状态；外部要看滚动进度 / 回到顶部时传同一个 state
  * @param bottomContentPadding 网格底部内边距；页面有悬浮按钮时传避让高度，最后一行能滚到按钮上方
+ * @param errorText 探源失败原因：没有选集且非加载中时显示空态与重试入口
+ * @param onRetry 空态里的「重试」动作
  */
 @Composable
 internal fun PlayerEpisodeContent(
@@ -105,6 +108,8 @@ internal fun PlayerEpisodeContent(
     onEpisodeClick: (EpisodeItem) -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
     bottomContentPadding: Dp = Theme.spacing.lg,
+    errorText: String? = null,
+    onRetry: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -117,6 +122,13 @@ internal fun PlayerEpisodeContent(
                         .weight(1f),
                 )
             }
+        } else if (episodes.isEmpty() && errorText != null) {
+            EmptyState(
+                text = errorText,
+                actionText = "重试",
+                onAction = onRetry,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             val sortedEpisodes = remember(episodes, order) {
                 if (order == EpisodeOrder.Ascending) {

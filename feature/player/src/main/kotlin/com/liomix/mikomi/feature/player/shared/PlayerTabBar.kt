@@ -60,7 +60,7 @@ private val PlayerTabBarButtonSize = 36.dp
  * @param onTabSelect 点标签或拖动下划线后回调
  * @param danmakuEnabled 弹幕是否开启：决定开关圆钮里是开启还是关闭图标
  * @param onDanmakuToggle 点弹幕圆钮
- * @param sourceName 当前视频源名；为空时不显示换源按钮（还没探到源）
+ * @param sourceName 当前视频源名；为空（未探到 / 探源失败）时按钮显示「选择视频源」，始终可点开换源抽屉
  * @param lineName 当前线路名（线路1、线路2…）：取号拼在源名后显示为「DM84-3」
  * @param onSourceClick 点当前数据源按钮（换源）
  * @param commentCount 评论数：大于 0 时在「评论」标签右侧紧跟一枚数量 Tag（如 1k）；null/0 不显示
@@ -136,21 +136,24 @@ internal fun PlayerTabBar(
                         size = IconSize.Medium,
                     )
                 }
-                if (sourceName.isNotBlank()) {
-                    // 线路名本身是自编号「线路N」：只取号拼成「DM84-3」，太长还会挤掉按钮文字
-                    val lineNumber = lineName.removePrefix("线路").takeIf { it.isNotBlank() }
-                    val sourceLabel = if (lineNumber == null) sourceName else "$sourceName-$lineNumber"
-                    Button(
-                        text = sourceLabel,
-                        leadingIcon = IconSource.Cloud,
-                        onClick = onSourceClick,
-                        // 四边统一 sm：20 图标 + 2×8 = 36dp，与左侧弹幕圆钮等高（不用默认 10dp 内边距）
-                        padding = Theme.spacing.sm,
-                        modifier = Modifier
-                            .widthIn(max = SourceTagMaxWidth)
-                            .semantics { contentDescription = "切换视频源，当前 $sourceLabel" },
-                    )
+                // 换源入口始终在：探源失败 / 还没探到源时也要能点开抽屉重试或手动选源
+                // 线路名本身是自编号「线路N」：只取号拼成「DM84-3」，太长还会挤掉按钮文字
+                val lineNumber = lineName.removePrefix("线路").takeIf { it.isNotBlank() }
+                val sourceLabel = when {
+                    sourceName.isBlank() -> "选择视频源"
+                    lineNumber == null -> sourceName
+                    else -> "$sourceName-$lineNumber"
                 }
+                Button(
+                    text = sourceLabel,
+                    leadingIcon = IconSource.Cloud,
+                    onClick = onSourceClick,
+                    // 四边统一 sm：20 图标 + 2×8 = 36dp，与左侧弹幕圆钮等高（不用默认 10dp 内边距）
+                    padding = Theme.spacing.sm,
+                    modifier = Modifier
+                        .widthIn(max = SourceTagMaxWidth)
+                        .semantics { contentDescription = "切换视频源，当前 $sourceLabel" },
+                )
             }
         }
 }

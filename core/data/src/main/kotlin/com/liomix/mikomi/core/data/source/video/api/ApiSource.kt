@@ -16,6 +16,12 @@ interface ApiSource {
     /** 与已安装源 id 一致：注册表按它路由（不用 engineId 或显示名） */
     val sourceId: String
 
+    /** 展示名：播种内置源时落进已安装列表 */
+    val name: String
+
+    /** 服务接口根地址：展示与健康检查用 */
+    val baseUrl: String
+
     suspend fun search(keyword: String): List<VideoSearchHit>
 
     suspend fun episodes(detailUrl: String): List<VideoLine>

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.liomix.mikomi.core.data.source.video.api.ApiSource
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleFormat
 import com.liomix.mikomi.core.database.dao.VideoSourceDao
 import com.liomix.mikomi.core.database.entity.VideoSourceEntity
@@ -36,6 +37,7 @@ import kotlinx.coroutines.sync.withLock
 class VideoSourceStore @Inject constructor(
     @ApplicationContext context: Context,
     private val dao: VideoSourceDao,
+    private val apiSources: Set<@JvmSuppressWildcards ApiSource>,
 ) {
 
     private val appContext = context.applicationContext
@@ -153,6 +155,38 @@ class VideoSourceStore @Inject constructor(
             }
         }
 
+        for (api in apiSources.sortedBy { it.sourceId }) {
+            val sourceId = api.sourceId
+            val existingRow = existing[sourceId]
+            if (existingRow == null) {
+                if (sourceId in seededIds) continue // 用户删过的内置源，不复活
+                dao.upsert(
+                    VideoSourceEntity(
+                        id = sourceId,
+                        kind = VideoSourceKind.Api.toStorageName(),
+                        name = api.name,
+                        engineId = "",
+                        version = API_SOURCE_VERSION,
+                        baseUrl = api.baseUrl,
+                        json = "",
+                        enabled = true,
+                        position = nextPosition++,
+                        builtIn = true,
+                        edited = false,
+                    ),
+                )
+                updatedSeeded += sourceId
+            } else {
+                if (existingRow.builtIn) updatedSeeded += sourceId
+                val isApi = existingRow.kind == VideoSourceKind.Api.toStorageName()
+                if (existingRow.builtIn && isApi &&
+                    (existingRow.name != api.name || existingRow.baseUrl != api.baseUrl)
+                ) {
+                    dao.upsert(existingRow.copy(name = api.name, baseUrl = api.baseUrl))
+                }
+            }
+        }
+
         if (updatedSeeded != seededIds) {
             seededStore.edit { preferences -> preferences[SEEDED_IDS_KEY] = updatedSeeded }
         }
@@ -167,8 +201,9 @@ class VideoSourceStore @Inject constructor(
     }
 
     private companion object {
-        /** 内置资产顺序即默认优先级（DM84 主力在第一） */
+        /** 内置资产顺序即默认优先级（DM84 主力在第一）；API 源排在插件源之后 */
         val BUILTIN_ASSETS = listOf("DM84.json", "7sefun.json", "LMM21.json", "KEKE.json", "K9DM.json", "LIBVIO.json")
+        const val API_SOURCE_VERSION = 1
         const val SEED_STORE_FILE = "video_seed.preferences_pb"
         val SEEDED_IDS_KEY = stringSetPreferencesKey("seeded_ids")
     }

@@ -14,6 +14,7 @@ dependencies {
 
     // 播放器：ExoPlayer + HLS 模块（m3u8 必需）+ PlayerView 用的 ui
     add("implementation", libs.androidx.media3.exoplayer)
+    add("implementation", libs.androidx.media3.database)
     add("implementation", libs.androidx.media3.exoplayer.hls)
     add("implementation", libs.androidx.media3.ui)
     add("implementation", libs.kotlinx.coroutines.android)

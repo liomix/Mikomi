@@ -80,7 +80,10 @@ sealed interface PlaybackEvent {
  * 线程约束：ExoPlayer 要求创建与所有调用都在主线程；本类的命令从页面/ViewModel（主线程）调，
  * 状态轮询与事件也留在主线程派发。
  */
-class PlaybackController internal constructor(context: Context) {
+class PlaybackController internal constructor(
+    context: Context,
+    private val mediaCache: PlaybackMediaCache,
+) {
 
     private val appContext: Context = context.applicationContext
 
@@ -99,6 +102,8 @@ class PlaybackController internal constructor(context: Context) {
                     BUFFER_FOR_PLAYBACK_MS,
                     BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                 )
+                // 回看缓冲：往回拖进度条时直接从内存回放，不用重新请求分片
+                .setBackBuffer(BACK_BUFFER_MS, /* retainBackBufferFromKeyframe = */ true)
                 .build(),
         )
         .build()
@@ -173,18 +178,20 @@ class PlaybackController internal constructor(context: Context) {
      * @param mimeType 已知类型（HLS 传 [MIME_HLS]）；不确定传 null，交给 ExoPlayer 自己嗅探
      * @param headers 请求头：User-Agent / Referer / Cookie（出流层算好的）
      * @param startPositionMs 从这个位置续播（换源/换线路保留进度；切集传 0）
+     * @param cacheKey 媒体标识（如「源|线路|集」）：同一集已播数据走本地缓存回放；空表示不缓存
      */
     fun play(
         url: String,
         mimeType: String? = null,
         headers: Map<String, String> = emptyMap(),
         startPositionMs: Long = 0L,
+        cacheKey: String? = null,
     ) {
         val item = MediaItem.Builder()
             .setUri(url)
             .apply { mimeType?.let(::setMimeType) }
             .build()
-        exoPlayer.setMediaSource(mediaSource(item, headers))
+        exoPlayer.setMediaSource(mediaSource(item, headers, cacheKey))
         exoPlayer.prepare()
         if (startPositionMs > 0L) exoPlayer.seekTo(startPositionMs)
         exoPlayer.playWhenReady = true
@@ -262,7 +269,7 @@ class PlaybackController internal constructor(context: Context) {
     /**
      * 数据源按这一条流的请求头现建；外层包 `DefaultDataSource` 是为了兼容本地/asset 地址。
      */
-    private fun mediaSource(item: MediaItem, headers: Map<String, String>): MediaSource {
+    private fun mediaSource(item: MediaItem, headers: Map<String, String>, cacheKey: String?): MediaSource {
         val httpFactory = DefaultHttpDataSource.Factory()
             // 不从 setUserAgent 走：UA 与 Referer 一起来自出流层，统一放请求头里，
             // 免得两处都设、结果取决于谁覆盖谁。
@@ -270,8 +277,8 @@ class PlaybackController internal constructor(context: Context) {
             .setConnectTimeoutMs(STREAM_TIMEOUT_MS)
             .setReadTimeoutMs(STREAM_TIMEOUT_MS)
             .setAllowCrossProtocolRedirects(true)
-        val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
-        return DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(item)
+        val upstream = DefaultDataSource.Factory(appContext, httpFactory)
+        return DefaultMediaSourceFactory(mediaCache.wrap(upstream, cacheKey)).createMediaSource(item)
     }
 
     /** `C.TIME_UNSET` 与 0 都算「还不知道」，保持调用方上一次的值。 */
@@ -297,6 +304,12 @@ class PlaybackController internal constructor(context: Context) {
         private const val MAX_BUFFER_MS = 180_000
         private const val BUFFER_FOR_PLAYBACK_MS = 1_000
         private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
+
+        /**
+         * 回看缓冲：保留最近 60 秒已加载的媒体数据（从关键帧起保留，回拖解码更稳），
+         * 往回拖进度条时直接内存回放；默认 0 会丢弃已播数据，长距离回拖只能重新请求。
+         */
+        private const val BACK_BUFFER_MS = 60_000
 
         private const val EVENT_BUFFER_CAPACITY = 4
     }

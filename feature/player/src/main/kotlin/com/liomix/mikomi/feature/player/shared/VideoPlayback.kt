@@ -12,10 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -279,20 +277,18 @@ private fun InlineBottomBar(
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val durationMs = state.durationMs.coerceAtLeast(0L)
-    // 跟手分量按「总时长」归属：换一条流（时长变了）时旧的拖动值自动作废
-    var scrubbing by remember(durationMs) { mutableStateOf<Float?>(null) }
+    val scrubState = rememberPlaybackScrubState(durationMs, onSeekingChanged)
     val played = if (durationMs > 0L) {
         (state.positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     } else {
         0f
     }
-    val progress = scrubbing ?: played
     val buffered = if (durationMs > 0L) {
         (state.bufferedPositionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     } else {
         0f
     }
-    val shownPositionMs = scrubbing
+    val shownPositionMs = scrubState.fraction
         ?.takeIf { durationMs > 0L }
         ?.let { (it * durationMs).toLong() }
         ?: state.positionMs
@@ -320,22 +316,13 @@ private fun InlineBottomBar(
             },
         )
         PlaybackSeekBar(
-            progress = progress,
+            played = played,
             buffered = buffered,
+            scrubState = scrubState,
             enabled = durationMs > 0L,
-            onScrub = { fraction ->
-                if (scrubbing == null) {
-                    onInteraction()
-                    onSeekingChanged(true)
-                }
-                scrubbing = fraction
-            },
-            onCommit = { fraction ->
-                onInteraction()
-                onSeekingChanged(false)
-                scrubbing = null
-                if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong())
-            },
+            onInteraction = onInteraction,
+            onSeekingChanged = onSeekingChanged,
+            onSeek = { fraction -> if (durationMs > 0L) controller.seekTo((fraction * durationMs).toLong()) },
             // 也不加横向内边距：进度条吃满剩余宽度，只在两端留滑块自己的半径
             modifier = Modifier.weight(1f),
         )

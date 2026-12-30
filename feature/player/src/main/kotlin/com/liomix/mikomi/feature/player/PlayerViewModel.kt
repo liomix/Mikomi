@@ -255,7 +255,7 @@ class PlayerViewModel @Inject constructor(
             try {
                 when (val plan = videoStreamRepository.plan(active.sourceId, lineName, episodeUrl)) {
                     is VideoStreamPlan.Native -> {
-                        startNative(plan.stream, startMs)
+                        startNative(plan.stream, startMs, active.cacheKey)
                         awaitFirstFrame()
                     }
                     is VideoStreamPlan.Web -> beginSniff(active, episodeUrl, plan)
@@ -270,12 +270,13 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun startNative(stream: VideoStream, startPositionMs: Long) {
+    private fun startNative(stream: VideoStream, startPositionMs: Long, cacheKey: String) {
         controller.play(
             url = stream.url,
             mimeType = if (stream.kind == VideoStreamKind.Hls) PlaybackController.MIME_HLS else null,
             headers = stream.headers,
             startPositionMs = startPositionMs,
+            cacheKey = cacheKey,
         )
     }
 
@@ -305,7 +306,7 @@ class PlayerViewModel @Inject constructor(
     ) {
         when (val start = videoStreamRepository.beginSniff(active.sourceId, active.lineName, episodeUrl, web)) {
             is SniffStart.Active -> {
-                val run = SniffRun(start.session, web.pageUrl)
+                val run = SniffRun(start.session, web.pageUrl, active.cacheKey)
                 sniffRun = run
                 _uiState.update {
                     it.copy(phase = PlayerPhase.Sniffing(web.pageUrl, web.userAgent), playbackError = null)
@@ -336,7 +337,7 @@ class PlayerViewModel @Inject constructor(
             // 候选校验期间可能已切集 / 换源：只认发起这次嗅探的那一轮
             if (sniffRun !== run) return@launch
             clearSniff()
-            startNative(stream, pendingStartPositionMs)
+            startNative(stream, pendingStartPositionMs, run.cacheKey)
             awaitFirstFrame()
         }
     }
@@ -639,6 +640,9 @@ private data class PlaybackSession(
     val episodeTitle: String?,
 ) {
     val lineName: String get() = line.name
+
+    /** 媒体缓存标识：源 + 线路 + 集，同一集换签名重新出流也能命中本集缓存 */
+    val cacheKey: String get() = "$sourceId|$lineName|$episodeId"
 }
 
 /** 番剧展示信息：标题与封面，历史回写用 */
@@ -647,10 +651,11 @@ private data class AnimeInfo(
     val coverUrl: String?,
 )
 
-/** 一次网页嗅探运行：持有会话与超时任务；回调回来时按实例身份确认仍是这一轮 */
+/** 一次网页嗅探运行：持有会话、页面与超时任务；回调回来时按实例身份确认仍是这一轮 */
 private class SniffRun(
     val session: SniffSession,
     val pageUrl: String,
+    val cacheKey: String,
 ) {
     var timeoutJob: Job? = null
 }

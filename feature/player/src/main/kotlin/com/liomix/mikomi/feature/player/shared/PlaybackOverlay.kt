@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -285,38 +286,92 @@ internal fun PlaybackTimeText(
 }
 
 /**
- * 细轨道进度条：白色半透明轨道 + 主题色已播段 + 主题色圆滑块，滑块右侧是较淡的已缓冲段。
+ * 一次进度拖动的状态：只记录手指拖到的比例，不改播放器；松手才真正 seek。
+ *
+ * 与播放器进度分离：已播段始终按真实位置绘制，拖动只移动滑块与时间读数，
+ * 这样拖动时缓冲段（真实已缓冲范围）仍清晰可见。
+ */
+@Stable
+internal class PlaybackScrubState {
+
+    var fraction by mutableStateOf<Float?>(null)
+        private set
+
+    val isScrubbing: Boolean get() = fraction != null
+
+    fun update(value: Float) {
+        fraction = value
+    }
+
+    fun clear() {
+        fraction = null
+    }
+}
+
+/**
+ * 按总时长归属拖动状态：换一条流（时长变了）时旧的拖动状态自动作废，
+ * 并在离开组合时把外部「拖动中」标记复位，避免控件自动隐藏被卡住。
+ */
+@Composable
+internal fun rememberPlaybackScrubState(
+    durationMs: Long,
+    onSeekingChanged: (Boolean) -> Unit,
+): PlaybackScrubState {
+    val changedNow by rememberUpdatedState(onSeekingChanged)
+    val state = remember(durationMs) { PlaybackScrubState() }
+    DisposableEffect(state) {
+        onDispose { if (state.isScrubbing) changedNow(false) }
+    }
+    return state
+}
+
+/**
+ * 细轨道进度条：白色半透明轨道 + 主题色已播段 + 较淡的已缓冲段 + 主题色圆滑块。
+ *
+ * 分层固定：轨道 → 缓冲（0..buffered，独立于滑块）→ 已播（0..played，始终取播放器真实位置）→ 滑块。
+ * 拖动只移动滑块，不改写已播 / 缓冲两层，所以往缓冲前方拖时能清楚看到缓冲边界。
  *
  * 用 [Canvas] 自绘而不是 Material3 `Slider`：后者自带 48dp 高度、厚轨道与固定 thumb，
  * 压在视频画面上过重。点击定位与拖动跟手在同一个 `awaitEachGesture` 里完成，
  * 不拆两个 `pointerInput`（拆开会互相抢按下事件）。
  *
+ * 坐标按轨道实际范围换算（两端各内缩一个滑块半径）：手指落在轨道端点就是 0 / 1，
+ * 不会出现“拖到最右还差一截”的偏移。手势用 `finally` 收尾：正常松手提交 seek，
+ * 指针取消或组合离开也会清掉拖动值并复位「拖动中」。
+ *
  * 回调走 `rememberUpdatedState`：`pointerInput(Unit)` 不随重组重启，闭包里必须读到最新的那个。
  */
 @Composable
 internal fun PlaybackSeekBar(
-    progress: Float,
+    played: Float,
     buffered: Float,
+    scrubState: PlaybackScrubState,
     enabled: Boolean,
-    onScrub: (Float) -> Unit,
-    onCommit: (Float) -> Unit,
+    onInteraction: () -> Unit,
+    onSeekingChanged: (Boolean) -> Unit,
+    onSeek: (fraction: Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val trackColor = MediaContent.copy(alpha = 0.30f)
     val activeColor = MaterialTheme.colorScheme.primary
-    val fraction = progress.coerceIn(0f, 1f)
-    val onScrubNow by rememberUpdatedState(onScrub)
-    val onCommitNow by rememberUpdatedState(onCommit)
+    val bufferedColor = lerp(activeColor, Color.White, 0.45f)
+    val playedFraction = played.coerceIn(0f, 1f)
+    val bufferedFraction = buffered.coerceIn(0f, 1f)
+    val shownFraction = (scrubState.fraction ?: playedFraction).coerceIn(0f, 1f)
+    val onSeekNow by rememberUpdatedState(onSeek)
+    val onInteractionNow by rememberUpdatedState(onInteraction)
+    val onSeekingChangedNow by rememberUpdatedState(onSeekingChanged)
+    val scrubStateNow by rememberUpdatedState(scrubState)
 
     Canvas(
         modifier = modifier
             .height(SeekBarHeight)
             .semantics {
                 contentDescription = "播放进度"
-                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(shownFraction, 0f..1f)
                 if (enabled) {
                     setProgress { target ->
-                        onCommitNow(target.coerceIn(0f, 1f))
+                        onSeekNow(target.coerceIn(0f, 1f))
                         true
                     }
                 }
@@ -326,27 +381,29 @@ internal fun PlaybackSeekBar(
                     Modifier.pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val width = size.width.toFloat()
-                            if (width <= 0f) return@awaitEachGesture
-                            fun fractionAt(x: Float): Float = (x / width).coerceIn(0f, 1f)
+                            val inset = SeekBarThumbRadius.toPx()
+                            val trackSpan = size.width - inset * 2
+                            if (trackSpan <= 0f) return@awaitEachGesture
+                            fun fractionAt(x: Float): Float = ((x - inset) / trackSpan).coerceIn(0f, 1f)
                             var target = fractionAt(down.position.x)
-                            onScrubNow(target)
                             down.consume()
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                // 指针消失（手势被系统取消）也按当前值收尾，不能让拖动值挂在半路
-                                if (change == null) {
-                                    onCommitNow(target)
-                                    break
+                            onInteractionNow()
+                            onSeekingChangedNow(true)
+                            scrubStateNow.update(target)
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    target = fractionAt(change.position.x)
+                                    if (!change.pressed) break
+                                    scrubStateNow.update(target)
+                                    change.consume()
                                 }
-                                target = fractionAt(change.position.x)
-                                if (!change.pressed) {
-                                    onCommitNow(target)
-                                    break
-                                }
-                                onScrubNow(target)
-                                change.consume()
+                                onSeekNow(target)
+                            } finally {
+                                // 正常松手、指针取消或组合离开都收尾：清拖动值并复位「拖动中」
+                                scrubStateNow.clear()
+                                onSeekingChangedNow(false)
                             }
                         }
                     }
@@ -359,8 +416,8 @@ internal fun PlaybackSeekBar(
         val thumbRadius = SeekBarThumbRadius.toPx()
         val trackStart = Offset(thumbRadius, centerY)
         val trackEnd = Offset(size.width - thumbRadius, centerY)
-        val thumbX = trackStart.x + (trackEnd.x - trackStart.x) * fraction
-        val bufferedX = trackStart.x + (trackEnd.x - trackStart.x) * buffered.coerceIn(0f, 1f)
+        val span = trackEnd.x - trackStart.x
+        fun xAt(fraction: Float): Float = trackStart.x + span * fraction
 
         drawLine(
             color = trackColor,
@@ -369,21 +426,22 @@ internal fun PlaybackSeekBar(
             strokeWidth = SeekBarTrackHeight.toPx(),
             cap = StrokeCap.Round,
         )
-        if (bufferedX > thumbX) {
-            // 已缓冲段比主色浅一档（向白混合），纯半透明主色在黑色画面上会暗得几乎看不见
+        // 缓冲段：独立于滑块，按真实已缓冲范围画在已播段之下
+        if (bufferedFraction > 0f) {
             drawLine(
-                color = lerp(activeColor, Color.White, 0.45f),
-                start = Offset(thumbX, centerY),
-                end = Offset(bufferedX, centerY),
+                color = bufferedColor,
+                start = trackStart,
+                end = Offset(xAt(bufferedFraction), centerY),
                 strokeWidth = SeekBarTrackHeight.toPx(),
                 cap = StrokeCap.Round,
             )
         }
-        if (fraction > 0f) {
+        // 已播段：始终按播放器真实位置画，拖动只移动滑块，不改写已播进度
+        if (playedFraction > 0f) {
             drawLine(
                 color = activeColor,
                 start = trackStart,
-                end = Offset(thumbX, centerY),
+                end = Offset(xAt(playedFraction), centerY),
                 strokeWidth = SeekBarTrackHeight.toPx(),
                 cap = StrokeCap.Round,
             )
@@ -391,7 +449,7 @@ internal fun PlaybackSeekBar(
         drawCircle(
             color = activeColor,
             radius = thumbRadius,
-            center = Offset(thumbX, centerY),
+            center = Offset(xAt(shownFraction), centerY),
         )
     }
 }

@@ -2,6 +2,7 @@ package com.liomix.mikomi.core.media.di
 
 import android.content.Context
 import com.liomix.mikomi.core.media.player.PlaybackController
+import com.liomix.mikomi.core.media.player.PlaybackMediaCache
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,5 +25,6 @@ object PlayerModule {
     @Singleton
     fun providePlaybackController(
         @ApplicationContext context: Context,
-    ): PlaybackController = PlaybackController(context)
+        mediaCache: PlaybackMediaCache,
+    ): PlaybackController = PlaybackController(context, mediaCache)
 }

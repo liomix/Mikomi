@@ -202,7 +202,17 @@ class VideoSourceStore @Inject constructor(
 
     private companion object {
         /** 内置资产顺序即默认优先级（DM84 主力在第一）；API 源排在插件源之后 */
-        val BUILTIN_ASSETS = listOf("DM84.json", "7sefun.json", "LMM21.json", "KEKE.json", "K9DM.json", "LIBVIO.json", "CYFZ.json", "SKR.json")
+        val BUILTIN_ASSETS = listOf(
+            "DM84.json",
+            "7sefun.json",
+            "LMM21.json",
+            "KEKE.json",
+            "K9DM.json",
+            "LIBVIO.json",
+            "CYFZ.json",
+            "SKR.json",
+            "XMFYY.json",
+        )
         const val API_SOURCE_VERSION = 1
         const val SEED_STORE_FILE = "video_seed.preferences_pb"
         val SEEDED_IDS_KEY = stringSetPreferencesKey("seeded_ids")

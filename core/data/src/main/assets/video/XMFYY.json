@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "XMFYY",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://www.xmfyy.vip|https://www.xmfyy.cc",
+    "searchURL": "@base/search?keyword=@keyword",
+    "searchList": "//div[contains(concat(' ', normalize-space(@class), ' '), ' search-item ')]",
+    "searchName": "//a[contains(concat(' ', normalize-space(@class), ' '), ' search-item-title ')]",
+    "searchResult": "//a[contains(concat(' ', normalize-space(@class), ' '), ' search-item-title ')]",
+    "chapterRoads": "//div[contains(concat(' ', normalize-space(@class), ' '), ' source-panel ')]",
+    "chapterResult": "//a[contains(@href,'/vodplay/')]",
+    "engine": "xmfyy"
+}

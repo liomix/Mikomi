@@ -25,4 +25,8 @@ abstract class ApiSourceModule {
     @Binds
     @IntoSet
     abstract fun bindGirigiri(impl: GirigiriApiSource): ApiSource
+
+    @Binds
+    @IntoSet
+    abstract fun bindKvms(impl: KvmsApiSource): ApiSource
 }

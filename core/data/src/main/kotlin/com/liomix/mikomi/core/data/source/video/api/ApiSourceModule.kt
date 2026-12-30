@@ -21,4 +21,8 @@ abstract class ApiSourceModule {
     @Binds
     @IntoSet
     abstract fun bindCycdm(impl: CycdmApiSource): ApiSource
+
+    @Binds
+    @IntoSet
+    abstract fun bindGirigiri(impl: GirigiriApiSource): ApiSource
 }

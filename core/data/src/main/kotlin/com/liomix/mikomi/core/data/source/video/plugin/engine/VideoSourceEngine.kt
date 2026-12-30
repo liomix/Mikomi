@@ -4,6 +4,7 @@ import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleDocument
 import com.liomix.mikomi.core.data.source.video.plugin.rule.VideoRuleSelector
 import com.liomix.mikomi.core.data.source.video.plugin.rule.attr
 import com.liomix.mikomi.core.data.source.video.plugin.rule.text
+import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchApi
 import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchDecorator
 import com.liomix.mikomi.core.data.source.video.plugin.stream.SearchGate
 import com.liomix.mikomi.core.data.source.video.plugin.stream.StreamResolverRegistry
@@ -44,6 +45,8 @@ class VideoSourceEngine @Inject constructor(
      * 第一个成功抓到的页面就按它的结果返回（不因搜不到而重复打其他镜像）。
      */
     suspend fun search(rule: VideoRuleDocument, keyword: String): List<VideoSearchHit> {
+        (resolverFor(rule.engineId) as? SearchApi)?.let { return it.search(rule, keyword) }
+        requireSearchRule(rule)
         val encodedKeyword = URLEncoder.encode(keyword, Charsets.UTF_8.name())
         var lastFailure: Exception? = null
         for (url in rule.searchUrls(encodedKeyword)) {
@@ -62,6 +65,14 @@ class VideoSourceEngine @Inject constructor(
             cause?.message ?: rule.name,
             cause,
         )
+    }
+
+    /** 非 [SearchApi] 源必须把搜索规则写全；缺字段按坏规则报，detail 为字段名 */
+    private fun requireSearchRule(rule: VideoRuleDocument) {
+        if (rule.searchUrl.isBlank()) throw VideoSourceException(VideoFailureReason.RuleBroken, "searchURL")
+        if (rule.searchList.isBlank()) throw VideoSourceException(VideoFailureReason.RuleBroken, "searchList")
+        if (rule.searchName.isBlank()) throw VideoSourceException(VideoFailureReason.RuleBroken, "searchName")
+        if (rule.searchResult.isBlank()) throw VideoSourceException(VideoFailureReason.RuleBroken, "searchResult")
     }
 
     private suspend fun searchAt(rule: VideoRuleDocument, url: String): List<VideoSearchHit> {

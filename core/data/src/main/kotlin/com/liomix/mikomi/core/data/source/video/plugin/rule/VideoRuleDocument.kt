@@ -83,10 +83,12 @@ class VideoRuleDocument private constructor(
                 baseUrls = parseBaseUrls(root.optString("baseURL")),
                 userAgent = root.optString("userAgent").trim(),
                 engineId = root.optString("engine").trim(),
-                searchUrl = root.required("searchURL"),
-                searchList = root.required("searchList"),
-                searchName = root.required("searchName"),
-                searchResult = root.required("searchResult"),
+                // 搜索字段允许留空：搜索走站点 JSON 接口的源（SearchApi）用不到 XPath，
+                // 普通源的缺字段由引擎在搜索前按 RuleBroken 报出来
+                searchUrl = root.optString("searchURL").trim(),
+                searchList = root.optString("searchList").trim(),
+                searchName = root.optString("searchName").trim(),
+                searchResult = root.optString("searchResult").trim(),
                 chapterRoads = root.optString("chapterRoads").trim(),
                 chapterResult = root.required("chapterResult"),
             )

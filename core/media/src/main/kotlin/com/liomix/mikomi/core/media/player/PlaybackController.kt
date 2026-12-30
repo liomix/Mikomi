@@ -212,8 +212,16 @@ class PlaybackController internal constructor(
      *
      * 以播放器当前实际是否在播为准，不看页面记的旧状态——状态只是展示，不是判决。
      */
-    fun togglePlayPause() {
-        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+    /**
+     * 切换播放 / 暂停：以播放意图 `playWhenReady` 为准，缓冲中按暂停也立即生效
+     * （`isPlaying` 在缓冲期恒为 false，按它判断会把「想暂停」错当成「想播放」）。
+     *
+     * @return 切换后是否处于「要播放」状态，供调用方立即更新图标，不等轮询
+     */
+    fun togglePlayPause(): Boolean {
+        val play = !exoPlayer.playWhenReady
+        exoPlayer.playWhenReady = play
+        return play
     }
 
     /**

@@ -170,6 +170,11 @@ fun VideoPlayback(
             enabled = !isResolving,
             locked = isFullscreen && locked,
             onTap = controls::toggle,
+            onDoubleTapPlayPause = {
+                // 双击暂停只切状态，不呼出控件浮层
+                if (controller.state.value.isPlaying) controls.suppressNextPauseReveal()
+                controller.togglePlayPause()
+            },
             onUnlockHint = {
                 unlockHintVisible = true
                 unlockHintTick++

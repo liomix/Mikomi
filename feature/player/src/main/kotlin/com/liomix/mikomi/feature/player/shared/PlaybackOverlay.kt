@@ -149,6 +149,23 @@ internal class PlaybackOverlayState {
     fun onSeekingChanged(seeking: Boolean) {
         isSeeking = seeking
     }
+
+    /** 双击暂停不呼出控件：让下一次「暂停自动露出」跳过 */
+    private var suppressPauseReveal = false
+
+    internal fun suppressNextPauseReveal() {
+        suppressPauseReveal = true
+    }
+
+    internal fun consumeSuppressedPauseReveal(): Boolean {
+        val suppressed = suppressPauseReveal
+        suppressPauseReveal = false
+        return suppressed
+    }
+
+    internal fun clearSuppressedPauseReveal() {
+        suppressPauseReveal = false
+    }
 }
 
 /**
@@ -171,12 +188,16 @@ internal fun rememberPlaybackOverlayState(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = PlaybackActivity(false, false))
 
-    // 暂停 / 播放结束（非缓冲）时把控件露出来；播放过程中不重复触发
+    // 暂停 / 播放结束（非缓冲）时把控件露出来；双击暂停由手势层标记跳过，不呼出浮层
     LaunchedEffect(isResolving) {
         if (isResolving) state.show()
     }
     LaunchedEffect(activity.isPlaying, activity.isBuffering) {
-        if (!activity.isPlaying && !activity.isBuffering) state.show()
+        if (activity.isPlaying) {
+            state.clearSuppressedPauseReveal()
+        } else if (!activity.isBuffering && !state.consumeSuppressedPauseReveal()) {
+            state.show()
+        }
     }
     LaunchedEffect(locked) {
         if (locked) state.hide()

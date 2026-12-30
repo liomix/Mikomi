@@ -29,12 +29,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -60,22 +58,15 @@ import com.liomix.mikomi.core.component.ProgressBar
 import com.liomix.mikomi.core.component.ProgressBarDefaults
 import com.liomix.mikomi.core.component.ProgressBarStyle
 import com.liomix.mikomi.core.component.R as ComponentR
-import com.liomix.mikomi.core.component.icon.IconSource
-import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
-import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** 双击反馈停留时长：足够看清图标，又不挡画面 */
-private const val PLAY_PAUSE_FEEDBACK_MS = 650L
 
 /** 长按倍速 */
 private const val LONG_PRESS_SPEED = 2f
@@ -100,9 +91,6 @@ private const val VOLUME_LOTTIE_TOTAL_MS = 3.0f
 private const val VOLUME_LOTTIE_START_MS = 0.95f
 private const val VOLUME_LOTTIE_START_PROGRESS = VOLUME_LOTTIE_START_MS / VOLUME_LOTTIE_TOTAL_MS
 
-/** 双击播放/暂停反馈圆直径 */
-private val PlayPauseFeedbackSize = 72.dp
-
 /** 顶部提示弹窗里图标尺寸 */
 private val GestureIconSize = 28.dp
 
@@ -110,14 +98,13 @@ private val GestureIconSize = 28.dp
 private val AdjustBarWidth = 112.dp
 
 /**
- * 播放器手势的瞬时反馈状态：双击播放/暂停、长按倍速、亮度/音量调节、横向快滑预览、双指缩放。
+ * 播放器手势的瞬时反馈状态：长按倍速、亮度/音量调节、横向快滑预览、双指缩放。
  *
  * 手势识别在 [PlayerGestureLayer]，反馈绘制在 [PlayerGestureFeedback]，两者共享这一份状态。
  */
 @Stable
 internal class PlayerGestureState {
 
-    var playPauseFeedback by mutableStateOf<PlayPauseFeedback?>(null)
     var speedBoostActive by mutableStateOf(false)
     var adjustFeedback by mutableStateOf<AdjustFeedback?>(null)
     var seekPreview by mutableStateOf<SeekPreview?>(null)
@@ -125,20 +112,7 @@ internal class PlayerGestureState {
     /** 双指缩放：画面缩放倍数与平移量（绘制层读取，不触发重组） */
     var zoomScale by mutableFloatStateOf(1f)
     var zoomOffset by mutableStateOf(Offset.Zero)
-
-    private var playPauseToken = 0
-
-    fun showPlayPause(playing: Boolean) {
-        playPauseToken += 1
-        playPauseFeedback = PlayPauseFeedback(playing, playPauseToken)
-    }
-
-    fun clearPlayPause(token: Int) {
-        if (playPauseFeedback?.token == token) playPauseFeedback = null
-    }
 }
-
-internal data class PlayPauseFeedback(val playing: Boolean, val token: Int)
 
 internal enum class AdjustKind { Brightness, Volume }
 
@@ -176,6 +150,7 @@ internal fun PlayerGestureLayer(
     enabled: Boolean,
     locked: Boolean,
     onTap: () -> Unit,
+    onDoubleTapPlayPause: () -> Unit,
     onUnlockHint: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -184,6 +159,7 @@ internal fun PlayerGestureLayer(
     val enabledNow by rememberUpdatedState(enabled)
     val lockedNow by rememberUpdatedState(locked)
     val onTapNow by rememberUpdatedState(onTap)
+    val onDoubleTapPlayPauseNow by rememberUpdatedState(onDoubleTapPlayPause)
     val onUnlockHintNow by rememberUpdatedState(onUnlockHint)
 
     val context = LocalContext.current
@@ -306,15 +282,25 @@ internal fun PlayerGestureLayer(
                                             (secondDown.position - down.position).getDistance() <= slop * 4f
                                         ) {
                                             secondDown.consume()
-                                            while (true) {
-                                                val upEvent = awaitPointerEvent()
-                                                val upChange = upEvent.changes.firstOrNull { it.id == secondDown.id } ?: break
-                                                upChange.consume()
-                                                if (!upChange.pressed) break
+                                            // 第二下也必须是一次短按：中途划动 / 超时都不算双击
+                                            var moved = false
+                                            val released = withTimeoutOrNull(DOUBLE_TAP_TIMEOUT_MS) {
+                                                while (true) {
+                                                    val upEvent = awaitPointerEvent()
+                                                    val upChange = upEvent.changes
+                                                        .firstOrNull { it.id == secondDown.id } ?: break
+                                                    if ((upChange.position - secondDown.position).getDistance() > slop) {
+                                                        moved = true
+                                                    }
+                                                    upChange.consume()
+                                                    if (!upChange.pressed) break
+                                                }
+                                                true
                                             }
-                                            val willPlay = !controllerNow.state.value.isPlaying
-                                            controllerNow.togglePlayPause()
-                                            stateNow.showPlayPause(willPlay)
+                                            if (released == true && !moved) {
+                                                // 双击只切播放 / 暂停，不呼出任何浮层；按播放意图切换，缓冲中也立即生效
+                                                onDoubleTapPlayPauseNow()
+                                            }
                                         } else {
                                             secondDown?.consume()
                                             onTapNow()
@@ -390,7 +376,7 @@ internal fun PlayerGestureLayer(
 }
 
 /**
- * 手势瞬时反馈层：不拦截触摸，只按 [state] 画双击图标、顶部提示弹窗与 seek 预览。
+ * 手势瞬时反馈层：不拦截触摸，只按 [state] 画顶部提示弹窗与 seek 预览。
  *
  * @param fullPreview 全屏时 seek 预览显示完整卡片；行内只显示紧凑时间胶囊
  */
@@ -400,19 +386,7 @@ internal fun PlayerGestureFeedback(
     fullPreview: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val feedback = state.playPauseFeedback
-    LaunchedEffect(feedback?.token) {
-        if (feedback != null) {
-            delay(PLAY_PAUSE_FEEDBACK_MS)
-            state.clearPlayPause(feedback.token)
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
-        PlayPauseIndicator(
-            feedback = feedback,
-            modifier = Modifier.align(Alignment.Center),
-        )
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -444,40 +418,6 @@ internal fun PlayerGestureFeedback(
                 targetMs = preview.targetMs,
                 durationMs = preview.durationMs,
                 compact = !fullPreview,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-    }
-}
-
-/** 双击播放 / 暂停：居中白色模拟毛玻璃圆 + 黑色图标 */
-@Composable
-private fun PlayPauseIndicator(
-    feedback: PlayPauseFeedback?,
-    modifier: Modifier = Modifier,
-) {
-    var lastPlaying by remember { mutableStateOf(true) }
-    SideEffect { if (feedback != null) lastPlaying = feedback.playing }
-    AnimatedVisibility(
-        visible = feedback != null,
-        modifier = modifier,
-        enter = fadeIn(tween(Theme.motion.quickMs)) + scaleIn(tween(Theme.motion.quickMs), initialScale = 0.8f),
-        exit = fadeOut(tween(Theme.motion.quickMs)) + scaleOut(tween(Theme.motion.quickMs), targetScale = 0.8f),
-    ) {
-        Glass(
-            role = GlassRole.Overlay,
-            kind = GlassKind.Simulated,
-            shape = CircleShape,
-            border = false,
-            color = { Color.White },
-            alpha = { 0.86f },
-            modifier = Modifier.size(PlayPauseFeedbackSize),
-        ) {
-            MikomiIcon(
-                source = if (lastPlaying) IconSource.PlayFilled else IconSource.Pause,
-                contentDescription = null,
-                size = IconSize.Large,
-                tint = Color.Black,
                 modifier = Modifier.align(Alignment.Center),
             )
         }

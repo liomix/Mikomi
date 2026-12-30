@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.component.ProgressBar
 import com.liomix.mikomi.core.component.ProgressBarDefaults
 import com.liomix.mikomi.core.component.ProgressBarStyle
@@ -61,6 +62,7 @@ import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.theme.GlassKind
 import com.liomix.mikomi.core.theme.GlassRole
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -161,6 +163,7 @@ internal fun PlayerGestureLayer(
     val onTapNow by rememberUpdatedState(onTap)
     val onDoubleTapPlayPauseNow by rememberUpdatedState(onDoubleTapPlayPause)
     val onUnlockHintNow by rememberUpdatedState(onUnlockHint)
+    val haptic = rememberHaptic()
 
     val context = LocalContext.current
     val adjuster = remember(context) { PlayerAdjuster(context) }
@@ -249,6 +252,7 @@ internal fun PlayerGestureLayer(
                                     speedBeforeBoost = controllerNow.state.value.speed
                                     controllerNow.setSpeed(LONG_PRESS_SPEED)
                                     stateNow.speedBoostActive = true
+                                    haptic(HapticToken.LongPress)
                                     continue
                                 }
                                 next

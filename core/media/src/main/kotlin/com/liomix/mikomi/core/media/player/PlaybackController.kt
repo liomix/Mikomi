@@ -1,6 +1,8 @@
 package com.liomix.mikomi.core.media.player
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.view.TextureView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -245,6 +247,23 @@ class PlaybackController internal constructor(
         exoPlayer.setPlaybackSpeed(speed)
         _state.update { it.copy(speed = speed) }
     }
+
+    /** 画面帧来源：由 [PlayerSurface] 挂载 / 卸载时登记，截图只从这里取当前纯视频帧 */
+    private var frameSource: TextureView? = null
+
+    internal fun attachFrameSource(view: TextureView?) {
+        if (view != null) frameSource = view
+    }
+
+    internal fun detachFrameSource(view: TextureView?) {
+        if (view != null && frameSource === view) frameSource = null
+    }
+
+    /**
+     * 抓取当前纯视频帧（TextureView 画面，不含控件、遮罩与手势缩放）。
+     * 需在主线程调用；画面未挂载或还没有可用帧时返回 null。
+     */
+    fun captureFrame(): Bitmap? = frameSource?.takeIf { it.isAvailable }?.bitmap
 
     /** 停止并清空当前这条流（换集/重试前调用）：进度与时长都不该留着上一条流的信息。 */
     fun reset() {

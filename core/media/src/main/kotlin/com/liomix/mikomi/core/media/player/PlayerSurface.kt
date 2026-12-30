@@ -1,6 +1,7 @@
 package com.liomix.mikomi.core.media.player
 
 import android.view.LayoutInflater
+import android.view.TextureView
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -54,15 +55,20 @@ fun PlayerSurface(
             (LayoutInflater.from(context).inflate(R.layout.player_surface, null) as PlayerView).apply {
                 useController = false
                 player = controller.exoPlayer
+                controller.attachFrameSource(videoSurfaceView as? TextureView)
             }
         },
         update = { view ->
             view.resizeMode = scale.resizeMode
             if (view.player !== controller.exoPlayer) view.player = controller.exoPlayer
+            controller.attachFrameSource(view.videoSurfaceView as? TextureView)
             val target = if (visible) View.VISIBLE else View.INVISIBLE
             if (view.visibility != target) view.visibility = target
         },
-        onRelease = { view -> view.player = null },
+        onRelease = { view ->
+            controller.detachFrameSource(view.videoSurfaceView as? TextureView)
+            view.player = null
+        },
         modifier = modifier,
     )
 }

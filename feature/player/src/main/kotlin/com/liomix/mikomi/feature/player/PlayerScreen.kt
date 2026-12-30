@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -46,10 +47,13 @@ import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.ImmersiveSystemBar
 import com.liomix.mikomi.core.component.LandscapeOrientation
 import com.liomix.mikomi.core.component.LocalToastState
+import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
+import com.liomix.mikomi.core.media.player.PlayerScreenshot
 import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.model.video.CandidateOrigin
 import com.liomix.mikomi.core.model.video.StreamCandidate
+import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.feature.player.shared.PlayerEpisodeContent
 import com.liomix.mikomi.feature.player.shared.PlayerFloatingBar
@@ -86,6 +90,8 @@ fun PlayerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val toast = LocalToastState.current
+    val context = LocalContext.current
+    val haptic = rememberHaptic()
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
     var videoScale by rememberSaveable { mutableStateOf(VideoScale.Fit) }
     var episodesSheetVisible by remember { mutableStateOf(false) }
@@ -229,7 +235,13 @@ fun PlayerScreen(
             onNextEpisode = viewModel::onNextEpisode,
             onDanmakuToggle = viewModel::onDanmakuToggle,
             onDanmakuSettingsClick = { toast.show("弹幕设置暂未开放") },
-            onScreenshotClick = { toast.show("截屏暂未开放") },
+            onScreenshotClick = {
+                scope.launch {
+                    val saved = PlayerScreenshot.capture(context, viewModel.controller)
+                    haptic(if (saved != null) HapticToken.Confirm else HapticToken.Reject)
+                    toast.show(if (saved != null) "截图已保存" else "截图失败")
+                }
+            },
             // 全屏右上角设置：当前承载换源 / 换线路（复用同一个选择抽屉）
             onSettingsClick = viewModel::onSourceClick,
             onToggleScale = {

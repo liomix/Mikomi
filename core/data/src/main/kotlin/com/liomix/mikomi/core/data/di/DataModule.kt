@@ -11,6 +11,7 @@ import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SearchHotRepository
 import com.liomix.mikomi.core.data.repository.SearchRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
+import com.liomix.mikomi.core.data.repository.VideoStreamRepository
 import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.impl.AnimeCommentRepositoryImpl
 import com.liomix.mikomi.core.data.repository.impl.ProfileCollectRepositoryImpl
@@ -31,6 +32,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+/** 仓库接口 → 实现的唯一绑定入口：全在 core:data 内，一处就能看全数据层对外能力 */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
@@ -105,7 +107,7 @@ abstract class DataModule {
     @Singleton
     abstract fun bindVideoStreamRepository(
         impl: VideoStreamRepositoryImpl,
-    ): com.liomix.mikomi.core.data.repository.VideoStreamRepository
+    ): VideoStreamRepository
 
     @Binds
     @Singleton

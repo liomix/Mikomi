@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import com.liomix.mikomi.core.datastore.ApplicationScope
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

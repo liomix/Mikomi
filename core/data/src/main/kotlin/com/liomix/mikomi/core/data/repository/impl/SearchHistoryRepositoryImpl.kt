@@ -8,7 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.liomix.mikomi.core.data.repository.SearchHistoryRepository
-import com.liomix.mikomi.core.datastore.di.ApplicationScope
+import com.liomix.mikomi.core.datastore.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException

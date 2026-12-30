@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.liomix.mikomi.core.datastore.di.ApplicationScope
 import com.liomix.mikomi.core.model.DefaultAccentHue
 import com.liomix.mikomi.core.model.DefaultBlurRadius
 import com.liomix.mikomi.core.model.DefaultSimulatedScrim

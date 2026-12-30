@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.datastore.di
+package com.liomix.mikomi.core.datastore
 
 import javax.inject.Qualifier
 

@@ -38,6 +38,9 @@ sealed interface PlayerPhase {
 
     data object Idle : PlayerPhase
 
+    /** 正在探测视频源、定位线路与选集，尚未决定哪一集出流 */
+    data object Searching : PlayerPhase
+
     /** 正在向视频源要流（解析地址），尚未决定走原生还是网页 */
     data object Preparing : PlayerPhase
 
@@ -50,9 +53,17 @@ sealed interface PlayerPhase {
     data object Playing : PlayerPhase
 }
 
-/** 画面区是否处于“解析 / 起播中”：这些阶段显示黑底状态层 */
+/** 画面区是否处于“查找 / 解析 / 起播中”：这些阶段显示黑底状态层 */
 val PlayerPhase.isResolving: Boolean
-    get() = this is PlayerPhase.Preparing || this is PlayerPhase.Sniffing || this is PlayerPhase.Starting
+    get() = resolvingText != null
+
+/** 黑底状态层上的阶段文案：查找片源 / 解析地址，非解析阶段为 null */
+val PlayerPhase.resolvingText: String?
+    get() = when (this) {
+        PlayerPhase.Searching -> "正在查找片源..."
+        PlayerPhase.Preparing, is PlayerPhase.Sniffing, PlayerPhase.Starting -> "正在解析..."
+        PlayerPhase.Idle, PlayerPhase.Playing -> null
+    }
 
 /** 选集排序方向：正序（集号小在前）或倒序 */
 enum class EpisodeOrder {

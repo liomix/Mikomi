@@ -236,6 +236,7 @@ fun PlayerScreen(
             },
             onEpisodesClick = { episodesSheetVisible = true },
             isResolving = state.phase.isResolving,
+            resolvingText = state.phase.resolvingText ?: "正在解析...",
             surfaceVisible = surfaceVisible,
             modifier = if (isFullscreen) {
                 Modifier.fillMaxSize()

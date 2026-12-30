@@ -27,13 +27,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liomix.mikomi.core.component.IconButton
+import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.icon.IconSource
+import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlayerSurface
 import com.liomix.mikomi.core.media.player.VideoScale
+import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,6 +103,7 @@ fun VideoPlayback(
     onToggleScale: () -> Unit,
     onEpisodesClick: () -> Unit,
     isResolving: Boolean = false,
+    resolvingText: String = "正在解析...",
     surfaceVisible: Boolean = true,
     modifier: Modifier = Modifier,
     contentOverlay: @Composable BoxScope.() -> Unit = {},
@@ -155,7 +161,10 @@ fun VideoPlayback(
         contentOverlay()
         // 3. 状态层：解析时黑底「正在解析...」；否则仅缓冲时出转圈
         if (isResolving) {
-            ResolvingIndicator(modifier = Modifier.fillMaxSize())
+            ResolvingIndicator(
+                text = resolvingText,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else if (activity.isBuffering) {
             Loading(
                 modifier = Modifier.align(Alignment.Center),
@@ -219,11 +228,42 @@ fun VideoPlayback(
                 onToggleFullscreen = onToggleFullscreen,
             )
         }
-        // 6. 手势反馈层：双击图标 / 倍速 / 亮度音量 / seek 预览，不拦截触摸
+        // 6. 暂停常驻：居中播放三角属于控件层，独立于顶 / 底栏显隐，点击恢复播放
+        val paused = !isResolving && !activity.isPlaying && !activity.isBuffering &&
+            !(isFullscreen && locked)
+        if (paused) {
+            PausedPlayButton(
+                onClick = { controller.togglePlayPause() },
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        // 7. 手势反馈层：倍速 / 亮度音量 / seek 预览，不拦截触摸
         PlayerGestureFeedback(
             state = gestureState,
             fullPreview = isFullscreen,
             modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
+/** 暂停态常驻的居中播放按钮：裸图标，白色模拟毛玻璃观感 */
+@Composable
+private fun PausedPlayButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        contentDescription = "播放",
+        onClick = onClick,
+        modifier = modifier,
+        style = IconButtonStyle.Plain,
+        size = 88.dp,
+    ) {
+        MikomiIcon(
+            source = IconSource.PlayFilled,
+            contentDescription = null,
+            size = IconSize(56.dp),
+            tint = Color.White.copy(alpha = 0.86f),
         )
     }
 }

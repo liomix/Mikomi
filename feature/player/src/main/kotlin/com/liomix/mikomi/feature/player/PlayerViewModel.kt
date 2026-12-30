@@ -61,7 +61,12 @@ class PlayerViewModel @Inject constructor(
     private val route: PlayerRoute = savedStateHandle.toRoute()
     private val animeId: String = route.animeId
 
-    private val _uiState = MutableStateFlow(PlayerUiState(currentEpisodeNumber = route.episodeNumber))
+    private val _uiState = MutableStateFlow(
+        PlayerUiState(
+            currentEpisodeNumber = route.episodeNumber,
+            phase = PlayerPhase.Searching,
+        ),
+    )
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     private val historyRecorder = PlaybackHistoryRecorder(profileWatchHistoryRepository)
@@ -132,7 +137,14 @@ class PlayerViewModel @Inject constructor(
             return
         }
         if (prepareJob?.isActive == true) return
-        _uiState.update { it.copy(isEpisodesLoading = true, episodesError = null, playbackError = null) }
+        _uiState.update {
+            it.copy(
+                phase = PlayerPhase.Searching,
+                isEpisodesLoading = true,
+                episodesError = null,
+                playbackError = null,
+            )
+        }
         prepareJob = viewModelScope.launch {
             try {
                 val result = videoSourceRepository.probe(keyword, forceRefresh)
@@ -179,6 +191,7 @@ class PlayerViewModel @Inject constructor(
     private fun showPrepareError(message: String) {
         _uiState.update { current ->
             current.copy(
+                phase = PlayerPhase.Idle,
                 isEpisodesLoading = false,
                 episodesError = message,
                 playbackError = message,

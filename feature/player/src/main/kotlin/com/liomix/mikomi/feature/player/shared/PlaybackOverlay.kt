@@ -475,9 +475,12 @@ internal fun PlaybackSeekBar(
     }
 }
 
-/** 解析中的画面状态层：不透明黑底 + 播放加载动画 + 「正在解析...」，首帧出来才由外部卸下 */
+/** 解析中的画面状态层：不透明黑底 + 播放加载动画 + 阶段文案，首帧出来才由外部卸下 */
 @Composable
-internal fun ResolvingIndicator(modifier: Modifier = Modifier) {
+internal fun ResolvingIndicator(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier.background(Color.Black),
         contentAlignment = Alignment.Center,
@@ -486,7 +489,7 @@ internal fun ResolvingIndicator(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize(),
             animationRes = ComponentR.raw.loading_player,
             size = PlayerLoadingSize,
-            text = "正在解析...",
+            text = text,
             textColor = MediaContent.copy(alpha = 0.85f),
         )
     }

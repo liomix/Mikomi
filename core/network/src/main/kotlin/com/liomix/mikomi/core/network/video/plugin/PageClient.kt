@@ -5,10 +5,13 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -57,18 +60,47 @@ class PageClient(baseClient: OkHttpClient) {
 
     /**
      * 抓一个页面，返回响应体字符串；非 2xx 抛 [HttpStatusException]，网络错误抛 [IOException]。
+     *
+     * 遇到 CDN 的 JS-PoW 挑战（403 + `x-cdn-challenge: js-pow`）时在本层算出 `__cdn_pow` Cookie、
+     * 重试一次拿回正常页面；挑战解析失败按原 403 抛出。
      */
     suspend fun fetchPage(request: PageRequest): String = withContext(Dispatchers.IO) {
-        val httpRequest = Request.Builder()
-            .url(request.url)
-            .apply { request.headers.forEach { (name, value) -> header(name, value) } }
-            .get()
-            .build()
-        pageClient.newCall(httpRequest).execute().use { response ->
-            if (!response.isSuccessful) throw HttpStatusException(response.code, request.url)
-            response.body.string()
+        executePage(request).use { first ->
+            if (first.code == HTTP_FORBIDDEN && first.header(HEADER_CDN_CHALLENGE) == CHALLENGE_JS_POW) {
+                val pow = CdnPowChallenge.solve(first.body.string())
+                val httpUrl = request.url.toHttpUrlOrNull()
+                if (pow != null && httpUrl != null) {
+                    cookieJar.saveFromResponse(
+                        httpUrl,
+                        listOf(
+                            Cookie.Builder()
+                                .name(CDN_POW_COOKIE)
+                                .value(pow)
+                                .hostOnlyDomain(httpUrl.host)
+                                .path("/")
+                                .build(),
+                        ),
+                    )
+                    return@withContext executePage(request).use { second ->
+                        if (!second.isSuccessful) throw HttpStatusException(second.code, request.url)
+                        second.body.string()
+                    }
+                }
+                throw HttpStatusException(first.code, request.url)
+            }
+            if (!first.isSuccessful) throw HttpStatusException(first.code, request.url)
+            first.body.string()
         }
     }
+
+    private fun executePage(request: PageRequest): Response =
+        pageClient.newCall(
+            Request.Builder()
+                .url(request.url)
+                .apply { request.headers.forEach { (name, value) -> header(name, value) } }
+                .get()
+                .build(),
+        ).execute()
 
     /**
      * POST 一个 JSON 请求并返回响应体字符串（站点解析接口用）；非 2xx 抛 [HttpStatusException]，网络错误抛 [IOException]。
@@ -217,7 +249,11 @@ class PageClient(baseClient: OkHttpClient) {
         /** 第一次就很快时不用再补一次：冷连接之外还有这种正常情况 */
         const val FAST_MS = 300L
         const val PROBE_BYTES = 2048
+        const val HTTP_FORBIDDEN = 403
         const val HTTP_RANGE_NOT_SATISFIABLE = 416
+        const val HEADER_CDN_CHALLENGE = "x-cdn-challenge"
+        const val CHALLENGE_JS_POW = "js-pow"
+        const val CDN_POW_COOKIE = "__cdn_pow"
         const val JSON_CONTENT_TYPE = "application/json"
         val JSON_MEDIA_TYPE = JSON_CONTENT_TYPE.toMediaType()
         const val FORM_CONTENT_TYPE = "application/x-www-form-urlencoded; charset=UTF-8"

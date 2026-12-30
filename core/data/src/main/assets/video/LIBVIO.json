@@ -1,0 +1,18 @@
+{
+    "api": "4",
+    "type": "anime",
+    "name": "LIBVIO",
+    "version": "1.0",
+    "muliSources": true,
+    "useWebview": true,
+    "useNativePlayer": true,
+    "userAgent": "",
+    "baseURL": "https://www.libvio.pw|https://www.libvios.com|https://www.libvio.io|https://libviobd.com",
+    "searchURL": "@base/search/-------------.html?wd=@keyword",
+    "searchList": "//div[contains(concat(' ', normalize-space(@class), ' '), ' stui-vodlist__box ')]",
+    "searchName": "//h4[contains(concat(' ', normalize-space(@class), ' '), ' title ')]/a",
+    "searchResult": "//h4[contains(concat(' ', normalize-space(@class), ' '), ' title ')]/a",
+    "chapterRoads": "//div[contains(concat(' ', normalize-space(@class), ' '), ' detail-source-pane ')]",
+    "chapterResult": "//a[contains(@href,'/w/')]",
+    "engine": "libvio"
+}

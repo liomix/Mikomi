@@ -42,6 +42,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.BottomSheet
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.ImmersiveSystemBar
 import com.liomix.mikomi.core.component.LandscapeOrientation
 import com.liomix.mikomi.core.component.LocalToastState
@@ -237,6 +238,7 @@ fun PlayerScreen(
             onEpisodesClick = { episodesSheetVisible = true },
             isResolving = state.phase.isResolving,
             resolvingText = state.phase.resolvingText ?: "正在解析...",
+            resolvingAnimation = state.phase.resolvingAnimation ?: ComponentR.raw.loading_player_2,
             surfaceVisible = surfaceVisible,
             modifier = if (isFullscreen) {
                 Modifier.fillMaxSize()

@@ -24,6 +24,22 @@ object LoadingDefaults {
 }
 
 /**
+ * 各加载动画可见内容到底边的留白（占 512 画布高度的比例）。
+ *
+ * 贴纸动画画布都是 512 方图，但人物 / 表情不贴底，直接叠文字会让「图标 → 文字」的
+ * 视觉间距忽大忽小；这里按各自底边留白补足到统一基准，未登记的素材按 0 处理。
+ */
+private val AnimationBottomWhitespace: Map<Int, Float> = mapOf(
+    R.raw.loading_player_1 to 0f,
+    R.raw.loading_player_2 to 5f / 512f,
+    R.raw.loading_player_3 to 14f / 512f,
+)
+
+/** 视觉间距基准：取各素材中最大的底边留白 */
+private val BaselineBottomWhitespace: Float =
+    AnimationBottomWhitespace.values.maxOrNull() ?: 0f
+
+/**
  * 加载态：一段循环播放的动画 + 可选的说明文字。
  *
  * 素材默认 [R.raw.loading_1]；不同页面想换成自己的那只，直接传 [animationRes]
@@ -64,7 +80,8 @@ fun Loading(
                 playback = LottiePlayback.Play(),
             )
             if (text != null) {
-                Spacer(Modifier.height(Theme.spacing.sm))
+                val bottomWhitespace = AnimationBottomWhitespace[animationRes] ?: 0f
+                Spacer(Modifier.height(Theme.spacing.sm + size * (BaselineBottomWhitespace - bottomWhitespace)))
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,

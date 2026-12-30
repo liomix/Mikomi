@@ -1,6 +1,7 @@
 package com.liomix.mikomi.feature.player
 
 import com.liomix.mikomi.core.componentpro.PlaybackPickerState
+import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.feature.player.shared.PlayerTab
 
 /**
@@ -62,6 +63,15 @@ val PlayerPhase.resolvingText: String?
     get() = when (this) {
         PlayerPhase.Searching -> "正在查找片源..."
         PlayerPhase.Preparing, is PlayerPhase.Sniffing, PlayerPhase.Starting -> "正在解析..."
+        PlayerPhase.Idle, PlayerPhase.Playing -> null
+    }
+
+/** 黑底状态层上的加载动画：查找片源用 1，解析地址用 2，非解析阶段为 null */
+val PlayerPhase.resolvingAnimation: Int?
+    get() = when (this) {
+        PlayerPhase.Searching -> ComponentR.raw.loading_player_1
+        PlayerPhase.Preparing, is PlayerPhase.Sniffing, PlayerPhase.Starting ->
+            ComponentR.raw.loading_player_2
         PlayerPhase.Idle, PlayerPhase.Playing -> null
     }
 

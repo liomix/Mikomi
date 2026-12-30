@@ -475,10 +475,11 @@ internal fun PlaybackSeekBar(
     }
 }
 
-/** 解析中的画面状态层：不透明黑底 + 播放加载动画 + 阶段文案，首帧出来才由外部卸下 */
+/** 解析中的画面状态层：不透明黑底 + 阶段加载动画 + 阶段文案，首帧出来才由外部卸下 */
 @Composable
 internal fun ResolvingIndicator(
     text: String,
+    animationRes: Int,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -487,10 +488,10 @@ internal fun ResolvingIndicator(
     ) {
         Loading(
             modifier = Modifier.fillMaxSize(),
-            animationRes = ComponentR.raw.loading_player,
+            animationRes = animationRes,
             size = PlayerLoadingSize,
             text = text,
-            textColor = MediaContent.copy(alpha = 0.85f),
+            textColor = MaterialTheme.colorScheme.primary,
         )
     }
 }

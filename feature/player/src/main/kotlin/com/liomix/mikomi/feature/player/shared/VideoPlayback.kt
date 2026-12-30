@@ -104,6 +104,7 @@ fun VideoPlayback(
     onEpisodesClick: () -> Unit,
     isResolving: Boolean = false,
     resolvingText: String = "正在解析...",
+    resolvingAnimation: Int = ComponentR.raw.loading_player_2,
     surfaceVisible: Boolean = true,
     modifier: Modifier = Modifier,
     contentOverlay: @Composable BoxScope.() -> Unit = {},
@@ -159,17 +160,20 @@ fun VideoPlayback(
         )
         // 2. 内容层：外部运行内容（隐藏 WebView），在画面之上、状态与控件之下
         contentOverlay()
-        // 3. 状态层：解析时黑底「正在解析...」；否则仅缓冲时出转圈
+        // 3. 状态层：查找 / 解析时黑底阶段动画与文案；否则仅缓冲时出「正在缓冲...」
         if (isResolving) {
             ResolvingIndicator(
                 text = resolvingText,
+                animationRes = resolvingAnimation,
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (activity.isBuffering) {
             Loading(
                 modifier = Modifier.align(Alignment.Center),
-                animationRes = ComponentR.raw.loading_player,
+                animationRes = ComponentR.raw.loading_player_3,
                 size = PlayerLoadingSize,
+                text = "正在缓冲...",
+                textColor = MaterialTheme.colorScheme.primary,
             )
         }
         // 4. 手势层：透明铺满，位于控件之下；解析中禁用

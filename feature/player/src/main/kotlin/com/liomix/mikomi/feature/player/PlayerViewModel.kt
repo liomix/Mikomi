@@ -499,10 +499,15 @@ class PlayerViewModel @Inject constructor(
             it.copy(playbackPicker = it.playbackPicker.copy(isLoading = true, errorMessage = null))
         }
         try {
-            val result = videoSourceRepository.probe(keyword, forceRefresh)
-            probes = result
+            // 渐进式：每测完一个源就更新一次，先回来的源先可点；全部测完才收起加载态
+            videoSourceRepository.probeProgress(keyword, forceRefresh).collect { result ->
+                probes = result
+                _uiState.update { current ->
+                    current.copy(playbackPicker = current.playbackPicker.withProbes(result, loading = true))
+                }
+            }
             _uiState.update { current ->
-                current.copy(playbackPicker = current.playbackPicker.withProbes(result))
+                current.copy(playbackPicker = current.playbackPicker.copy(isLoading = false))
             }
         } catch (e: CancellationException) {
             throw e

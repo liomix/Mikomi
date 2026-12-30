@@ -353,8 +353,11 @@ class DetailViewModel @Inject constructor(
         playbackPicker.update { it.copy(isLoading = true, errorMessage = null) }
         probeJob = viewModelScope.launch {
             try {
-                val probes = videoSourceRepository.probe(keyword, forceRefresh)
-                playbackPicker.update { current -> current.withProbes(probes) }
+                // 渐进式：每测完一个源就更新一次，先回来的源先可点；全部测完才收起加载态
+                videoSourceRepository.probeProgress(keyword, forceRefresh).collect { probes ->
+                    playbackPicker.update { current -> current.withProbes(probes, loading = true) }
+                }
+                playbackPicker.update { it.copy(isLoading = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

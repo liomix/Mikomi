@@ -133,12 +133,13 @@ fun PlaybackSourceSheet(
         modifier = modifier,
     ) {
         when {
-            state.isLoading -> PickerSkeleton(
+            // 骨架只在「还没有任何结果」时撑住整块；已有源就先上屏，剩余源边测边补
+            state.isLoading && ready.isEmpty() -> PickerSkeleton(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
-            state.errorMessage != null -> EmptyState(
+            ready.isEmpty() && state.errorMessage != null -> EmptyState(
                 text = "探测失败",
                 actionText = "重试",
                 onAction = { refreshState.refresh() },
@@ -163,6 +164,7 @@ fun PlaybackSourceSheet(
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ready.forEach { probe ->
                             Tag(
@@ -171,6 +173,15 @@ fun PlaybackSourceSheet(
                                 icon = IconSource.Cloud,
                                 selected = probe.sourceId == state.selectedSourceId,
                                 onClick = { onSelectSource(probe.sourceId) },
+                            )
+                        }
+                        // 还有源在测：行尾补一枚占位胶囊，不打断已有源的展示
+                        if (state.isLoading) {
+                            Skeleton(
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .height(48.dp),
+                                shape = MaterialTheme.shapes.medium,
                             )
                         }
                     }
@@ -214,7 +225,8 @@ fun PlaybackSourceSheet(
             }
             SheetPlayButton(
                 canStart = canStart,
-                enabled = !state.isLoading,
+                // 已有可选源就能开播，不必等其余源测完
+                enabled = true,
                 onConfirm = onConfirm,
                 modifier = Modifier.weight(1f),
             )
@@ -421,14 +433,19 @@ private fun PickerSkeleton(modifier: Modifier = Modifier) {
 /**
  * 用新的探源结果刷新选择状态：保留仍有效的已选源 / 已选线路；
  * 否则默认选第一个可用源的第一条线路（已安装顺序即优先级）。
+ *
+ * [loading] 表示后台还有源在测：渐进式结果期间保持 true，直到整批探测结束。
  */
-fun PlaybackPickerState.withProbes(probes: List<SourceProbe>): PlaybackPickerState {
+fun PlaybackPickerState.withProbes(
+    probes: List<SourceProbe>,
+    loading: Boolean = false,
+): PlaybackPickerState {
     val ready = probes.filterIsInstance<SourceProbe.Ready>()
     val selected = ready.firstOrNull { it.sourceId == selectedSourceId } ?: ready.firstOrNull()
     val line = selected?.lines?.firstOrNull { it.name == selectedLineName }
         ?: selected?.lines?.firstOrNull()
     return copy(
-        isLoading = false,
+        isLoading = loading,
         errorMessage = null,
         probes = probes,
         selectedSourceId = selected?.sourceId,

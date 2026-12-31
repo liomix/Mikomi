@@ -41,6 +41,7 @@ import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteState
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.shell.TopBar
@@ -194,32 +195,38 @@ fun ProfileHistoryScreen(
             }
         } else {
             val groups = remember(items) { groupHistoryByDay(items) }
-            groups.forEach { group ->
-                HistoryGroupSection(
-                    group = group,
-                    delete = delete,
-                    selecting = selecting,
-                    selected = selected,
-                    onItemClick = { item ->
-                        if (selecting) {
-                            selected = if (item.animeId in selected) {
-                                selected - item.animeId
-                            } else {
-                                selected + item.animeId
-                            }
-                        } else {
-                            onHistoryClick(item)
-                        }
-                    },
-                    onItemLongClick = { item, windowOffset ->
-                        delete.requestSingle(
-                            id = item.animeId,
-                            title = "你确定要删除「${item.animeTitle}」吗？",
-                            anchor = windowOffset,
-                            onDeleted = { viewModel.removeHistory(listOf(item.animeId)) },
+            // 宿主按滚动内容整块收：宽度铺满、高度由分组决定（滚动列高度无界，不能用 fillMaxSize）。
+            // 尘粒画在全部日期卡片之上、顶栏与弹窗之下，跨分组删也不会被下一张卡盖住；分组间距收进内层 Column
+            ShatterHost(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Theme.spacing.md)) {
+                    groups.forEach { group ->
+                        HistoryGroupSection(
+                            group = group,
+                            delete = delete,
+                            selecting = selecting,
+                            selected = selected,
+                            onItemClick = { item ->
+                                if (selecting) {
+                                    selected = if (item.animeId in selected) {
+                                        selected - item.animeId
+                                    } else {
+                                        selected + item.animeId
+                                    }
+                                } else {
+                                    onHistoryClick(item)
+                                }
+                            },
+                            onItemLongClick = { item, windowOffset ->
+                                delete.requestSingle(
+                                    id = item.animeId,
+                                    title = "你确定要删除「${item.animeTitle}」吗？",
+                                    anchor = windowOffset,
+                                    onDeleted = { viewModel.removeHistory(listOf(item.animeId)) },
+                                )
+                            },
                         )
-                    },
-                )
+                    }
+                }
             }
         }
     }

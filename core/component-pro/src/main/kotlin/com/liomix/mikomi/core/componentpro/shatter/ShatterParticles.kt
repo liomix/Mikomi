@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.componentpro.shatter
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader

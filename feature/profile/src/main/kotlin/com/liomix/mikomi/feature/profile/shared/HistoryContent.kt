@@ -34,6 +34,7 @@ import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.core.theme.IconSize
@@ -87,57 +88,60 @@ internal fun HistoryContent(
             shape = HistoryCardShape,
             contentPadding = PaddingValues(0.dp),
         ) {
-            if (items.isEmpty()) {
-                EmptyState(
-                    text = "暂无历史",
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    HistoryHeader(
-                        sort = sort,
-                        onSortToggle = {
-                            val next = when (sort) {
-                                HistorySort.RecentFirst -> HistorySort.OldestFirst
-                                HistorySort.OldestFirst -> HistorySort.RecentFirst
-                            }
-                            sort = next
-                            toast.show(
-                                if (next == HistorySort.RecentFirst) "已切换为最近观看在前" else "已切换为最早观看在前",
-                            )
-                        },
-                        onOpenHistory = onOpenHistory,
+            // 尘粒交给宿主层统一画：盖在列表内容之上，又被容器圆角与页面顶栏压住
+            ShatterHost(modifier = Modifier.fillMaxSize()) {
+                if (items.isEmpty()) {
+                    EmptyState(
+                        text = "暂无历史",
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    ) {
-                        itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
-                            DeleteTarget(
-                                state = delete,
-                                id = item.animeId,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                WatchHistoryRow(
-                                    item = item,
-                                    onClick = { onItemClick(item) },
-                                    onLongClick = { windowOffset ->
-                                        delete.requestSingle(
-                                            id = item.animeId,
-                                            title = "你确定要删除「${item.animeTitle}」吗？",
-                                            anchor = windowOffset,
-                                            onDeleted = { onDeleteHistory(item.animeId) },
-                                        )
-                                    },
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        HistoryHeader(
+                            sort = sort,
+                            onSortToggle = {
+                                val next = when (sort) {
+                                    HistorySort.RecentFirst -> HistorySort.OldestFirst
+                                    HistorySort.OldestFirst -> HistorySort.RecentFirst
+                                }
+                                sort = next
+                                toast.show(
+                                    if (next == HistorySort.RecentFirst) "已切换为最近观看在前" else "已切换为最早观看在前",
                                 )
-                            }
-                            if (index < ordered.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = Theme.dimension.hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                    modifier = Modifier.padding(start = Theme.spacing.md),
-                                )
+                            },
+                            onOpenHistory = onOpenHistory,
+                        )
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) {
+                            itemsIndexed(ordered, key = { _, item -> item.animeId }) { index, item ->
+                                DeleteTarget(
+                                    state = delete,
+                                    id = item.animeId,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    WatchHistoryRow(
+                                        item = item,
+                                        onClick = { onItemClick(item) },
+                                        onLongClick = { windowOffset ->
+                                            delete.requestSingle(
+                                                id = item.animeId,
+                                                title = "你确定要删除「${item.animeTitle}」吗？",
+                                                anchor = windowOffset,
+                                                onDeleted = { onDeleteHistory(item.animeId) },
+                                            )
+                                        },
+                                    )
+                                }
+                                if (index < ordered.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = Theme.dimension.hairline,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                        modifier = Modifier.padding(start = Theme.spacing.md),
+                                    )
+                                }
                             }
                         }
                     }

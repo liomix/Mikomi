@@ -33,6 +33,7 @@ import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.animateItemMotion
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.GridLayout
@@ -94,66 +95,69 @@ internal fun CollectContent(
         shape = CollectCardShape,
         contentPadding = PaddingValues(0.dp),
     ) {
-        if (items.isEmpty()) {
-            EmptyState(
-                text = "暂无收藏",
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                CollectHeader(
-                    sort = sort,
-                    onSortToggle = {
-                        val next = when (sort) {
-                            CollectSort.RecentFirst -> CollectSort.OldestFirst
-                            CollectSort.OldestFirst -> CollectSort.RecentFirst
-                        }
-                        sort = next
-                        toast.show(
-                            if (next == CollectSort.RecentFirst) "已切换为最近收藏在前" else "已切换为最早收藏在前",
-                        )
-                    },
-                    onOpenCollections = onOpenCollections,
+        // 尘粒交给宿主层统一画：盖在网格内容之上，又被容器圆角与页面顶栏压住
+        ShatterHost(modifier = Modifier.fillMaxSize()) {
+            if (items.isEmpty()) {
+                EmptyState(
+                    text = "暂无收藏",
+                    modifier = Modifier.fillMaxSize(),
                 )
-                GridLayout(
-                    columns = GridCells.Fixed(CollectPreviewColumns),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        // 共享元素在页内层级做形变时由网格视口裁剪：封面只会在头部下方滑动归位，不会盖到头部上
-                        .clipToBounds(),
-                    contentPadding = PaddingValues(
-                        start = Theme.spacing.lg,
-                        end = Theme.spacing.lg,
-                        top = Theme.spacing.xs,
-                        bottom = Theme.spacing.md,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-                ) {
-                    items(ordered, key = { it.id }) { anime ->
-                        DeleteTarget(
-                            state = delete,
-                            id = anime.id,
-                            modifier = animateItemMotion().fillMaxWidth(),
-                        ) {
-                            AnimeCard(
-                                anime = anime,
-                                onClick = { onAnimeClick(anime.toPreview()) },
-                                onLongClick = { windowOffset ->
-                                    delete.requestSingle(
-                                        id = anime.id,
-                                        title = "确定取消收藏「${anime.title}」吗？",
-                                        anchor = windowOffset,
-                                        confirmText = "取消收藏",
-                                        onDeleted = {
-                                            onRemoveCollected(anime.id)
-                                            toast.show("已取消收藏「${anime.title}」")
-                                        },
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    CollectHeader(
+                        sort = sort,
+                        onSortToggle = {
+                            val next = when (sort) {
+                                CollectSort.RecentFirst -> CollectSort.OldestFirst
+                                CollectSort.OldestFirst -> CollectSort.RecentFirst
+                            }
+                            sort = next
+                            toast.show(
+                                if (next == CollectSort.RecentFirst) "已切换为最近收藏在前" else "已切换为最早收藏在前",
                             )
+                        },
+                        onOpenCollections = onOpenCollections,
+                    )
+                    GridLayout(
+                        columns = GridCells.Fixed(CollectPreviewColumns),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            // 共享元素在页内层级做形变时由网格视口裁剪：封面只会在头部下方滑动归位，不会盖到头部上
+                            .clipToBounds(),
+                        contentPadding = PaddingValues(
+                            start = Theme.spacing.lg,
+                            end = Theme.spacing.lg,
+                            top = Theme.spacing.xs,
+                            bottom = Theme.spacing.md,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                    ) {
+                        items(ordered, key = { it.id }) { anime ->
+                            DeleteTarget(
+                                state = delete,
+                                id = anime.id,
+                                modifier = animateItemMotion().fillMaxWidth(),
+                            ) {
+                                AnimeCard(
+                                    anime = anime,
+                                    onClick = { onAnimeClick(anime.toPreview()) },
+                                    onLongClick = { windowOffset ->
+                                        delete.requestSingle(
+                                            id = anime.id,
+                                            title = "确定取消收藏「${anime.title}」吗？",
+                                            anchor = windowOffset,
+                                            confirmText = "取消收藏",
+                                            onDeleted = {
+                                                onRemoveCollected(anime.id)
+                                                toast.show("已取消收藏「${anime.title}」")
+                                            },
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }

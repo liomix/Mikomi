@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.componentpro.shatter
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas as ComposeCanvas
@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,6 +21,9 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
@@ -38,6 +40,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  * [ShatterParticles] 里，引擎只吃一张位图、密度与 [ShatterStyle]，不认识被碎的是什么。
  * 颗粒两档：默认 [ShatterStyle.Fine]（样式2，照 Telegram-New 的 0.4dp 细粒，给卡片 / 标签这类小件）；
  * 整屏大图（轮播默认图）显式传 [ShatterStyle.Coarse]（样式1，2dp 粗粒，控制开销）。
+ *
+ * ## 绘制层级
+ * 放在 [ShatterHost] 子树里时，尘粒统一交给宿主层画在**整块内容之上、顶栏 / 浮层之下**：
+ * 位置按抓帧时条目相对宿主的偏移冻结，不受后续补位条目 z 序影响（删第几张观感一致），
+ * 收拢占位时尘粒仍留在原处飘完。子树里没有宿主时退化为就地画在自身层级（轮播默认图这类
+ * 本就在内容最上层的场景）。
  *
  * ## 内容契约（Tag / 卡片 / 图片都走同一个入口，不按类型分叉）
  * - 快照是 [content] 自身的自绘像素（`GraphicsLayer.toImageBitmap`）：图片、文字、圆角、
@@ -81,19 +89,21 @@ fun Shatter(
 ) {
     val density = LocalDensity.current.density
     val layer = rememberGraphicsLayer()
+    val host = LocalShatterHost.current
     val latestOnShattered by rememberUpdatedState(onShattered)
     val latestOnDustStarted by rememberUpdatedState(onDustStarted)
+    // 记内容节点的布局坐标：抓帧完成时换算尘粒相对宿主的偏移
+    val coordinates = remember { ContentCoordinates() }
     // 抓帧阶段：本帧把内容录进 layer（与日夜切换抓帧同一套做法）
     var capturing by remember { mutableStateOf(false) }
     // 尘化阶段：非空即正在播放；粒子状态本体只在帧循环里被修改
-    var effect by remember { mutableStateOf<ShatterParticles?>(null) }
+    var dust by remember { mutableStateOf<ShatterDust?>(null) }
     // 粉碎过就不再画内容：即使调用方迟了没摘掉这一层，残影也不会回来
     var consumed by remember { mutableStateOf(false) }
-    // 帧号：只用来在绘制阶段失效重画，不承载数据
-    var frame by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(state.request) {
         if (state.request == 0) return@LaunchedEffect
+        var activeDust: ShatterDust? = null
         try {
             capturing = true
             val snapshot = try {
@@ -112,24 +122,47 @@ fun Shatter(
                 return@LaunchedEffect
             }
 
-            val particles = ShatterParticles(snapshot.toSoftwareBitmap(), density, style)
-            effect = particles
+            val particles = ShatterParticles(
+                snapshot.toSoftwareBitmap(),
+                density,
+                style
+            )
+            // 有宿主时换算条目左上角在宿主画布里的平移量；任一坐标未就绪就退回就地绘制
+            val contentPos = coordinates.value?.positionInWindow()
+            val hostPos = host?.coordinates?.positionInWindow()
+            val hosted = contentPos != null && hostPos != null
+            val active = ShatterDust(
+                particles = particles,
+                offsetX = if (contentPos != null && hostPos != null) contentPos.x - hostPos.x else 0f,
+                offsetY = if (contentPos != null && hostPos != null) contentPos.y - hostPos.y else 0f,
+                hosted = hosted,
+            )
+            activeDust = active
+            dust = active
+            if (hosted) host?.add(active)
             // 复位帧（time = 0）：先把原图碎片原样铺一帧，下一帧才开始推进
-            frame++
+            active.frame++
             latestOnDustStarted()
             var lastFrameNanos = 0L
             while (!particles.isVanished) {
                 val now = withFrameNanos { it }
                 if (lastFrameNanos != 0L) {
                     particles.advance((now - lastFrameNanos) / 1_000_000_000f)
-                    frame++
+                    active.frame++
                 }
                 lastFrameNanos = now
             }
-            effect = null
+            if (hosted) host?.remove(active)
+            activeDust = null
+            dust = null
             consumed = true
             latestOnShattered()
         } finally {
+            // 中途离屏取消时把宿主上的粒子摘掉，不留幽灵尘粒
+            activeDust?.let { stale ->
+                if (stale.hosted) host?.remove(stale)
+                if (dust === stale) dust = null
+            }
             // 无论播完、抓帧失败还是中途离屏取消，都把控制器放回可再次触发的空闲态
             state.finish()
         }
@@ -137,13 +170,15 @@ fun Shatter(
 
     // 从触发那一刻起（含抓帧两帧）到销毁：隐藏内容不绘制，且不再接收语义与点击
     val destroying = state.isShattering || consumed
+    val activeDust = dust
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
+                .onGloballyPositioned { coordinates.value = it }
                 .drawWithContent {
                     when {
                         // 已结成贴图 / 已粉碎：本体不画，由粒子层接管；布局尺寸仍由内容保持
-                        consumed || effect != null -> Unit
+                        consumed || activeDust != null -> Unit
                         capturing -> {
                             layer.record { this@drawWithContent.drawContent() }
                             drawLayer(layer)
@@ -157,7 +192,7 @@ fun Shatter(
             content()
         }
 
-        if (effect != null || state.isShattering) {
+        if (activeDust != null || state.isShattering) {
             ComposeCanvas(
                 modifier = Modifier
                     .matchParentSize()
@@ -170,12 +205,20 @@ fun Shatter(
                         }
                     },
             ) {
-                // 在绘制阶段读快照：帧号变化只重画这一层，不触发重组
-                frame
-                effect?.draw(drawContext.canvas.nativeCanvas)
+                // 宿主接管时这一层只挡触摸；没有宿主（如轮播默认图）才就地画。
+                // 绘制阶段读帧号：帧号变化只重画这一层，不触发重组
+                if (activeDust != null && !activeDust.hosted) {
+                    activeDust.frame
+                    activeDust.particles.draw(drawContext.canvas.nativeCanvas)
+                }
             }
         }
     }
+}
+
+/** 内容节点最新布局坐标的容器：写入不触发重组，只在抓帧完成时读一次 */
+private class ContentCoordinates {
+    var value: LayoutCoordinates? = null
 }
 
 /**

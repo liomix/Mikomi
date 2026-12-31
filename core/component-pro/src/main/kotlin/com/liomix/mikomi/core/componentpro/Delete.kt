@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.Layout
 import com.liomix.mikomi.core.component.AlertDialog
 import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.componentpro.shatter.Shatter
+import com.liomix.mikomi.core.componentpro.shatter.ShatterState
 import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
 import kotlinx.coroutines.flow.first
@@ -168,7 +170,9 @@ fun rememberDeleteState(): DeleteState {
  * 收拢后的节点高度为 0 但仍保留内容、不裁剪子节点，粉碎动画不会因让位被提前拆掉；
  * 同时用触摸拦截防止点进退场中的条目。收拢完高度已归零，之后摘数据那一帧布局没有位移，不会跳。
  *
- * 同一个 [id] 在列表中只应出现一个；[Shatter] 只负责视觉粉碎，数据移除统一由 [DeleteState] 在所有目标完成后回调。
+ * 同一个 [id] 在列表中只应出现一个；[com.liomix.mikomi.core.componentpro.shatter.Shatter] 只负责视觉粉碎，数据移除统一由 [DeleteState] 在所有目标完成后回调。
+ * 列表 / 网格用 [com.liomix.mikomi.core.componentpro.shatter.ShatterHost] 包住时，粉碎产生的尘粒统一由宿主画在整块内容之上（不会被子项遮住）；
+ * 没包宿主时退化为就地绘制。
  */
 @Composable
 fun DeleteTarget(

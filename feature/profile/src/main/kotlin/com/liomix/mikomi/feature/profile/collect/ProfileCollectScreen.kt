@@ -45,6 +45,7 @@ import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.animateItemMotion
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.BaseLayout
@@ -189,46 +190,49 @@ fun ProfileCollectScreen(
                 )
             }
         } else {
-            GridLayout(
-                columns = GridCells.Adaptive(minSize = CollectCoverMinWidth),
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
-            ) {
-                items(items, key = { it.id }) { anime ->
-                    DeleteTarget(
-                        state = delete,
-                        id = anime.id,
-                        modifier = animateItemMotion().fillMaxWidth(),
-                    ) {
-                        CollectCell(
-                            anime = anime,
-                            selecting = selecting,
-                            selected = anime.id in selected,
-                            onClick = {
-                                if (selecting) {
-                                    selected = if (anime.id in selected) {
-                                        selected - anime.id
+            // 尘粒交给宿主层统一画：盖在网格内容之上、顶栏与弹窗之下，删第几张观感一致
+            ShatterHost(modifier = Modifier.fillMaxSize()) {
+                GridLayout(
+                    columns = GridCells.Adaptive(minSize = CollectCoverMinWidth),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.md),
+                ) {
+                    items(items, key = { it.id }) { anime ->
+                        DeleteTarget(
+                            state = delete,
+                            id = anime.id,
+                            modifier = animateItemMotion().fillMaxWidth(),
+                        ) {
+                            CollectCell(
+                                anime = anime,
+                                selecting = selecting,
+                                selected = anime.id in selected,
+                                onClick = {
+                                    if (selecting) {
+                                        selected = if (anime.id in selected) {
+                                            selected - anime.id
+                                        } else {
+                                            selected + anime.id
+                                        }
                                     } else {
-                                        selected + anime.id
+                                        onCollectClick(anime.toPreview())
                                     }
-                                } else {
-                                    onCollectClick(anime.toPreview())
-                                }
-                            },
-                            onLongClick = { windowOffset ->
-                                delete.requestSingle(
-                                    id = anime.id,
-                                    title = "确定取消收藏「${anime.title}」吗？",
-                                    anchor = windowOffset,
-                                    confirmText = "取消收藏",
-                                    onDeleted = {
-                                        viewModel.removeCollected(listOf(anime.id))
-                                        toast.show("已取消收藏「${anime.title}」")
-                                    },
-                                )
-                            },
-                        )
+                                },
+                                onLongClick = { windowOffset ->
+                                    delete.requestSingle(
+                                        id = anime.id,
+                                        title = "确定取消收藏「${anime.title}」吗？",
+                                        anchor = windowOffset,
+                                        confirmText = "取消收藏",
+                                        onDeleted = {
+                                            viewModel.removeCollected(listOf(anime.id))
+                                            toast.show("已取消收藏「${anime.title}」")
+                                        },
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

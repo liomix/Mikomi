@@ -43,11 +43,11 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
-import com.liomix.mikomi.core.componentpro.Shatter
-import com.liomix.mikomi.core.componentpro.ShatterStyle
+import com.liomix.mikomi.core.componentpro.shatter.Shatter
+import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
 import com.liomix.mikomi.core.componentpro.sharedTitleElement
-import com.liomix.mikomi.core.componentpro.rememberShatterState
+import com.liomix.mikomi.core.componentpro.shatter.rememberShatterState
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape

@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.liomix.mikomi.core.componentpro.withProbes
+import com.liomix.mikomi.core.danmaku.timeline.DanmakuTimeline
+import com.liomix.mikomi.core.data.repository.DanmakuRepository
+import com.liomix.mikomi.core.data.repository.DanmakuStatus
 import com.liomix.mikomi.core.data.repository.DetailOverviewRepository
 import com.liomix.mikomi.core.data.repository.ProfileWatchHistoryRepository
 import com.liomix.mikomi.core.data.repository.SniffSession
@@ -12,8 +15,10 @@ import com.liomix.mikomi.core.data.repository.SniffStart
 import com.liomix.mikomi.core.data.repository.VideoEpisodeTitleRepository
 import com.liomix.mikomi.core.data.repository.VideoSourceRepository
 import com.liomix.mikomi.core.data.repository.VideoStreamRepository
+import com.liomix.mikomi.core.datastore.UserSettingsRepository
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlaybackEvent
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.core.model.searchKeyword
 import com.liomix.mikomi.core.model.video.SourceProbe
@@ -33,6 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -55,6 +62,8 @@ class PlayerViewModel @Inject constructor(
     private val videoEpisodeTitleRepository: VideoEpisodeTitleRepository,
     private val videoSourceRepository: VideoSourceRepository,
     private val videoStreamRepository: VideoStreamRepository,
+    private val danmakuRepository: DanmakuRepository,
+    private val userSettingsRepository: UserSettingsRepository,
     profileWatchHistoryRepository: ProfileWatchHistoryRepository,
 ) : ViewModel() {
 
@@ -84,6 +93,7 @@ class PlayerViewModel @Inject constructor(
     private var prepareJob: Job? = null
     private var pickerJob: Job? = null
     private var playJob: Job? = null
+    private var danmakuJob: Job? = null
     private var sniffRun: SniffRun? = null
     private var firstFrameJob: Job? = null
     private var pendingStartPositionMs: Long = route.startPositionMs.coerceAtLeast(0L)
@@ -99,6 +109,15 @@ class PlayerViewModel @Inject constructor(
         }
         viewModelScope.launch {
             controller.state.collect { state -> historyRecorder.onState(state, ::buildHistoryEntry) }
+        }
+        viewModelScope.launch {
+            // 弹幕设置只有一块事实源：仓库变化就回填界面，开关 / 样式 / 设置页始终同一份
+            userSettingsRepository.settings
+                .map { it.danmaku }
+                .distinctUntilChanged()
+                .collect { settings ->
+                    _uiState.update { it.copy(danmakuSettings = settings) }
+                }
         }
         viewModelScope.launch {
             videoEpisodeTitleRepository.observeTitles(animeId).collect { titles ->
@@ -260,6 +279,7 @@ class PlayerViewModel @Inject constructor(
         playJob?.cancel()
         clearSniff()
         firstFrameJob?.cancel()
+        loadDanmaku(active.episodeNumber)
         // 新的一轮出流开始就停掉旧声音：解析遮罩是不透明黑底，底下不能再有旧视频在播
         controller.pause()
         _uiState.update { it.copy(phase = PlayerPhase.Preparing, playbackError = null) }
@@ -368,6 +388,39 @@ class PlayerViewModel @Inject constructor(
 
     // endregion
 
+    // region 弹幕
+
+    /**
+     * 换集 / 换源时订阅当前集弹幕：先清空上一集时间轴并进入加载态，
+     * 之后由仓库的缓存优先 / 过期刷新 / 失败降级结果持续回填。
+     */
+    private fun loadDanmaku(episodeNumber: Int) {
+        danmakuJob?.cancel()
+        val title = animeInfo?.title?.takeIf { it.isNotBlank() } ?: _uiState.value.animeTitle
+        _uiState.update {
+            it.copy(danmakuTimeline = DanmakuTimeline.Empty, danmakuStatus = DanmakuStatus.Loading)
+        }
+        if (title.isBlank()) {
+            _uiState.update { it.copy(danmakuStatus = DanmakuStatus.Failed) }
+            return
+        }
+        danmakuJob = viewModelScope.launch {
+            danmakuRepository.observe(animeId, title, episodeNumber).collect { feed ->
+                _uiState.update {
+                    it.copy(danmakuTimeline = feed.timeline, danmakuStatus = feed.status)
+                }
+            }
+        }
+    }
+
+    /** 弹幕设置变更的唯一写入口：先更新界面再整组落盘，仓库回流同一份值 */
+    fun onDanmakuSettingsChange(settings: DanmakuSettings) {
+        _uiState.update { it.copy(danmakuSettings = settings) }
+        viewModelScope.launch { userSettingsRepository.setDanmaku(settings) }
+    }
+
+    // endregion
+
     // region 选集与小标题
 
     fun onTabSelect(tab: PlayerTab) {
@@ -375,7 +428,8 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun onDanmakuToggle() {
-        _uiState.update { it.copy(danmakuEnabled = !it.danmakuEnabled) }
+        val current = _uiState.value.danmakuSettings
+        onDanmakuSettingsChange(current.copy(enabled = !current.enabled))
     }
 
     fun onOrderToggle() {

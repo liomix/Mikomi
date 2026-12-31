@@ -20,8 +20,8 @@ import com.liomix.mikomi.feature.settings.shared.SettingPageCard
 import com.liomix.mikomi.feature.settings.shared.SettingSubCard
 
 /**
- * 设置页：最上面是「账号」卡片，其下是「外观与交互」大卡片，
- * 大卡片内部纵列「主题」「首页显示」两个子入口（不再套子卡片）。
+ * 设置页：最上面是「账号」卡片，其下是「播放与弹幕」「外观与交互」两张分组卡片，
+ * 卡片内部纵列子入口（不再套子卡片）。
  *
  * 版面直接写在这里（不再有 Content 中间层）：标题与「账号」卡片的标题左对齐，
  * 每个入口是一行「彩色图标块 + 标题说明」，点整行进各自的二级设置页。
@@ -31,6 +31,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenHomeDisplaySetting: () -> Unit,
+    onOpenDanmakuSetting: () -> Unit,
     onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -65,6 +66,22 @@ fun SettingsScreen(
                         text = "Liomix",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            SettingPageCard(
+                title = "播放与弹幕",
+                contentPadding = PaddingValues(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Theme.spacing.xs),
+                ) {
+                    SettingSubCard(
+                        title = "弹幕设置",
+                        icon = IconSource.DanmakuSettings,
+                        onClick = onOpenDanmakuSetting,
+                        subtitle = "显示、样式与屏蔽词",
                     )
                 }
             }

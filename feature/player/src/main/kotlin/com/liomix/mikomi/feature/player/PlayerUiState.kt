@@ -2,18 +2,26 @@ package com.liomix.mikomi.feature.player
 
 import com.liomix.mikomi.core.componentpro.PlaybackPickerState
 import com.liomix.mikomi.core.component.R as ComponentR
+import com.liomix.mikomi.core.danmaku.timeline.DanmakuTimeline
+import com.liomix.mikomi.core.data.repository.DanmakuStatus
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.feature.player.shared.PlayerTab
 
 /**
  * 播放页状态：版面用到的都收在这里。
  *
- * 各项：顶栏标题、当前标签、弹幕开关、当前视频源名与线路名（源名未知时为空）、
+ * 各项：顶栏标题、当前标签、弹幕设置 / 时间轴 / 加载态、当前视频源名与线路名（源名未知时为空）、
  * 选集加载 / 失败态、选集排序方向与当前播放集、换源抽屉、一次性失败提示、播放阶段。
  */
 data class PlayerUiState(
     val animeTitle: String = "",
     val selectedTab: PlayerTab = PlayerTab.Episodes,
-    val danmakuEnabled: Boolean = true,
+    /** 弹幕全局设置：开关、样式与屏蔽词都由它提供，页面只读不改副本 */
+    val danmakuSettings: DanmakuSettings = DanmakuSettings(),
+    /** 当前集弹幕时间轴（未过滤；显示类型与屏蔽词在弹幕层按实时设置过滤） */
+    val danmakuTimeline: DanmakuTimeline = DanmakuTimeline.Empty,
+    /** 当前集弹幕加载阶段 */
+    val danmakuStatus: DanmakuStatus = DanmakuStatus.Loading,
     val sourceName: String = "",
     /** 当前线路名（线路1、线路2…）：与源名一起显示在数据源标签上 */
     val lineName: String = "",

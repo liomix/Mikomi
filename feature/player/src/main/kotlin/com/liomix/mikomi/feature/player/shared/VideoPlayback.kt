@@ -36,11 +36,14 @@ import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.danmaku.timeline.DanmakuTimeline
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.PlayerSurface
 import com.liomix.mikomi.core.media.player.VideoScale
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
+import com.liomix.mikomi.feature.player.danmaku.PlaybackDanmaku
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -66,7 +69,8 @@ import kotlinx.coroutines.flow.map
  * @param episodeLine 全屏顶栏第二行：`第 N 集 · 集标题`
  * @param isFullscreen 全屏形态：铺满舞台并交给 [VideoPlaybackFull] 画控件
  * @param scale 画面填充方式
- * @param danmakuEnabled 弹幕开关（全屏弹幕图标随它变）
+ * @param danmakuTimeline 当前集弹幕时间轴
+ * @param danmakuSettings 弹幕全局设置（开关、样式与屏蔽词）
  * @param canPreviousEpisode / @param canNextEpisode 全屏上一集 / 下一集是否可用
  * @param onBack 行内左上角返回
  * @param onMoreClick 行内右上角「更多」
@@ -89,7 +93,8 @@ fun VideoPlayback(
     episodeLine: String,
     isFullscreen: Boolean,
     scale: VideoScale,
-    danmakuEnabled: Boolean,
+    danmakuTimeline: DanmakuTimeline,
+    danmakuSettings: DanmakuSettings,
     canPreviousEpisode: Boolean,
     canNextEpisode: Boolean,
     onBack: () -> Unit,
@@ -161,7 +166,14 @@ fun VideoPlayback(
         )
         // 2. 内容层：外部运行内容（隐藏 WebView），在画面之上、状态与控件之下
         contentOverlay()
-        // 3. 状态层：查找 / 解析时黑底阶段动画与文案；否则仅缓冲时出「正在缓冲...」
+        // 3. 弹幕层：压在画面之上、状态与手势控件之下，纯绘制不拦截触摸
+        PlaybackDanmaku(
+            controller = controller,
+            timeline = danmakuTimeline,
+            settings = danmakuSettings,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // 4. 状态层：查找 / 解析时黑底阶段动画与文案；否则仅缓冲时出「正在缓冲...」
         if (isResolving) {
             ResolvingIndicator(
                 text = resolvingText,
@@ -177,7 +189,7 @@ fun VideoPlayback(
                 textColor = MaterialTheme.colorScheme.primary,
             )
         }
-        // 4. 手势层：透明铺满，位于控件之下；解析中禁用
+        // 5. 手势层：透明铺满，位于控件之下；解析中禁用
         PlayerGestureLayer(
             controller = controller,
             state = gestureState,
@@ -195,7 +207,7 @@ fun VideoPlayback(
             },
             modifier = Modifier.matchParentSize(),
         )
-        // 5. 控件层：行内（返回 / 标题 / 更多 + 进度条底栏）或全屏（VideoPlaybackFull）
+        // 6. 控件层：行内（返回 / 标题 / 更多 + 进度条底栏）或全屏（VideoPlaybackFull）
         if (isFullscreen) {
             VideoPlaybackFull(
                 controller = controller,
@@ -207,7 +219,7 @@ fun VideoPlayback(
                 animeTitle = animeTitle,
                 episodeLine = episodeLine,
                 scale = scale,
-                danmakuEnabled = danmakuEnabled,
+                danmakuSettings = danmakuSettings,
                 isResolving = isResolving,
                 canPreviousEpisode = canPreviousEpisode,
                 canNextEpisode = canNextEpisode,
@@ -233,7 +245,7 @@ fun VideoPlayback(
                 onToggleFullscreen = onToggleFullscreen,
             )
         }
-        // 6. 暂停常驻：居中播放三角属于控件层，独立于顶 / 底栏显隐，点击恢复播放
+        // 7. 暂停常驻：居中播放三角属于控件层，独立于顶 / 底栏显隐，点击恢复播放
         val paused = !isResolving && !activity.isPlaying && !activity.isBuffering &&
             !(isFullscreen && locked)
         if (paused) {
@@ -242,7 +254,7 @@ fun VideoPlayback(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
-        // 7. 手势反馈层：倍速 / 亮度音量 / seek 预览，不拦截触摸
+        // 8. 手势反馈层：倍速 / 亮度音量 / seek 预览，不拦截触摸
         PlayerGestureFeedback(
             state = gestureState,
             fullPreview = isFullscreen,

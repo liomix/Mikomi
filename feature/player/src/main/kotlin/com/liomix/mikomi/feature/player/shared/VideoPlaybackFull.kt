@@ -38,6 +38,7 @@ import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.media.player.PlaybackController
 import com.liomix.mikomi.core.media.player.VideoScale
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.MediaTitleStyle
 import com.liomix.mikomi.core.theme.Theme
@@ -87,7 +88,7 @@ internal fun VideoPlaybackFull(
     animeTitle: String,
     episodeLine: String,
     scale: VideoScale,
-    danmakuEnabled: Boolean,
+    danmakuSettings: DanmakuSettings,
     isResolving: Boolean,
     canPreviousEpisode: Boolean,
     canNextEpisode: Boolean,
@@ -175,7 +176,7 @@ internal fun VideoPlaybackFull(
             FullscreenBottomBar(
                 controller = controller,
                 scale = scale,
-                danmakuEnabled = danmakuEnabled,
+                danmakuEnabled = danmakuSettings.enabled,
                 canPreviousEpisode = canPreviousEpisode,
                 canNextEpisode = canNextEpisode,
                 onPreviousEpisode = onPreviousEpisode,

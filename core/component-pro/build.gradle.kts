@@ -6,4 +6,6 @@ android { namespace = "com.liomix.mikomi.core.componentpro" }
 dependencies {
     add("api", project(":core:component"))
     add("api", project(":core:model"))
+    // 弹幕层直接消费引擎的时间轴 / 场景模型，对外也暴露弹幕设置组件
+    add("api", project(":core:danmaku"))
 }

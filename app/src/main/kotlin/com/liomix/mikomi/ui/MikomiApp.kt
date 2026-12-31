@@ -79,9 +79,11 @@ import com.liomix.mikomi.feature.profile.profileSection
 import com.liomix.mikomi.feature.search.SearchResultRoute
 import com.liomix.mikomi.feature.search.SearchRoute
 import com.liomix.mikomi.feature.search.searchSection
+import com.liomix.mikomi.feature.settings.DanmakuSettingRoute
 import com.liomix.mikomi.feature.settings.HomeDisplaySettingRoute
 import com.liomix.mikomi.feature.settings.SettingsRoute
 import com.liomix.mikomi.feature.settings.ThemeRoute
+import com.liomix.mikomi.feature.settings.danmakuSettingSection
 import com.liomix.mikomi.feature.settings.homeDisplaySettingSection
 import com.liomix.mikomi.feature.settings.settingsSection
 import com.liomix.mikomi.feature.settings.themeSection
@@ -471,9 +473,13 @@ private fun AppNavigation(pageMotion: PageMotion) {
                                 onOpenHomeDisplaySetting = {
                                     navController.navigate(HomeDisplaySettingRoute) { launchSingleTop = true }
                                 },
+                                onOpenDanmakuSetting = {
+                                    navController.navigate(DanmakuSettingRoute) { launchSingleTop = true }
+                                },
                             )
                             themeSection(onBack = backFrom(ThemeRoute::class))
                             homeDisplaySettingSection(onBack = backFrom(HomeDisplaySettingRoute::class))
+                            danmakuSettingSection(onBack = backFrom(DanmakuSettingRoute::class))
                         }
                     }
                 }

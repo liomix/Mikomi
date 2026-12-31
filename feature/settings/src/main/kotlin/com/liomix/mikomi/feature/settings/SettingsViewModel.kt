@@ -3,6 +3,7 @@ package com.liomix.mikomi.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liomix.mikomi.core.datastore.UserSettingsRepository
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.model.ThemeMode
 import com.liomix.mikomi.core.model.VideoQuality
@@ -72,5 +73,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setWifiOnly(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setWifiOnly(enabled) }
+    }
+
+    /** 弹幕设置整组落盘：弹幕面板每次提交完整对象，仓库统一做区间夹取与屏蔽词整理 */
+    fun setDanmaku(settings: DanmakuSettings) {
+        viewModelScope.launch { settingsRepository.setDanmaku(settings) }
     }
 }

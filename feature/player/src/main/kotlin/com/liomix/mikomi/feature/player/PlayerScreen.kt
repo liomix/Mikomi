@@ -49,6 +49,7 @@ import com.liomix.mikomi.core.component.LandscapeOrientation
 import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
+import com.liomix.mikomi.core.componentpro.danmaku.DanmakuSettingsSheet
 import com.liomix.mikomi.core.media.player.PlayerScreenshot
 import com.liomix.mikomi.core.media.player.VideoScale
 import com.liomix.mikomi.core.model.video.CandidateOrigin
@@ -95,6 +96,7 @@ fun PlayerScreen(
     var isFullscreen by rememberSaveable { mutableStateOf(false) }
     var videoScale by rememberSaveable { mutableStateOf(VideoScale.Fit) }
     var episodesSheetVisible by remember { mutableStateOf(false) }
+    var danmakuSheetVisible by remember { mutableStateOf(false) }
     // 剧集网格的滚动状态提到页面层：悬浮「回到顶部」圆钮要读它的滚动百分比、并驱动它滚回顶部
     val episodeGridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -112,9 +114,12 @@ fun PlayerScreen(
             viewModel.onPlaybackErrorShown()
         }
     }
-    // 退出全屏时收掉只属于全屏的选集抽屉；全屏状态上报宿主，状态栏图标明暗由宿主统一决定
+    // 退出全屏时收掉只属于全屏的选集 / 弹幕设置抽屉；全屏状态上报宿主，状态栏图标明暗由宿主统一决定
     LaunchedEffect(isFullscreen) {
-        if (!isFullscreen) episodesSheetVisible = false
+        if (!isFullscreen) {
+            episodesSheetVisible = false
+            danmakuSheetVisible = false
+        }
         onFullscreenChange(isFullscreen)
     }
 
@@ -200,7 +205,7 @@ fun PlayerScreen(
                 PlayerTabBar(
                     selectedTab = state.selectedTab,
                     onTabSelect = viewModel::onTabSelect,
-                    danmakuEnabled = state.danmakuEnabled,
+                    danmakuSettings = state.danmakuSettings,
                     onDanmakuToggle = viewModel::onDanmakuToggle,
                     sourceName = state.sourceName,
                     lineName = state.lineName,
@@ -239,7 +244,8 @@ fun PlayerScreen(
             episodeLine = episodeLine,
             isFullscreen = isFullscreen,
             scale = videoScale,
-            danmakuEnabled = state.danmakuEnabled,
+            danmakuTimeline = state.danmakuTimeline,
+            danmakuSettings = state.danmakuSettings,
             canPreviousEpisode = canPreviousEpisode,
             canNextEpisode = canNextEpisode,
             onBack = if (isFullscreen) {
@@ -252,7 +258,7 @@ fun PlayerScreen(
             onPreviousEpisode = viewModel::onPreviousEpisode,
             onNextEpisode = viewModel::onNextEpisode,
             onDanmakuToggle = viewModel::onDanmakuToggle,
-            onDanmakuSettingsClick = { toast.show("弹幕设置暂未开放") },
+            onDanmakuSettingsClick = { danmakuSheetVisible = true },
             onScreenshotClick = {
                 scope.launch {
                     val saved = PlayerScreenshot.capture(context, viewModel.controller)
@@ -366,6 +372,14 @@ fun PlayerScreen(
                     .weight(1f),
             )
         }
+
+        // 弹幕设置侧栏：与设置页二级页共用同一份受控面板，改动实时回到播放器
+        DanmakuSettingsSheet(
+            visible = danmakuSheetVisible,
+            settings = state.danmakuSettings,
+            onSettingsChange = viewModel::onDanmakuSettingsChange,
+            onDismissRequest = { danmakuSheetVisible = false },
+        )
 
         PlaybackSourceSheet(
             state = state.playbackPicker,

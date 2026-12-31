@@ -26,6 +26,7 @@ import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.Tag
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
+import com.liomix.mikomi.core.model.DanmakuSettings
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 import java.util.Locale
@@ -58,7 +59,7 @@ private val PlayerTabBarButtonSize = 36.dp
  *
  * @param selectedTab 当前内容标签
  * @param onTabSelect 点标签或拖动下划线后回调
- * @param danmakuEnabled 弹幕是否开启：决定开关圆钮里是开启还是关闭图标
+ * @param danmakuSettings 弹幕全局设置：开关圆钮的图标与开关语义读取其中的 enabled
  * @param onDanmakuToggle 点弹幕圆钮
  * @param sourceName 当前视频源名；为空（未探到 / 探源失败）时按钮显示「选择视频源」，始终可点开换源抽屉
  * @param lineName 当前线路名（线路1、线路2…）：取号拼在源名后显示为「DM84-3」
@@ -69,7 +70,7 @@ private val PlayerTabBarButtonSize = 36.dp
 internal fun PlayerTabBar(
     selectedTab: PlayerTab,
     onTabSelect: (PlayerTab) -> Unit,
-    danmakuEnabled: Boolean,
+    danmakuSettings: DanmakuSettings,
     onDanmakuToggle: () -> Unit,
     sourceName: String,
     lineName: String,
@@ -77,6 +78,7 @@ internal fun PlayerTabBar(
     commentCount: Int? = null,
     modifier: Modifier = Modifier,
 ) {
+    val danmakuEnabled = danmakuSettings.enabled
     val textStyle = MaterialTheme.typography.titleSmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

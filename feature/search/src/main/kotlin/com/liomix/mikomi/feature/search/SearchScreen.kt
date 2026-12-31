@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.clearText
@@ -35,6 +34,7 @@ import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.model.toPreview
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.componentpro.OverscrollContainer
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.feature.search.shared.SearchHistory
 import com.liomix.mikomi.feature.search.shared.SearchHot
 import com.liomix.mikomi.feature.search.shared.SearchSuggestionList
@@ -118,62 +118,72 @@ fun SearchScreen(
             )
         },
     ) { barHeight ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Theme.layer.base)
-                // 内容区从栏底开始排（让掉栏高，含状态栏）；左右与底按页面安全区避让
-                .padding(top = barHeight)
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+        // 页面级粉碎粒子宿主：搜索历史删除的尘粒画在内容之上、顶栏毛玻璃之下，固定于视口不随滚动位移
+        ShatterHost(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Theme.layer.base)
+                    // 内容从屏幕顶开始排，顶栏高度放进各滚动容器的内容上边距（见下），
+                    // 滚动时内容从顶栏玻璃下面穿过、被真实模糊；左右与底避让页面安全区
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                        ),
                     ),
-                ),
-        ) {
-            if (typed.isNotBlank()) {
-                // 建议区自带滚动、左右留白与骨架屏：正在拉建议时铺骨架，拿到候选换建议行
-                SearchSuggestionList(
-                    suggestions = state.suggestions,
-                    isLoading = state.suggestionsLoading,
-                    query = typed,
-                    onSuggestionClick = { suggestion -> submit(suggestion) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                // 空输入态（历史 + 热搜）包下拉刷新：只有这一态能下拉，建议列表不接手势；
-                // 刷新动作只重拉热搜卡片数据，不碰搜索历史与建议
-                SkeletonGroup {
-                    Refresh(
-                        state = hotRefreshState,
-                        // 内容区已经让开顶栏（外层按 barHeight 下移），指示器直接落在顶栏下方即可
+            ) {
+                if (typed.isNotBlank()) {
+                    // 建议区自带滚动、左右留白与骨架屏：正在拉建议时铺骨架，拿到候选换建议行
+                    SearchSuggestionList(
+                        suggestions = state.suggestions,
+                        isLoading = state.suggestionsLoading,
+                        query = typed,
+                        onSuggestionClick = { suggestion -> submit(suggestion) },
                         modifier = Modifier.fillMaxSize(),
-                    ) {
-                        // 历史区与建议区共用同一套可滚动容器：短内容也有滚动余量，下拉有系统过度滚动拉扯感，
-                        // 展开很多标签时也能滚得动
-                        OverscrollContainer(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .pullStretch(),
-                            verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
-                            contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+                        topInset = barHeight,
+                    )
+                } else {
+                    // 空输入态（历史 + 热搜）包下拉刷新：只有这一态能下拉，建议列表不接手势；
+                    // 刷新动作只重拉热搜卡片数据，不碰搜索历史与建议
+                    SkeletonGroup {
+                        Refresh(
+                            state = hotRefreshState,
+                            modifier = Modifier.fillMaxSize(),
+                            // 指示器按顶栏高度下移，落在顶栏下方
+                            topInset = barHeight,
                         ) {
-                            SearchHistory(
-                                history = state.history,
-                                onSearch = { keyword -> submit(keyword) },
-                                onDelete = viewModel::removeHistory,
-                                onClear = viewModel::clearHistory,
-                            )
-                            SearchHot(
-                                selectedCategory = hotCategory,
-                                onCategorySelect = { hotCategory = it },
-                                items = when (hotCategory) {
-                                    SearchHotCategory.Japanese -> state.hotJapanese
-                                    SearchHotCategory.Chinese -> state.hotChinese
-                                },
-                                // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
-                                onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
-                                isLoading = state.hotLoading,
-                            )
+                            // 历史区与建议区共用同一套可滚动容器：短内容也有滚动余量，下拉有系统过度滚动拉扯感，
+                            // 展开很多标签时也能滚得动；顶栏高度作为内容上边距放进滚动内容里，滚动时从顶栏下面穿过
+                            OverscrollContainer(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pullStretch(),
+                                verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
+                                contentPadding = PaddingValues(
+                                    start = Theme.spacing.lg,
+                                    top = barHeight + Theme.spacing.md,
+                                    end = Theme.spacing.lg,
+                                    bottom = Theme.spacing.md,
+                                ),
+                            ) {
+                                SearchHistory(
+                                    history = state.history,
+                                    onSearch = { keyword -> submit(keyword) },
+                                    onDelete = viewModel::removeHistory,
+                                    onClear = viewModel::clearHistory,
+                                )
+                                SearchHot(
+                                    selectedCategory = hotCategory,
+                                    onCategorySelect = { hotCategory = it },
+                                    items = when (hotCategory) {
+                                        SearchHotCategory.Japanese -> state.hotJapanese
+                                        SearchHotCategory.Chinese -> state.hotChinese
+                                    },
+                                    // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
+                                    onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
+                                    isLoading = state.hotLoading,
+                                )
+                            }
                         }
                     }
                 }

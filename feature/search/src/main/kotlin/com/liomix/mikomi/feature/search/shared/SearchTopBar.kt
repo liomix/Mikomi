@@ -22,6 +22,7 @@ import com.liomix.mikomi.core.component.IconButton
 import com.liomix.mikomi.core.component.IconButtonStyle
 import com.liomix.mikomi.core.component.SearchBox
 import com.liomix.mikomi.core.component.SearchBoxDefaults
+import com.liomix.mikomi.core.component.SearchBoxStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.sharedSearchPill
@@ -38,6 +39,7 @@ object SearchTopBarDefaults {
  * 搜索页不传 [onBack]（没有返回按钮），结果页传（二级页面，左侧出现返回按钮）。
  *
  * 只排控件、不画玻璃 —— 玻璃由宿主的 `BlurredTopBar` 统一铺（真实毛玻璃，含状态栏安全区）；
+ * 搜索框本身不再叠一层玻璃，用 [SearchBoxStyle.Tinted] 的主题淡底，压在毛玻璃栏上仍边界清楚。
  * 横向留 `Theme.spacing.lg`（有返回按钮时左侧收一档给按钮让位），上下各留一档呼吸。
  * 「搜索」是纯文字动作：无背景，所以按按钮规则不显示水波纹（只保留点击语义）；
  * 文字用主题色 `primary`，跟着色相旋钮与日 / 夜走。搜索框本身挂共享元素转场边界，
@@ -93,6 +95,7 @@ internal fun SearchTopBar(
         SearchBox(
             state = state,
             placeholder = "搜索动漫",
+            style = SearchBoxStyle.Tinted,
             modifier = Modifier
                 .weight(1f)
                 .sharedSearchPill(),

@@ -32,6 +32,7 @@ import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -128,6 +129,7 @@ private const val SuggestionSkeletonRows = 6
  * @param isLoading 正在等待这一趟建议（防抖 + 请求）
  * @param query 当前输入词，用来高亮建议里的匹配片段
  * @param onSuggestionClick 点某条建议：提交该关键词
+ * @param topInset 顶栏高度：内容从屏幕顶开始排，用它把首行让到顶栏之下，滚动时建议从顶栏玻璃下面穿过
  */
 @Composable
 internal fun SearchSuggestionList(
@@ -136,10 +138,16 @@ internal fun SearchSuggestionList(
     query: String,
     onSuggestionClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    topInset: Dp = 0.dp,
 ) {
     OverscrollContainer(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = Theme.spacing.lg, vertical = Theme.spacing.md),
+        contentPadding = PaddingValues(
+            start = Theme.spacing.lg,
+            top = topInset + Theme.spacing.md,
+            end = Theme.spacing.lg,
+            bottom = Theme.spacing.md,
+        ),
     ) {
         if (isLoading) {
             SkeletonGroup {

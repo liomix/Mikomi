@@ -28,8 +28,10 @@ import com.liomix.mikomi.core.component.Tag
 import com.liomix.mikomi.core.component.TagStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.component.rememberHaptic
-import com.liomix.mikomi.core.theme.HapticToken
+import com.liomix.mikomi.core.componentpro.DeleteConfirm
+import com.liomix.mikomi.core.componentpro.DeleteDialog
+import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
@@ -43,8 +45,11 @@ private data class OverflowSlot(val hiddenCount: Int)
 /**
  * 搜索历史区：标题行（左「搜索历史」、右清空图标）+ 最多两行的历史标签流。
  *
- * 标签全部用 [Tag]（展示形态），点击直接搜索；长按轻震一下并直接删除这条历史，
- * 不再有二次确认浮层。清空按钮仍保留在标题行右侧。
+ * 标签全部用 [Tag]（展示形态），点击直接搜索；长按轻震后**不弹确认框**，该标签直接尘化、
+ * 占位高度收拢，其余标签逐帧补位（长按本身就是删除手势，交给删除 Pro 的
+ * [DeleteConfirm.Immediate]）。右上角清空（垃圾桶）先弹错误态确认框，确认后全部历史标签一起尘化清空。
+ * 单个与一键删除都走删除 Pro 组件：震动、尘化与占位收拢共用同一套生命周期，
+ * 尘粒由页面级 `ShatterHost` 画在内容之上、顶栏毛玻璃之下。
  *
  * 超过两行的部分不硬裁：标签流在最后一行放一枚 `+x` 标签（x 为未显示的条数），
  * 点击 `+x` 展开显示全部标签；展开后 `+x` 原位置变成末端的 chevron-up 收起圆钮，点它收回收起态；
@@ -54,8 +59,8 @@ private data class OverflowSlot(val hiddenCount: Int)
  *
  * @param history 历史关键词，按展示顺序（新 → 旧）
  * @param onSearch 点某条历史标签：把关键词带回搜索框并提交
- * @param onDelete 删除单条历史（长按标签直接触发）
- * @param onClear 清空全部历史（右上角删除图标触发）
+ * @param onDelete 删除单条历史（长按直接触发，尘化完成后回调）
+ * @param onClear 清空全部历史（垃圾桶确认且全部标签尘化完成后触发）
  */
 @Composable
 internal fun SearchHistory(
@@ -68,18 +73,24 @@ internal fun SearchHistory(
     if (history.isEmpty()) return
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val haptic = rememberHaptic()
+    val delete = rememberDeleteState()
 
     val itemContent: @Composable (Int) -> Unit = { index ->
         val keyword = history[index]
-        HistoryTag(
-            keyword = keyword,
-            onClick = { onSearch(keyword) },
-            onLongClick = {
-                haptic(HapticToken.LongPress)
-                onDelete(keyword)
-            },
-        )
+        // 每个历史标签各持一份删除外壳：长按直接尘化、占位高度收拢，其余标签跟着补位
+        DeleteTarget(state = delete, id = keyword) {
+            HistoryTag(
+                keyword = keyword,
+                onClick = { onSearch(keyword) },
+                onLongClick = {
+                    delete.requestSingle(
+                        id = keyword,
+                        confirm = DeleteConfirm.Immediate,
+                        onDeleted = { onDelete(keyword) },
+                    )
+                },
+            )
+        }
     }
 
     Column(
@@ -96,10 +107,18 @@ internal fun SearchHistory(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            // 清空是纯图标动作：无背景、无波纹（按钮规则的 Plain 形态）
+            // 清空是纯图标动作：无背景、无波纹（按钮规则的 Plain 形态）；
+            // 确认弹窗与批量尘化交给删除 Pro 组件
             IconButton(
                 contentDescription = "清空搜索历史",
-                onClick = onClear,
+                onClick = {
+                    delete.requestBatch(
+                        ids = history,
+                        title = "确定清空全部搜索历史吗？",
+                        confirmText = "清空",
+                        onDeleted = onClear,
+                    )
+                },
                 style = IconButtonStyle.Plain,
             ) {
                 MikomiIcon(
@@ -143,6 +162,8 @@ internal fun SearchHistory(
             )
         }
     }
+
+    DeleteDialog(state = delete)
 }
 
 /**
@@ -293,7 +314,7 @@ private fun rowTopsOf(rowHeights: IntArray, vGap: Int): IntArray {
 }
 
 /**
- * 单条历史标签：Tag 展示胶囊本身；点击搜索，长按轻震后直接删除（不再有二次确认浮层）。
+ * 单条历史标签：Tag 展示胶囊本身；点击搜索，长按由删除 Pro 接管（震动后直接尘化，不弹确认框）。
  */
 @Composable
 private fun HistoryTag(

@@ -38,9 +38,23 @@ internal data class DeleteRequest(
 )
 
 /**
+ * 单个删除前要不要先弹确认框：由删除动作的语义决定，调用方在入口显式声明。
+ *
+ * - [Confirm]：先弹错误态确认框，确认后才尘化（不可逆、又没有专门删除手势的条目，如长按取消收藏）；
+ * - [Immediate]：不弹窗，震动后直接尘化（长按本身就是删除手势的小件，如搜索历史标签）。
+ *
+ * 两种方式走同一条删除管线：同样登记目标、平分批粒子预算、尘化、收拢占位并统一结算 `onDeleted`。
+ */
+enum class DeleteConfirm {
+    Confirm,
+    Immediate,
+}
+
+/**
  * 删除动作的 Pro 状态控制器：统一「确认弹窗 → 粉碎 → 收拢占位 → 真正删除」整条生命周期。
  *
- * - 单条删除由 [requestSingle] 触发：先发长按震动，再在触控点上方弹确认框；
+ * - 单条删除由 [requestSingle] 触发：先发长按震动，再按 [DeleteConfirm] 弹确认框（默认）
+ *   或直接尘化（[DeleteConfirm.Immediate]，长按本身就是删除手势的小件）；
  * - 批量删除由 [requestBatch] 触发：多选状态归页面管理，确认框居中弹出；
  * - 确认后只处理当前已挂载的 [DeleteTarget]（先粉碎成尘，尘粒刚起飞就把占位高度收拢到 0，
  *   让后面的条目立刻逐帧滑上来）；不可见 / 未挂载的条目直接视为完成，
@@ -71,24 +85,33 @@ class DeleteState internal constructor(
     val isBusy: Boolean get() = confirming != null || active != null
 
     /**
-     * 请求删除单条：触发长按震动并在 [anchor]（窗口坐标）上方弹确认框。
+     * 请求删除单条：触发长按震动；按 [confirm] 决定先弹确认框还是直接尘化。
      *
      * @param id 条目 id，对应 [DeleteTarget] 的 [id]
-     * @param title 确认框标题（按具体语义写，如「删除」「取消收藏」）
-     * @param anchor 长按触控点窗口坐标；默认居中
-     * @param confirmText 确认按钮文案
+     * @param title 确认框标题（按具体语义写，如「删除」「取消收藏」）；[DeleteConfirm.Immediate] 时不用
+     * @param anchor 长按触控点窗口坐标；默认居中；[DeleteConfirm.Immediate] 时不用
+     * @param confirmText 确认按钮文案；[DeleteConfirm.Immediate] 时不用
+     * @param confirm 确认方式：默认弹确认框，[DeleteConfirm.Immediate] 直接尘化
      * @param onDeleted 粉碎并收拢占位完成（或无需处理）后回调：在这里真正删数据 / 清多选 / 弹 Toast
      */
     fun requestSingle(
         id: String,
-        title: String,
+        title: String = "删除",
         anchor: Offset = Offset.Unspecified,
         confirmText: String = "删除",
+        confirm: DeleteConfirm = DeleteConfirm.Confirm,
         onDeleted: () -> Unit,
     ) {
         if (isBusy) return
         haptic(HapticToken.LongPress)
-        show(DeleteRequest(listOf(id), title, confirmText, anchor, onDeleted))
+        val request = DeleteRequest(listOf(id), title, confirmText, anchor, onDeleted)
+        if (confirm == DeleteConfirm.Immediate) {
+            // 手势本身就是确认：不弹窗，请求直接进入执行态
+            start(request)
+        } else {
+            dialogRequest = request
+            confirming = request
+        }
     }
 
     /**
@@ -121,10 +144,14 @@ class DeleteState internal constructor(
     internal fun confirm() {
         val request = confirming ?: return
         confirming = null
+        start(request)
+    }
+
+    /** 把请求交给已挂载的目标开始尘化；不可见 / 未挂载的条目直接算完成，避免批次卡死 */
+    private fun start(request: DeleteRequest) {
         active = request
         remaining.clear()
         remaining.addAll(request.ids)
-        // 已挂载的目标交给 Shatter 播动画；不可见的直接算完成，避免批次卡死。
         // 同批一起起的尘化按实际参与的目标数平分总预算，单项时预算高于样式上限即不生效
         val mounted = request.ids.mapNotNull { targets[it] }
         val particleLimit = if (mounted.isEmpty()) null else BatchParticleBudget / mounted.size

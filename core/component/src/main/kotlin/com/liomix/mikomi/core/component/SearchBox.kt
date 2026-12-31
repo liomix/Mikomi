@@ -1,5 +1,6 @@
 package com.liomix.mikomi.core.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,13 +61,33 @@ object SearchBoxDefaults {
 }
 
 /**
+ * 搜索框的材质形态：只按「底是什么」区分。
+ * - [Glass]：浮层档实时毛玻璃 —— 叠在图片 / 任意内容上也能透出背后（默认）；
+ * - [Tinted]：主题淡色底（`primaryContainer`）—— 压在毛玻璃栏上不再叠一层玻璃，
+ *   底色半透，只给背后的模糊染上一层主题色，不截成一块实底；内容用 `onPrimaryContainer`，
+ *   跟随色相旋钮与日 / 夜走。
+ */
+enum class SearchBoxStyle {
+    Glass,
+    Tinted,
+}
+
+/** Tinted 档底色不透明度：叠在玻璃上只染色、不截断背后模糊（压到 0.5：栏里的搜索框只是一层轻主题色） */
+private const val TintedSurfaceAlpha = 0.5f
+
+/** Tinted 档占位文字的不透明度：与输入文字同色相，淡一档才分得出哪行是提示 */
+private const val TintedPlaceholderAlpha = 0.65f
+
+/**
  * 搜索框：胶囊壳 + 放大镜 + 单行输入 + 清除键，完整成品。
  *
- * 玻璃走 `Overlay` 档（不随卡片透明度变淡）；聚焦时只画一条品牌色描边。
+ * 底按 [style] 走 [SearchBoxStyle.Glass]（浮层档玻璃，不随卡片透明度变淡）或
+ * [SearchBoxStyle.Tinted]（`primaryContainer` 主题淡底）；聚焦时只画一条主题色描边。
  * 键盘动作固定为「搜索」；文本归调用方持有的 [TextFieldState]，组件不存副本。
  *
  * @param state 输入框状态，由调用方持有
  * @param placeholder 占位提示
+ * @param style 胶囊底的材质形态，默认 [SearchBoxStyle.Glass]
  * @param width 输入框宽度；不传铺满，传了固定
  * @param height 输入框高度，默认 [SearchBoxDefaults.Height]
  * @param onFocusChanged 焦点进出回调
@@ -79,6 +100,7 @@ fun SearchBox(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "搜索",
+    style: SearchBoxStyle = SearchBoxStyle.Glass,
     width: Dp = Dp.Unspecified,
     height: Dp = SearchBoxDefaults.Height,
     onFocusChanged: ((Boolean) -> Unit)? = null,
@@ -86,6 +108,15 @@ fun SearchBox(
     onClear: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tinted = style == SearchBoxStyle.Tinted
+    // 内容色跟底一起切换：玻璃底用正文色，主题淡底用同色相的深色
+    val contentColor = if (tinted) scheme.onPrimaryContainer else scheme.onSurface
+    val placeholderColor = if (tinted) {
+        scheme.onPrimaryContainer.copy(alpha = TintedPlaceholderAlpha)
+    } else {
+        scheme.onSurfaceVariant
+    }
+    val leadingIconColor = if (tinted) scheme.onPrimaryContainer else scheme.onSurfaceVariant
     val textStyle = MaterialTheme.typography.bodyMedium
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -100,13 +131,21 @@ fun SearchBox(
             .height(height)
             .clip(CircleShape),
     ) {
-        Glass(
-            role = GlassRole.Overlay,
-            shape = CircleShape,
-            // 聚焦那一帧由下面这道接管，同一位置只画一条边
-            border = !focused,
-            modifier = Modifier.matchParentSize(),
-        )
+        if (tinted) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(scheme.primaryContainer.copy(alpha = TintedSurfaceAlpha), CircleShape),
+            )
+        } else {
+            Glass(
+                role = GlassRole.Overlay,
+                shape = CircleShape,
+                // 聚焦那一帧由下面这道接管，同一位置只画一条边
+                border = !focused,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         if (focused) {
             Box(
                 modifier = Modifier
@@ -129,14 +168,14 @@ fun SearchBox(
                 // 图标是装饰：输入框自己会念这个动作，图标再念一遍等于说两次
                 contentDescription = null,
                 size = SearchBoxDefaults.LeadingIconSize,
-                tint = scheme.onSurfaceVariant,
+                tint = leadingIconColor,
             )
             Spacer(Modifier.width(Theme.spacing.sm))
 
             BasicTextField(
                 state = state,
                 modifier = Modifier.weight(1f),
-                textStyle = textStyle.copy(color = scheme.onSurface),
+                textStyle = textStyle.copy(color = contentColor),
                 // 单行：回车就是「搜索」，不换行也就不会把 40 高的胶囊撑高
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(scheme.primary),
@@ -155,7 +194,7 @@ fun SearchBox(
                             Text(
                                 text = placeholder,
                                 style = textStyle,
-                                color = scheme.onSurfaceVariant,
+                                color = placeholderColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -166,7 +205,7 @@ fun SearchBox(
             )
 
             if (!empty) {
-                ClearButton(onClick = onClear ?: state::clearText)
+                ClearButton(onClick = onClear ?: state::clearText, tint = contentColor)
             }
         }
     }
@@ -174,8 +213,11 @@ fun SearchBox(
 
 /** 清除键：默认只清文本，不抢焦点 —— 清完多半还要接着打，收键盘等于让用户再点一次；页面可覆写动作 */
 @Composable
-private fun ClearButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun ClearButton(
+    onClick: () -> Unit,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier
             .size(SearchBoxDefaults.ClearButtonSize)

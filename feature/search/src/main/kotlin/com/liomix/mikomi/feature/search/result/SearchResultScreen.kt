@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -143,8 +144,8 @@ fun SearchResultScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Theme.layer.base)
-                // 内容从栏底开始；左右与底避让页面安全区（玻璃与状态栏由宿主统一管）
-                .padding(top = barHeight)
+                // 内容从屏幕顶开始排，顶栏高度交给各内容块自己让（滚动容器放进内容上边距），
+                // 滚动时内容从顶栏玻璃下面穿过、被真实模糊；左右与底避让页面安全区（玻璃与状态栏由宿主统一管）
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
@@ -158,17 +159,26 @@ fun SearchResultScreen(
                     query = typed,
                     onSuggestionClick = { keyword -> submit(keyword) },
                     modifier = Modifier.fillMaxSize(),
+                    topInset = barHeight,
                 )
-                state.isLoading -> ResultSkeleton(modifier = Modifier.fillMaxSize())
+                state.isLoading -> ResultSkeleton(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = barHeight),
+                )
                 state.errorMessage != null -> EmptyState(
                     text = "搜索失败",
                     actionText = "重试",
                     onAction = viewModel::retry,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = barHeight),
                 )
                 state.items.isEmpty() -> EmptyState(
                     text = "没有找到相关动漫",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = barHeight),
                 )
                 else -> ResultGrid(
                     items = sortedItems,
@@ -177,6 +187,7 @@ fun SearchResultScreen(
                     onAnimeClick = onAnimeClick,
                     onLoadMore = viewModel::loadMore,
                     modifier = Modifier.fillMaxSize(),
+                    topInset = barHeight,
                 )
             }
         }
@@ -195,6 +206,7 @@ private fun ResultGrid(
     onAnimeClick: (AnimePreview) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
+    topInset: Dp = 0.dp,
 ) {
     val gridState = rememberLazyGridState()
     val gridEnter = rememberRegionEnter(ready = items.isNotEmpty())
@@ -217,10 +229,11 @@ private fun ResultGrid(
         columns = GridCells.Adaptive(minSize = ResultCoverMinWidth),
         state = gridState,
         modifier = modifier,
+        // 顶栏高度进内容上边距：首行让到顶栏之下，滚动时网格从顶栏玻璃下面穿过
         contentPadding = PaddingValues(
             start = Theme.spacing.lg,
             end = Theme.spacing.lg,
-            top = Theme.spacing.xs,
+            top = topInset + Theme.spacing.xs,
             bottom = Theme.spacing.lg,
         ),
         horizontalArrangement = Arrangement.spacedBy(Theme.spacing.md),

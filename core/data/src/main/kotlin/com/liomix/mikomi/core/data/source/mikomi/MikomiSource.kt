@@ -24,8 +24,13 @@ class MikomiSource @Inject constructor(
         safeApiCall { api.getCarousels() }
             .map { response -> response.carousels.map { it.toCarousel() } }
 
-    /** 搜索页热搜列表：读 `search-hot/search_hot.json` 并映射为领域模型（未知分类丢弃） */
-    suspend fun getSearchHots(): DataResult<List<SearchHot>> =
-        safeApiCall { api.getSearchHots() }
-            .map { response -> response.items.mapNotNull { it.toSearchHot() } }
+    /**
+     * 搜索页热搜列表：读 `search-hot/search_hot.json` 并映射为领域模型（未知分类丢弃）。
+     *
+     * @param cacheBust 强制刷新时打破 CDN 缓存，确保拿到远端最新配置
+     */
+    suspend fun getSearchHots(cacheBust: Boolean = false): DataResult<List<SearchHot>> =
+        safeApiCall {
+            api.getSearchHots(cacheBust = if (cacheBust) System.currentTimeMillis() else null)
+        }.map { response -> response.items.mapNotNull { it.toSearchHot() } }
 }

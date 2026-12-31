@@ -1,7 +1,9 @@
 package com.liomix.mikomi.feature.search.shared
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,23 +11,22 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
+import com.liomix.mikomi.core.component.LocalRefreshing
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.component.SkeletonGroup
@@ -42,6 +44,7 @@ import com.liomix.mikomi.core.component.TrimmedImage
 import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
+import com.liomix.mikomi.core.component.rememberImageCached
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
 import com.liomix.mikomi.core.componentpro.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.toImageAlignment
@@ -51,7 +54,6 @@ import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.model.SearchHot
 import com.liomix.mikomi.core.model.SearchHotCategory
 import com.liomix.mikomi.core.theme.Theme
-import kotlinx.coroutines.flow.first
 
 /** 分类 tab 上的中文标签（数据模型只管 key，展示文案留在页面层） */
 private val SearchHotCategory.label: String
@@ -104,7 +106,8 @@ private const val HotTitleArtHeightFraction = 44f / 116f
  * @param onCategorySelect 切换分类
  * @param items 当前分类下的热搜条目
  * @param onItemClick 点某张卡片
- * @param isLoading 正在加载：铺骨架卡片
+ * @param isLoading 业务自己的加载态（首次无数据等）；下拉刷新中的骨架态由刷新组件注入的
+ *   [LocalRefreshing] 表达，组件自己把两者合起来决定是否亮骨架
  */
 @Composable
 internal fun SearchHot(
@@ -135,16 +138,25 @@ internal fun SearchHot(
             )
         }
 
-        if (isLoading) {
+        // 刷新中亮骨架是刷新组件的规则：业务加载态与刷新态在这里合流，页面只声明自己的业务加载态
+        val refreshing = LocalRefreshing.current
+        if (isLoading || refreshing) {
+            // 刷新期间骨架张数沿用当前展示条目的数量（至少保底两张），
+            // 不拿旧卡片冒充刷新结果，也不让区块高度在刷新瞬间跳变
+            val skeletonCount = items.size.coerceAtLeast(HotSkeletonCount)
             SkeletonGroup {
-                repeat(HotSkeletonCount) { HotCardSkeleton() }
+                repeat(skeletonCount) { HotCardSkeleton() }
             }
         } else {
             items.forEach { item ->
-                HotCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                )
+                // 按条目 id 归属卡片状态：切分类 / 列表换内容时是换了一张新卡，
+                // 不沿用同槽位上一条的加载态与动画进度
+                key(item.id) {
+                    HotCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                    )
+                }
             }
         }
     }
@@ -187,8 +199,9 @@ private fun rememberHotTabWidth(): Dp {
 /**
  * 单张热搜卡片，从下到上：清晰封面 → 标题艺术字（或文字兜底）。
  *
- * 封面没加载好之前，整卡以骨架形态出现（扫光占位），只有这张卡自己的封面真正加载完成才淡出；
- * 加载中或失败都保持骨架。骨架盖在封面层之上、标题层之下，标题到达时可直接压在骨架上。
+ * 封面没到位之前，整卡以骨架形态出现（扫光占位）：只有这张卡自己的封面真正加载成功才淡出，
+ * 加载中或失败都保持骨架；骨架盖在封面层之上、标题层之下，标题到达时可直接压在骨架上。
+ * 封面已命中 Coil 内存缓存时直接按已加载起帧，不重播骨架（从详情返回同一张卡不闪）。
  */
 @Composable
 private fun HotCard(
@@ -197,19 +210,9 @@ private fun HotCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    var bannerLoaded by rememberSaveable(item.bannerUrl) { mutableStateOf(false) }
-    var skeletonVisible by rememberSaveable(item.bannerUrl) { mutableStateOf(true) }
-    val skeletonAlpha = animateFloatAsState(
-        targetValue = if (bannerLoaded) 0f else 1f,
-        animationSpec = tween(durationMillis = Theme.motion.quickMs),
-        label = "search-hot-card-skeleton",
-        finishedListener = { if (it <= 0f) skeletonVisible = false },
-    )
-    // 恢复后直接是 0（已加载过）时 finishedListener 不会回调，这里补一次卸载
-    LaunchedEffect(item.bannerUrl) {
-        snapshotFlow { skeletonAlpha.value }.first { it <= 0f }
-        skeletonVisible = false
-    }
+    // 内存缓存已命中直接按已加载起帧，避免同图跨页出现时先闪一帧骨架
+    val bannerCached = rememberImageCached(item.bannerUrl)
+    var bannerLoaded by rememberSaveable(item.bannerUrl) { mutableStateOf(bannerCached) }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -242,17 +245,27 @@ private fun HotCard(
                 contentScale = ContentScale.Crop,
                 alignment = item.bannerCrop.toImageAlignment(),
                 onLoadStateChange = { state ->
-                    // 只有加载成功才撤骨架；加载中、失败都继续扫光占位
-                    if (state == ImageLoadState.Success) bannerLoaded = true
+                    when (state) {
+                        // 只有加载成功才允许撤骨架；加载中保持现状
+                        ImageLoadState.Success -> bannerLoaded = true
+                        // 命中缓存起帧后若实际加载失败，退回骨架占位
+                        ImageLoadState.Error -> bannerLoaded = false
+                        ImageLoadState.Loading -> Unit
+                    }
                 },
                 modifier = Modifier.matchParentSize(),
             )
         }
-        if (skeletonVisible) {
+        // 骨架的显隐完全由「封面是否真正就位」决定：进入立即占位（不播入场动画），
+        // 封面到位才走 quickMs 淡出，并一直盖到淡完才卸下，不会先露底色框再等图
+        AnimatedVisibility(
+            visible = !bannerLoaded,
+            modifier = Modifier.matchParentSize(),
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(durationMillis = Theme.motion.quickMs)),
+        ) {
             Skeleton(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = skeletonAlpha.value },
+                modifier = Modifier.fillMaxSize(),
                 direction = SkeletonDirection.Horizontal,
                 shape = shape,
             )

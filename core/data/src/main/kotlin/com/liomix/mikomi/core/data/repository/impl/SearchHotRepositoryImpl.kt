@@ -38,7 +38,8 @@ class SearchHotRepositoryImpl @Inject constructor(
                 return@withLock DataResult.Success(Unit)
             }
 
-            mikomiSource.getSearchHots().map { list ->
+            // force（下拉强制刷新）让请求带上时间戳绕过 CDN 缓存，保证拿到远端最新配置
+            mikomiSource.getSearchHots(cacheBust = force).map { list ->
                 val cleaned = list
                     .filter {
                         it.id.isNotBlank() &&

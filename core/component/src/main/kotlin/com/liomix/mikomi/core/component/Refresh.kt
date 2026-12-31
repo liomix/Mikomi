@@ -12,8 +12,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +129,15 @@ class RefreshScope internal constructor(
 }
 
 /**
+ * 下拉刷新进行中：由 [Refresh] 注入给它的内容，刷新闸门一进入刷新立刻为 true。
+ *
+ * 「刷新一触发就进入加载态、有骨架屏的内容亮骨架」是下拉刷新的组件规则，收在刷新组件里：
+ * 带骨架屏的组件自己读这个本地值，把骨架显隐挂到它上面即可；页面只声明自己的业务加载态
+ * （首次无数据等），不再手写 `isLoading = 业务加载 || refreshState.isRefreshing` 的拼装。
+ */
+val LocalRefreshing = compositionLocalOf { false }
+
+/**
  * 建一份刷新控制器 —— 普通刷新的完整成品：给了刷新动作，[RefreshState.refresh] 立即可用。
  *
  * 按钮 / 重试 / 自动触发只调 [RefreshState.refresh]，单飞与冷却在控制器内统一处理，
@@ -157,7 +168,8 @@ fun rememberRefreshState(onRefresh: suspend () -> Unit): RefreshState {
  *
  * - 页面先用 [rememberRefreshState] 建控制器（普通刷新的成品），需要下拉时再交给本容器；
  * - 拉到阈值给一次轻震，松手走控制器同一道闸门 —— 与页面上的刷新按钮共享单飞与冷却；
- * - 指示器贴在顶部，[topInset] 让开状态栏 / 顶栏留白。
+ * - 指示器贴在顶部，[topInset] 让开状态栏 / 顶栏留白；
+ * - 刷新一开始就给内容注入 [LocalRefreshing]，内容里带骨架屏的组件立刻切到骨架态。
  *
  * 内容需要随下拉拉长时挂 `Modifier.pullStretch()`。
  *
@@ -201,7 +213,10 @@ fun Refresh(
             )
         },
         content = {
-            RefreshScope({ pullState.distanceFraction }, this).content()
+            val scope = RefreshScope({ pullState.distanceFraction }, this)
+            CompositionLocalProvider(LocalRefreshing provides state.isRefreshing) {
+                scope.content()
+            }
         },
     )
 }

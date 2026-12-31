@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.Loading
 import com.liomix.mikomi.core.component.Refresh
 import com.liomix.mikomi.core.component.rememberRefreshState
+import com.liomix.mikomi.core.component.LocalRefreshing
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.prefetchImages
 import com.liomix.mikomi.core.component.rememberRegionEnter
@@ -260,6 +261,8 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val stretchModifier = Modifier.pullStretch()
+                // 刷新中亮骨架的规则由 Refresh 组件注入，这里只读结果
+                val refreshing = LocalRefreshing.current
                 BlurredTopBar(
                     modifier = Modifier.fillMaxSize(),
                     // 模糊半径跟主题走：设置里的实时毛玻璃 · 磨砂强度
@@ -308,9 +311,9 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        // 骨架只作用于动漫区：首次无数据或正在刷新（无论下拉还是普通刷新）
-                        // 都用骨架占住，不让旧列表冒充这次刷新的结果；刷新完再换成新数据
-                        if (state.trending.isEmpty() || refreshState.isRefreshing) {
+                        // 骨架只作用于动漫区：首次无数据或刷新中都用骨架占住，
+                        // 不让旧列表冒充这次刷新的结果；刷新完再换成新数据
+                        if (state.trending.isEmpty() || refreshing) {
                             HomeAnimeSectionSkeleton()
                         } else {
                             HomeAnimeSection(

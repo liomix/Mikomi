@@ -177,9 +177,10 @@ fun SearchScreen(
                                         SearchHotCategory.Japanese -> state.hotJapanese
                                         SearchHotCategory.Chinese -> state.hotChinese
                                     },
+                                    // 只声明业务加载态（首次无数据）；下拉刷新中的骨架态由 Refresh 组件统一注入
+                                    isLoading = state.hotLoading,
                                     // 热搜条目自带归属 key 与宽幅形态（17:6），点进详情与详情端按条目配对
                                     onItemClick = { hot -> onAnimeClick(hot.toPreview()) },
-                                    isLoading = state.hotLoading,
                                 )
                             }
                         }

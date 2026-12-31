@@ -14,13 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import com.liomix.mikomi.core.component.AlertDialog
 import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.componentpro.shatter.BatchParticleBudget
 import com.liomix.mikomi.core.componentpro.shatter.Shatter
 import com.liomix.mikomi.core.componentpro.shatter.ShatterState
+import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
 import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
 import kotlinx.coroutines.flow.first
@@ -44,6 +45,8 @@ internal data class DeleteRequest(
  * - 确认后只处理当前已挂载的 [DeleteTarget]（先粉碎成尘，尘粒刚起飞就把占位高度收拢到 0，
  *   让后面的条目立刻逐帧滑上来）；不可见 / 未挂载的条目直接视为完成，
  *   全部收尾后统一调用 `onDeleted`，不会因为滚出屏幕而卡住删除；
+ * - 批量时本批参与播放的目标平分 [BatchParticleBudget]（同屏十几项一起飞也不会超预算），
+ *   单项删除不受影响，仍按样式上限；
  * - 同一时间只受理一个请求，粉碎进行中重复触发直接忽略。
  *
  * 页面只声明「删哪些 id + 文案 + 完成后做什么」，不持有弹窗与粉碎状态。
@@ -121,10 +124,13 @@ class DeleteState internal constructor(
         active = request
         remaining.clear()
         remaining.addAll(request.ids)
-        // 已挂载的目标交给 Shatter 播动画；不可见的直接算完成，避免批次卡死
+        // 已挂载的目标交给 Shatter 播动画；不可见的直接算完成，避免批次卡死。
+        // 同批一起起的尘化按实际参与的目标数平分总预算，单项时预算高于样式上限即不生效
+        val mounted = request.ids.mapNotNull { targets[it] }
+        val particleLimit = if (mounted.isEmpty()) null else BatchParticleBudget / mounted.size
         val done = request.ids.filter { id ->
             val target = targets[id]
-            target == null || !target.shatter()
+            target == null || !target.shatter(particleLimit = particleLimit)
         }
         remaining.removeAll(done.toSet())
         if (remaining.isEmpty()) finish()
@@ -168,17 +174,19 @@ fun rememberDeleteState(): DeleteState {
  * 列表不等尘化播完才让位：尘粒一开始飘，占位高度就用 [Theme.motion.standardMs] 收拢到 0，
  * 后面的条目立刻滑上来，尘埃继续在让出的空间上方飘散；中间不会出现一块空槽干等。
  * 收拢后的节点高度为 0 但仍保留内容、不裁剪子节点，粉碎动画不会因让位被提前拆掉；
- * 同时用触摸拦截防止点进退场中的条目。收拢完高度已归零，之后摘数据那一帧布局没有位移，不会跳。
+ * 收拢完高度已归零，之后摘数据那一帧布局没有位移，不会跳。收拢期的触摸拦截由 [Shatter] 统一承担。
  *
- * 同一个 [id] 在列表中只应出现一个；[com.liomix.mikomi.core.componentpro.shatter.Shatter] 只负责视觉粉碎，数据移除统一由 [DeleteState] 在所有目标完成后回调。
- * 列表 / 网格用 [com.liomix.mikomi.core.componentpro.shatter.ShatterHost] 包住时，粉碎产生的尘粒统一由宿主画在整块内容之上（不会被子项遮住）；
- * 没包宿主时退化为就地绘制。
+ * 尘粒层级由页面骨架统一提供的 `ShatterHost` 管：页面里的列表 / 网格不再各自包宿主。
+ * 同一个 [id] 在列表中只应出现一个；[Shatter] 只负责视觉粉碎，数据移除统一由 [DeleteState] 在所有目标完成后回调。
+ *
+ * @param style 颗粒样式：默认 [ShatterStyle.Fine]（小件 / 卡片）；整行 / 大卡这类大块内容显式传 [ShatterStyle.Coarse]
  */
 @Composable
 fun DeleteTarget(
     state: DeleteState,
     id: String,
     modifier: Modifier = Modifier,
+    style: ShatterStyle = ShatterStyle.Fine,
     content: @Composable () -> Unit,
 ) {
     // 按 id 记忆：列表没给 key、位置被别的条目复用时，不能继承上一条已经粉碎 / 收拢过的状态
@@ -213,19 +221,7 @@ fun DeleteTarget(
         state.onShattered(id)
     }
     Layout(
-        modifier = modifier.then(
-            if (collapsing) {
-                Modifier.pointerInput(id) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent().changes.forEach { it.consume() }
-                        }
-                    }
-                }
-            } else {
-                Modifier
-            },
-        ),
+        modifier = modifier,
         content = {
             Shatter(
                 state = shatter,
@@ -234,6 +230,7 @@ fun DeleteTarget(
                     dustGone = true
                     startCollapse()
                 },
+                style = style,
             ) {
                 content()
             }

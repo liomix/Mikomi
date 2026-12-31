@@ -1,7 +1,6 @@
 package com.liomix.mikomi.core.componentpro.shatter
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +17,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -42,10 +40,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  * 整屏大图（轮播默认图）显式传 [ShatterStyle.Coarse]（样式1，2dp 粗粒，控制开销）。
  *
  * ## 绘制层级
- * 放在 [ShatterHost] 子树里时，尘粒统一交给宿主层画在**整块内容之上、顶栏 / 浮层之下**：
- * 位置按抓帧时条目相对宿主的偏移冻结，不受后续补位条目 z 序影响（删第几张观感一致），
- * 收拢占位时尘粒仍留在原处飘完。子树里没有宿主时退化为就地画在自身层级（轮播默认图这类
- * 本就在内容最上层的场景）。
+ * 尘粒一律由宿主层绘制（见 [ShatterHost]），只有一条绘制管线：放在页面级宿主（`BaseLayout` /
+ * 个人页已统一提供）子树里时，尘粒画在**整块内容之上、顶栏 / 浮层之下**；位置按抓帧时条目
+ * 相对宿主的偏移冻结，不受后续补位条目 z 序影响（删第几张观感一致），收拢占位时尘粒仍留在
+ * 原处飘完。子树里没有宿主（或特意包了更近的本地宿主，如轮播图要尘粒继承底边渐隐）时，
+ * [Shatter] 自查一份本地宿主，仍在同一条管线里画，不另开就地绘制分支。
  *
  * ## 内容契约（Tag / 卡片 / 图片都走同一个入口，不按类型分叉）
  * - 快照是 [content] 自身的自绘像素（`GraphicsLayer.toImageBitmap`）：图片、文字、圆角、
@@ -56,7 +55,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  *   clip（圆角裁剪容器等），飞出的尘埃同样会被裁 —— 要碎的元素放在不裁剪的容器里；
  * - **生命周期**：内容在播放期仍参与布局（不画但占位，列表不跳动），调用方只能在
  *   [onShattered] 里把节点 / 数据摘掉；从 [ShatterState.shatter] 成功那刻起，内容语义
- *   （读屏、点击）立即清空、触摸被粒子层吃掉；
+ *   （读屏、点击）立即清空、触摸被拦截层吃掉；
+ * - **一次粉碎只有一个结算点**：尘粒刚起飞就触发 [onDustStarted] 与占位收拢；之后无论播完还是
+ *   中途离屏取消（已确认删除不复活），[onShattered] 恰好回调一次；抓帧前取消则不算粉碎；
  * - **一个 [ShatterState] 对应一个将被销毁的节点**：列表里多个 Tag / 卡片各持一个；
  *   整卡 / 整行一起删就包外层容器一次碎，不做跨节点群组。
  *
@@ -71,7 +72,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  * 粉碎过（[ShatterState.shatter] 成功后）内容不会再回来，即使调用方还没摘掉这一层。
  *
  * @param state 粉碎控制器：由 [rememberShatterState] 创建
- * @param onShattered 尘化播完（或抓帧失败直接收尾）后回调；调用方在此移除 / 替换这一层
+ * @param onShattered 尘化结束（或抓帧失败 / 已起飞后取消）后回调一次；调用方在此移除 / 替换这一层
  * @param onDustStarted 抓帧完成、尘粒开始播放时回调一次；宿主可此刻先收拢占位，让列表立刻让位，
  *   尘粒继续飘在已经让出的空间上方，不用等尘埃落定再动列表
  * @param modifier 外层修饰符；范围的尺寸由 [content] 决定
@@ -89,7 +90,10 @@ fun Shatter(
 ) {
     val density = LocalDensity.current.density
     val layer = rememberGraphicsLayer()
-    val host = LocalShatterHost.current
+    // 最近的宿主（页面骨架统一提供）；没有就自查一份本地宿主，绘制仍走同一条管线
+    val ambientHost = LocalShatterHost.current
+    val localHost = if (ambientHost == null) remember { ShatterHostState() } else null
+    val host = ambientHost ?: localHost!!
     val latestOnShattered by rememberUpdatedState(onShattered)
     val latestOnDustStarted by rememberUpdatedState(onDustStarted)
     // 记内容节点的布局坐标：抓帧完成时换算尘粒相对宿主的偏移
@@ -104,6 +108,9 @@ fun Shatter(
     LaunchedEffect(state.request) {
         if (state.request == 0) return@LaunchedEffect
         var activeDust: ShatterDust? = null
+        // 尘粒是否已起飞（onDustStarted 已触发）与是否已结算（onShattered 已回调）
+        var dustStarted = false
+        var completed = false
         try {
             capturing = true
             val snapshot = try {
@@ -118,30 +125,31 @@ fun Shatter(
             if (snapshot == null) {
                 // 抓帧失败（预期外）：不演了，直接交给调用方收尾
                 consumed = true
+                completed = true
                 latestOnShattered()
                 return@LaunchedEffect
             }
 
             val particles = ShatterParticles(
-                snapshot.toSoftwareBitmap(),
-                density,
-                style
+                bitmap = snapshot.toSoftwareBitmap(),
+                density = density,
+                style = style,
+                particleLimit = state.particleLimit,
             )
-            // 有宿主时换算条目左上角在宿主画布里的平移量；任一坐标未就绪就退回就地绘制
+            // 条目左上角在宿主粒子层里的平移量：按窗口坐标相减，后续补位换来换去都不影响
             val contentPos = coordinates.value?.positionInWindow()
-            val hostPos = host?.coordinates?.positionInWindow()
-            val hosted = contentPos != null && hostPos != null
+            val hostPos = host.coordinates?.positionInWindow()
             val active = ShatterDust(
                 particles = particles,
-                offsetX = if (contentPos != null && hostPos != null) contentPos.x - hostPos.x else 0f,
-                offsetY = if (contentPos != null && hostPos != null) contentPos.y - hostPos.y else 0f,
-                hosted = hosted,
+                offsetX = (contentPos?.x ?: 0f) - (hostPos?.x ?: 0f),
+                offsetY = (contentPos?.y ?: 0f) - (hostPos?.y ?: 0f),
             )
             activeDust = active
             dust = active
-            if (hosted) host?.add(active)
+            host.add(active)
             // 复位帧（time = 0）：先把原图碎片原样铺一帧，下一帧才开始推进
             active.frame++
+            dustStarted = true
             latestOnDustStarted()
             var lastFrameNanos = 0L
             while (!particles.isVanished) {
@@ -152,33 +160,40 @@ fun Shatter(
                 }
                 lastFrameNanos = now
             }
-            if (hosted) host?.remove(active)
+            host.remove(active)
             activeDust = null
             dust = null
             consumed = true
+            completed = true
             latestOnShattered()
         } finally {
-            // 中途离屏取消时把宿主上的粒子摘掉，不留幽灵尘粒
+            // 中途取消（离屏销毁等）：把宿主上的粒子摘掉，不留幽灵尘粒
             activeDust?.let { stale ->
-                if (stale.hosted) host?.remove(stale)
+                host.remove(stale)
                 if (dust === stale) dust = null
             }
-            // 无论播完、抓帧失败还是中途离屏取消，都把控制器放回可再次触发的空闲态
+            // 尘粒已起飞说明删除已经确认：取消也按完成结算（内容不再回来，onShattered 恰好一次），
+            // 不留下「占位收了一半、批次却已结束」的半截状态；抓帧前取消则不算粉碎，内容原样恢复
+            if (dustStarted && !completed) {
+                consumed = true
+                completed = true
+                latestOnShattered()
+            }
+            // 无论播完、抓帧失败还是中途取消，都把控制器放回可再次触发的空闲态
             state.finish()
         }
     }
 
-    // 从触发那一刻起（含抓帧两帧）到销毁：隐藏内容不绘制，且不再接收语义与点击
+    // 从触发那一刻起（含抓帧两帧）到节点被摘除：隐藏内容不绘制，且不再接收语义与点击
     val destroying = state.isShattering || consumed
-    val activeDust = dust
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
                 .onGloballyPositioned { coordinates.value = it }
                 .drawWithContent {
                     when {
-                        // 已结成贴图 / 已粉碎：本体不画，由粒子层接管；布局尺寸仍由内容保持
-                        consumed || activeDust != null -> Unit
+                        // 已结成贴图 / 已粉碎：本体不画，由宿主粒子层接管；布局尺寸仍由内容保持
+                        consumed || dust != null -> Unit
                         capturing -> {
                             layer.record { this@drawWithContent.drawContent() }
                             drawLayer(layer)
@@ -192,11 +207,17 @@ fun Shatter(
             content()
         }
 
-        if (activeDust != null || state.isShattering) {
-            ComposeCanvas(
+        // 没有环境宿主时用本地宿主画：与页面宿主同一绘制入口，外层修饰符（含底边渐隐）天然生效
+        if (localHost != null) {
+            ShatterParticleLayer(localHost, Modifier.matchParentSize())
+        }
+
+        if (destroying) {
+            // 唯一一处触摸拦截：从触发到节点摘除一直吃掉触摸，正在销毁的条目（抓帧期也）不再响应点击；
+            // 占位收拢期也由这里兜住，删除外壳不再另挂一层
+            Box(
                 modifier = Modifier
                     .matchParentSize()
-                    // 从触发起吃掉所有触摸：正在销毁的条目（抓帧期也）不该再响应点击
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -204,14 +225,7 @@ fun Shatter(
                             }
                         }
                     },
-            ) {
-                // 宿主接管时这一层只挡触摸；没有宿主（如轮播默认图）才就地画。
-                // 绘制阶段读帧号：帧号变化只重画这一层，不触发重组
-                if (activeDust != null && !activeDust.hosted) {
-                    activeDust.frame
-                    activeDust.particles.draw(drawContext.canvas.nativeCanvas)
-                }
-            }
+            )
         }
     }
 }
@@ -249,6 +263,10 @@ class ShatterState internal constructor() {
     internal var request by mutableIntStateOf(0)
         private set
 
+    /** 本次播放的粒子上限（由调度方按同批同时播放的数量分摊）；null 表示用样式自带上限 */
+    internal var particleLimit: Int? = null
+        private set
+
     /** 是否正在粉碎（含抓帧与播放），期间 [shatter] 无效 */
     var isShattering by mutableStateOf(false)
         private set
@@ -256,10 +274,13 @@ class ShatterState internal constructor() {
     /**
      * 触发粉碎：当前内容被拍成贴图并尘化，播完回调组件的 `onShattered`。
      *
+     * @param particleLimit 本次播放的粒子上限，用于同批多项同时播放时限制总粒子量；
+     *   null 用 [ShatterStyle] 自带上限，不会超过样式上限
      * @return 是否真的发起；正在粉碎时返回 false
      */
-    fun shatter(): Boolean {
+    fun shatter(particleLimit: Int? = null): Boolean {
         if (isShattering) return false
+        this.particleLimit = particleLimit
         isShattering = true
         request++
         return true
@@ -269,6 +290,13 @@ class ShatterState internal constructor() {
         isShattering = false
     }
 }
+
+/**
+ * 同一批同时播放的尘化总粒子预算：批量删除时同屏可能有十几项一起起飞，
+ * 不由各单项各按样式上限吃满（单项 [ShatterStyle.Fine] 上限 3.2 万粒，十项就是 30 多万粒同帧推进）。
+ * 预算按本批实际参与播放的项数平分，单项时高于样式上限、等于不生效；批量越大每项颗粒越粗，总量恒有界。
+ */
+internal const val BatchParticleBudget = 96_000
 
 /** 建一份粉碎控制器；页面 / 组件持有它，[Shatter] 与外部触发共用同一份状态 */
 @Composable

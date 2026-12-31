@@ -25,14 +25,17 @@ import androidx.compose.ui.layout.onGloballyPositioned
  * 同一个删除动效深浅不一。宿主把粒子抽出来画在整块内容之上，删第几张观感都一致；
  * 宿主又只是内容层的一部分，顶栏毛玻璃、Toast、Dialog 这些外壳 / 浮层仍在它上面。
  *
- * 用法：把列表 / 网格所在的那块内容包进来即可，条目的 [Shatter] 自动改用宿主层坐标绘制：
+ * **页面骨架统一挂宿主**：`BaseLayout` 与个人页都在内容最外层套了 `ShatterHost`，
+ * 页面里的列表 / 网格直接写 [Shatter] 即可，不需要各列表自己再包一层。
+ * 宿主按环境就近生效：子树里再有更近的 [ShatterHost]（如轮播图要尘粒跟着自己的底边渐隐走）
+ * 就用内层那个；完全没有宿主时 [Shatter] 会自查一份本地宿主，仍走同一条宿主绘制管线。
+ *
+ * 用法（页面级宿主，页面内容整体铺开）：
  * ```kotlin
  * ShatterHost(modifier = Modifier.fillMaxSize()) {
  *     GridLayout(...) { items(...) { DeleteTarget(...) { ... } } }
  * }
  * ```
- * 子树里没有 [ShatterHost] 时，[Shatter] 仍就地画在自身层级（适合本来就在内容最上层、
- * 没有同层遮挡的场景，如首页轮播默认图）。
  *
  * 粒子层放在宿主 Box 的最后、不挂任何触摸处理：只负责画，不挡交互、不占布局；
  * 绘制阶段只读粒子快照与帧号，推进动画不会触发重组。
@@ -47,15 +50,20 @@ fun ShatterHost(
         CompositionLocalProvider(LocalShatterHost provides host) {
             content()
         }
-        // 粒子层：放在子树内容之后绘制，天然盖在内容之上；承载坐标换算后的各条目尘粒。
-        // 坐标读在粒子层自己身上：它的原点就是尘粒绘制坐标的原点，宿主传什么 modifier（含 padding）都不影响换算
-        Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .onGloballyPositioned { host.coordinates = it },
-        ) {
-            host.draw(this)
-        }
+        ShatterParticleLayer(host, Modifier.matchParentSize())
+    }
+}
+
+/**
+ * 宿主 / 本地宿主的粒子绘制层：放在内容之后绘制，读在绘制阶段只触发重画不重组。
+ *
+ * 坐标监听挂在粒子层自己身上：它的原点就是尘粒绘制坐标的原点，
+ * 宿主传什么 modifier（含 padding）都不影响条目偏移换算。
+ */
+@Composable
+internal fun ShatterParticleLayer(host: ShatterHostState, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.onGloballyPositioned { host.coordinates = it }) {
+        host.draw(this)
     }
 }
 
@@ -91,19 +99,16 @@ internal class ShatterHostState {
 
 /**
  * 一条正在播放的尘化：粒子状态 + 它在宿主画布里的平移量 + 帧号。
- *
- * [hosted] 为真时由 [ShatterHost] 统一画；为假（没有宿主 / 坐标尚未就绪）时 [Shatter] 就地画。
  */
 @Stable
 internal class ShatterDust(
     val particles: ShatterParticles,
     val offsetX: Float,
     val offsetY: Float,
-    val hosted: Boolean,
 ) {
     /** 帧号：只用来在绘制阶段失效重画，不承载数据、不触发重组 */
     var frame by mutableLongStateOf(0L)
 }
 
-/** 当前子树所属的粉碎粒子宿主；null 表示没有宿主，[Shatter] 就地绘制 */
+/** 当前子树所属的粉碎粒子宿主；null 时 [Shatter] 自查一份本地宿主，绘制管线不变 */
 internal val LocalShatterHost = staticCompositionLocalOf<ShatterHostState?> { null }

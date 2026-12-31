@@ -36,6 +36,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.WatchHistory
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 import com.liomix.mikomi.core.layout.shell.BottomNavigationBarDefaults
@@ -182,39 +183,43 @@ fun ProfileScreen(
                 )
             },
         ) {
-            // 滚动内容：铺满整屏，顶部 padding 让出展开态头部（= Telegram 列表的 paddingTop）
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState, overscrollEffect = null),
-            ) {
-                Column(
+            // 页面级粉碎粒子宿主：历史 / 收藏卡片删除时的尘粒画在整块内容之上、顶栏与头部浮层之下，
+            // 固定在视口层不随滚动位移；卡片内容不再各自包宿主
+            ShatterHost(modifier = Modifier.fillMaxSize()) {
+                // 滚动内容：铺满整屏，顶部 padding 让出展开态头部（= Telegram 列表的 paddingTop）
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = viewportHeight + OverscrollSlop + OverlayDefaults.CollapseHeight)
-                        .padding(top = contentTop)
-                        .padding(bottom = bottomInset),
+                        .fillMaxSize()
+                        .verticalScroll(scrollState, overscrollEffect = null),
                 ) {
-                    ProfileTabBar(
-                        selectedIndex = selectedTab,
-                        onSelect = { selectedTab = it },
-                        contentModifier = Modifier.height(contentHeight),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = viewportHeight + OverscrollSlop + OverlayDefaults.CollapseHeight)
+                            .padding(top = contentTop)
+                            .padding(bottom = bottomInset),
                     ) {
-                        when (selectedTab) {
-                            0 -> HistoryContent(
-                                items = state.history,
-                                onItemClick = onHistoryClick,
-                                onDeleteHistory = { animeId -> viewModel.removeHistory(listOf(animeId)) },
-                                onOpenHistory = onOpenHistory,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            else -> CollectContent(
-                                items = state.collections,
-                                onAnimeClick = onCollectClick,
-                                onRemoveCollected = { animeId -> viewModel.removeCollected(listOf(animeId)) },
-                                onOpenCollections = onOpenCollections,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                        ProfileTabBar(
+                            selectedIndex = selectedTab,
+                            onSelect = { selectedTab = it },
+                            contentModifier = Modifier.height(contentHeight),
+                        ) {
+                            when (selectedTab) {
+                                0 -> HistoryContent(
+                                    items = state.history,
+                                    onItemClick = onHistoryClick,
+                                    onDeleteHistory = { animeId -> viewModel.removeHistory(listOf(animeId)) },
+                                    onOpenHistory = onOpenHistory,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                else -> CollectContent(
+                                    items = state.collections,
+                                    onAnimeClick = onCollectClick,
+                                    onRemoveCollected = { animeId -> viewModel.removeCollected(listOf(animeId)) },
+                                    onOpenCollections = onOpenCollections,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }

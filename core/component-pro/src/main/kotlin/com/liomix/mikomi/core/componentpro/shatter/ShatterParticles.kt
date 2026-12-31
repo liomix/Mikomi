@@ -39,6 +39,7 @@ internal class ShatterParticles(
     bitmap: Bitmap,
     private val density: Float,
     style: ShatterStyle,
+    particleLimit: Int? = null,
 ) {
     private val width = bitmap.width.toFloat()
     private val height = bitmap.height.toFloat()
@@ -84,10 +85,14 @@ internal class ShatterParticles(
     val isVanished: Boolean get() = maxParticleTime <= 0f
 
     init {
-        // 网格：按样式的目标粒径算目标粒数，再摊成贴近宽高比的网格，差的一格用加行 / 加列补齐
+        // 网格：按样式的目标粒径算目标粒数，再摊成贴近宽高比的网格，差的一格用加行 / 加列补齐。
+        // 粒子上限取样式上限与本次预算（批量同时播放时由调度方平分）中更小的一档，但不低于最少粒数
+        val cap = (particleLimit ?: style.maxParticles)
+            .coerceAtMost(style.maxParticles)
+            .coerceAtLeast(MinParticles)
         val step = style.cellSizePx(density)
         val wanted = (width * height / (step * step)).toInt()
-        val initialCount = wanted.coerceIn(MinParticles, style.maxParticles)
+        val initialCount = wanted.coerceIn(MinParticles, cap)
 
         val aspect = width / height
         var gh = sqrt(initialCount / aspect).roundToInt().coerceAtLeast(1)

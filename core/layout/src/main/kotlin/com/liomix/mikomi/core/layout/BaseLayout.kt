@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.componentpro.OverscrollContainer
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.layout.shell.BlurredTopBar
 
@@ -50,6 +51,9 @@ import com.liomix.mikomi.core.layout.shell.BlurredTopBar
  * 避免两层同向滚动抢手势。需要按滚动进度驱动头部动效的页面（如头像进挖孔）可以从外部传同一个 [scrollState]。
  *
  * 槽位顺序：`topBar`（浮层毛玻璃，固定）→ `Spacer(顶栏高度)` → `content`。
+ *
+ * **页面级粉碎粒子宿主**：内容区统一套 [ShatterHost] —— 页面里列表 / 网格的 `DeleteTarget`
+ * 尘粒画在整块内容之上、顶栏毛玻璃之下，固定于视口不随内容滚动；页面内的删除列表不用再各自包宿主。
  *
  * [contentPadding] 与 `Container` 同一个契约：**它给了，内容就别再加**。
  * 页面级横向留白改这里；内容块自己要贴边（通栏列表、出血图）时把它清成 `PaddingValues()`，
@@ -133,14 +137,16 @@ private fun BaseContent(
         end = contentPadding.calculateEndPadding(layoutDirection),
         bottom = contentPadding.calculateBottomPadding(),
     )
-    OverscrollContainer(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(contentWindowInsets),
-        scrollState = scrollState,
-        scrollable = scrollable,
-        verticalArrangement = verticalArrangement,
-        contentPadding = scrollContentPadding,
-        content = content,
-    )
+    ShatterHost(modifier = Modifier.fillMaxSize()) {
+        OverscrollContainer(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(contentWindowInsets),
+            scrollState = scrollState,
+            scrollable = scrollable,
+            verticalArrangement = verticalArrangement,
+            contentPadding = scrollContentPadding,
+            content = content,
+        )
+    }
 }

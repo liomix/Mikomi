@@ -44,6 +44,7 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.shatter.Shatter
+import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
 import com.liomix.mikomi.core.componentpro.sharedTitleElement
@@ -241,24 +242,28 @@ fun HomeCarousel(
 
             if (!revealed) {
                 // 默认图盖在最上层：不透明，占位期完全遮住下层远程轮播；
-                // 远程图就绪后由 Shatter 拍成贴图粉碎掉，播完整层摘除
-                Shatter(
-                    state = shatterState,
-                    onShattered = { revealed = true },
-                    // 整页默认图面积最大：用样式1粗粒，避免细粒撞粒子上限白白多算一倍粒子
-                    style = ShatterStyle.Coarse,
-                    // 默认图与粒子层继承同一条底边渐隐（原先整叠统一擦，现按可见层各自擦）
+                // 远程图就绪后由 Shatter 拍成贴图粉碎掉，播完整层摘除。
+                // 本地宿主圈在底边渐隐层里面：尘粒与默认图继承同一条擦除（不交给外层页面宿主）
+                ShatterHost(
                     modifier = Modifier
                         .matchParentSize()
                         .fadeOutBottom(BottomFadeHeight),
                 ) {
-                    Image(
-                        model = ComponentR.drawable.carousel_default,
-                        // 纯占位图：不占读屏；有数据时由标题与远程图描述
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    Shatter(
+                        state = shatterState,
+                        onShattered = { revealed = true },
+                        // 整页默认图面积最大：用样式1粗粒，避免细粒撞粒子上限白白多算一倍粒子
+                        style = ShatterStyle.Coarse,
+                        modifier = Modifier.matchParentSize(),
+                    ) {
+                        Image(
+                            model = ComponentR.drawable.carousel_default,
+                            // 纯占位图：不占读屏；有数据时由标题与远程图描述
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }

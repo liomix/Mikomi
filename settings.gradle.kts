@@ -42,6 +42,7 @@ include(":core:network")
 include(":core:database")
 include(":core:datastore")
 include(":core:media")
+include(":core:danmaku")
 include(":core:data")
 
 // UI 链路：设计系统 → 基础组件 → 业务组件 → 页面骨架/版面

@@ -40,6 +40,8 @@ data class UserSettings(
     val preferredQuality: VideoQuality = VideoQuality.Auto,
     val subtitleLanguage: String = "zh-Hans",
     val preferWifiOnly: Boolean = true,
+    /** 弹幕全局设置：播放页开关、弹幕设置面板与设置页共用 */
+    val danmaku: DanmakuSettings = DanmakuSettings(),
 )
 
 /** 页面转场动效选项 */

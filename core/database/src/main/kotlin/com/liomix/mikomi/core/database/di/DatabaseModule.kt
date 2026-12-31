@@ -7,6 +7,7 @@ import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.AnimeEpisodeTitleDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
+import com.liomix.mikomi.core.database.dao.DanmakuDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
 import com.liomix.mikomi.core.database.dao.SearchHotDao
@@ -46,6 +47,7 @@ object DatabaseModule {
                 MikomiDatabase.MIGRATION_16_17,
                 MikomiDatabase.MIGRATION_17_18,
                 MikomiDatabase.MIGRATION_18_19,
+                MikomiDatabase.MIGRATION_19_20,
             )
             .build()
 
@@ -76,4 +78,7 @@ object DatabaseModule {
 
     @Provides
     fun provideVideoSourceDao(database: MikomiDatabase): VideoSourceDao = database.videoSourceDao()
+
+    @Provides
+    fun provideDanmakuDao(database: MikomiDatabase): DanmakuDao = database.danmakuDao()
 }

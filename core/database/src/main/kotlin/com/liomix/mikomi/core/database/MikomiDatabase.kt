@@ -9,6 +9,7 @@ import com.liomix.mikomi.core.database.dao.AnimeCreditsDao
 import com.liomix.mikomi.core.database.dao.AnimeDao
 import com.liomix.mikomi.core.database.dao.AnimeEpisodeTitleDao
 import com.liomix.mikomi.core.database.dao.CarouselDao
+import com.liomix.mikomi.core.database.dao.DanmakuDao
 import com.liomix.mikomi.core.database.dao.EpisodeDao
 import com.liomix.mikomi.core.database.dao.HomeAnimeSectionDao
 import com.liomix.mikomi.core.database.dao.SearchHotDao
@@ -18,6 +19,7 @@ import com.liomix.mikomi.core.database.entity.AnimeCreditsEntity
 import com.liomix.mikomi.core.database.entity.AnimeEntity
 import com.liomix.mikomi.core.database.entity.AnimeEpisodeTitleEntity
 import com.liomix.mikomi.core.database.entity.CarouselEntity
+import com.liomix.mikomi.core.database.entity.DanmakuCacheEntity
 import com.liomix.mikomi.core.database.entity.EpisodeEntity
 import com.liomix.mikomi.core.database.entity.HomeAnimeSectionEntity
 import com.liomix.mikomi.core.database.entity.HomeAnimeSectionMetaEntity
@@ -37,8 +39,9 @@ import com.liomix.mikomi.core.database.entity.VideoSourceEntity
         CarouselEntity::class,
         SearchHotEntity::class,
         VideoSourceEntity::class,
+        DanmakuCacheEntity::class,
     ],
-    version = 19,
+    version = 20,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -60,6 +63,8 @@ abstract class MikomiDatabase : RoomDatabase() {
     abstract fun searchHotDao(): SearchHotDao
 
     abstract fun videoSourceDao(): VideoSourceDao
+
+    abstract fun danmakuDao(): DanmakuDao
 
     companion object {
         /**
@@ -364,6 +369,21 @@ abstract class MikomiDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `anime_episode_title` (" +
                         "`animeId` TEXT NOT NULL, `number` INTEGER NOT NULL, `title` TEXT NOT NULL, " +
                         "PRIMARY KEY(`animeId`, `number`))",
+                )
+            }
+        }
+
+        /**
+         * 19 → 20：新增弹幕缓存表（按番剧 + 集缓存弹幕正文 + 源标识 + 拉取时刻）。
+         * 只建新表，不动既有数据；首次播放某集时按需拉取回写。
+         */
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `danmaku_cache` (" +
+                        "`animeId` TEXT NOT NULL, `episodeId` TEXT NOT NULL, `source` TEXT NOT NULL, " +
+                        "`content` TEXT NOT NULL, `fetchedAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`animeId`, `episodeId`))",
                 )
             }
         }

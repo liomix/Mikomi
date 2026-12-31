@@ -1,10 +1,17 @@
 package com.liomix.mikomi.feature.search.shared
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +62,9 @@ private data class OverflowSlot(val hiddenCount: Int)
  * 点击 `+x` 展开显示全部标签；展开后 `+x` 原位置变成末端的 chevron-up 收起圆钮，点它收回收起态；
  * 历史清空后重新从收起态开始。
  *
+ * **整块退场**：历史区随可见性淡入 / 收起（高度收拢 + 淡出），不是最后一枚标签删完就整块消失；
+ * 与下一区块（热搜）的间距由历史区自己带着，退场时连间距一起收拢，下方内容随之上移不跳。
+ *
  * 只负责展示与交互，历史数据的增加、去重、删除与清空都由页面的 ViewModel 管。
  *
  * @param history 历史关键词，按展示顺序（新 → 旧）
@@ -70,13 +80,16 @@ internal fun SearchHistory(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (history.isEmpty()) return
-
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val visible = history.isNotEmpty()
+    // 展开态只属于「有历史」的这段时间：清空后重新进场从收起态开始
+    var expanded by rememberSaveable(visible) { mutableStateOf(false) }
     val delete = rememberDeleteState()
+    val motion = Theme.motion
 
-    val itemContent: @Composable (Int) -> Unit = { index ->
-        val keyword = history[index]
+    val itemContent: @Composable (Int) -> Unit = itemContent@{ index ->
+        // 退场期间 AnimatedVisibility 仍在播收起动画，旧标签槽位会按新列表重组：
+        // 索引超出当前历史（例如刚清空）就直接留空，不让旧索引越界
+        val keyword = history.getOrNull(index) ?: return@itemContent
         // 每个历史标签各持一份删除外壳：长按直接尘化、占位高度收拢，其余标签跟着补位
         DeleteTarget(state = delete, id = keyword) {
             HistoryTag(
@@ -93,73 +106,85 @@ internal fun SearchHistory(
         }
     }
 
-    Column(
+    AnimatedVisibility(
+        visible = visible,
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
+        enter = expandVertically(tween(motion.standardMs, easing = motion.enterEasing)) +
+            fadeIn(tween(motion.quickMs, easing = motion.enterEasing)),
+        exit = shrinkVertically(tween(motion.standardMs, easing = motion.enterEasing)) +
+            fadeOut(tween(motion.quickMs, easing = motion.enterEasing)),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // 自带与下一区块（热搜）的间距：退场时随本区一起收起，下方内容不会被瞬间顶上去
+                .padding(bottom = Theme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
         ) {
-            Text(
-                text = "搜索历史",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            // 清空是纯图标动作：无背景、无波纹（按钮规则的 Plain 形态）；
-            // 确认弹窗与批量尘化交给删除 Pro 组件
-            IconButton(
-                contentDescription = "清空搜索历史",
-                onClick = {
-                    delete.requestBatch(
-                        ids = history,
-                        title = "确定清空全部搜索历史吗？",
-                        confirmText = "清空",
-                        onDeleted = onClear,
-                    )
-                },
-                style = IconButtonStyle.Plain,
-            ) {
-                MikomiIcon(
-                    source = IconSource.Delete,
-                    contentDescription = null,
-                    size = IconSize.Medium,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (expanded) {
-            // 展开态：铺全量标签，最后多一格是收起圆钮（chevron-up，取代原来的 +x），点它收回收起态
-            TagFlowLayout(
-                itemCount = history.size + 1,
-                maxLines = Int.MAX_VALUE,
-                horizontalSpacing = Theme.spacing.sm,
-                verticalSpacing = Theme.spacing.sm,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            ) { index ->
-                if (index < history.size) {
-                    itemContent(index)
-                } else {
-                    CollapseTag(onClick = { expanded = false })
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "搜索历史",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                // 清空是纯图标动作：无背景、无波纹（按钮规则的 Plain 形态）；
+                // 确认弹窗与批量尘化交给删除 Pro 组件
+                IconButton(
+                    contentDescription = "清空搜索历史",
+                    onClick = {
+                        delete.requestBatch(
+                            ids = history,
+                            title = "确定清空全部搜索历史吗？",
+                            confirmText = "清空",
+                            onDeleted = onClear,
+                        )
+                    },
+                    style = IconButtonStyle.Plain,
+                ) {
+                    MikomiIcon(
+                        source = IconSource.Delete,
+                        contentDescription = null,
+                        size = IconSize.Medium,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-        } else {
-            TagFlowLayout(
-                itemCount = history.size,
-                maxLines = HistoryMaxLines,
-                horizontalSpacing = Theme.spacing.sm,
-                verticalSpacing = Theme.spacing.sm,
-                modifier = Modifier.fillMaxWidth(),
-                overflow = { hiddenCount ->
-                    OverflowTag(
-                        hiddenCount = hiddenCount,
-                        onClick = { expanded = true },
-                    )
-                },
-                itemContent = itemContent,
-            )
+
+            if (expanded) {
+                // 展开态：铺全量标签，最后多一格是收起圆钮（chevron-up，取代原来的 +x），点它收回收起态
+                TagFlowLayout(
+                    itemCount = history.size + 1,
+                    maxLines = Int.MAX_VALUE,
+                    horizontalSpacing = Theme.spacing.sm,
+                    verticalSpacing = Theme.spacing.sm,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { index ->
+                    if (index < history.size) {
+                        itemContent(index)
+                    } else {
+                        CollapseTag(onClick = { expanded = false })
+                    }
+                }
+            } else {
+                TagFlowLayout(
+                    itemCount = history.size,
+                    maxLines = HistoryMaxLines,
+                    horizontalSpacing = Theme.spacing.sm,
+                    verticalSpacing = Theme.spacing.sm,
+                    modifier = Modifier.fillMaxWidth(),
+                    overflow = { hiddenCount ->
+                        OverflowTag(
+                            hiddenCount = hiddenCount,
+                            onClick = { expanded = true },
+                        )
+                    },
+                    itemContent = itemContent,
+                )
+            }
         }
     }
 

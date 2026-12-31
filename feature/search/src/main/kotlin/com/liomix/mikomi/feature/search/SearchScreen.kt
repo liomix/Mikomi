@@ -2,7 +2,6 @@ package com.liomix.mikomi.feature.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -158,7 +157,6 @@ fun SearchScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .pullStretch(),
-                                verticalArrangement = Arrangement.spacedBy(Theme.spacing.xl),
                                 contentPadding = PaddingValues(
                                     start = Theme.spacing.lg,
                                     top = barHeight + Theme.spacing.md,

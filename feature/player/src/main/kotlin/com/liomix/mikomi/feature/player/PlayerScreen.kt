@@ -42,7 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liomix.mikomi.core.component.BottomSheet
+import com.liomix.mikomi.core.component.SideSheet
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.ImmersiveSystemBar
 import com.liomix.mikomi.core.component.LandscapeOrientation
@@ -156,6 +156,24 @@ fun PlayerScreen(
     }
     val canPreviousEpisode = state.episodes.any { it.number == state.currentEpisodeNumber - 1 }
     val canNextEpisode = state.episodes.any { it.number == state.currentEpisodeNumber + 1 }
+    // 全屏选集侧栏：按当前排序找当前集，打开时直接定位到它附近（上方留一行）
+    val sortedEpisodes = remember(state.episodes, state.order) {
+        if (state.order == EpisodeOrder.Ascending) {
+            state.episodes.sortedBy { it.number }
+        } else {
+            state.episodes.sortedByDescending { it.number }
+        }
+    }
+    val fullscreenGridStartIndex = remember(sortedEpisodes, state.selectedEpisodeId, state.currentEpisodeNumber) {
+        val selectedIndex = sortedEpisodes.indexOfFirst { it.id == state.selectedEpisodeId }
+            .takeIf { it >= 0 }
+            ?: sortedEpisodes.indexOfFirst { it.number == state.currentEpisodeNumber }
+        if (selectedIndex < 0) 0 else (selectedIndex - 3).coerceAtLeast(0)
+    }
+    // 每次打开都重建滚动状态：初始位置直接落在当前集，不先显示第 1 集再跳
+    val fullscreenEpisodeGridState = key(isFullscreen && episodesSheetVisible) {
+        rememberLazyGridState(initialFirstVisibleItemIndex = fullscreenGridStartIndex)
+    }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     Box(
@@ -244,9 +262,7 @@ fun PlayerScreen(
             },
             // 全屏右上角设置：当前承载换源 / 换线路（复用同一个选择抽屉）
             onSettingsClick = viewModel::onSourceClick,
-            onToggleScale = {
-                videoScale = if (videoScale == VideoScale.Fit) VideoScale.Crop else VideoScale.Fit
-            },
+            onScaleChange = { videoScale = it },
             onEpisodesClick = { episodesSheetVisible = true },
             isResolving = state.phase.isResolving,
             resolvingText = state.phase.resolvingText ?: "正在解析...",
@@ -317,8 +333,8 @@ fun PlayerScreen(
             )
         }
 
-        // 全屏选集抽屉：复用剧集网格，选完留在全屏继续播
-        BottomSheet(
+        // 全屏选集侧栏：复用剧集网格，从右侧滑出，选完留在全屏继续播
+        SideSheet(
             visible = isFullscreen && episodesSheetVisible,
             onDismissRequest = { episodesSheetVisible = false },
             contentPadding = PaddingValues(top = Theme.spacing.sm, bottom = Theme.spacing.lg),
@@ -339,6 +355,7 @@ fun PlayerScreen(
                     episodesSheetVisible = false
                     viewModel.onEpisodeClick(episode)
                 },
+                gridState = fullscreenEpisodeGridState,
                 errorText = state.episodesError,
                 onRetry = {
                     episodesSheetVisible = false

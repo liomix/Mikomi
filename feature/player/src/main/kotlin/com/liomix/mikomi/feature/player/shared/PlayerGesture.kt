@@ -8,12 +8,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.Window
 import android.view.WindowManager
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -54,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
+import com.liomix.mikomi.core.component.Popup
 import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.component.ProgressBar
 import com.liomix.mikomi.core.component.ProgressBarDefaults
@@ -398,29 +393,22 @@ internal fun PlayerGestureFeedback(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Theme.spacing.sm),
         ) {
-            AnimatedVisibility(
-                visible = state.speedBoostActive,
-                enter = fadeIn(tween(Theme.motion.quickMs)) + scaleIn(tween(Theme.motion.quickMs), initialScale = 0.9f),
-                exit = fadeOut(tween(Theme.motion.quickMs)) + scaleOut(tween(Theme.motion.quickMs), targetScale = 0.9f),
-            ) {
-                SpeedBoostPopup()
-            }
+            SpeedBoostPopup(visible = state.speedBoostActive)
             val adjust = state.adjustFeedback
-            AnimatedVisibility(
-                visible = adjust != null,
-                enter = fadeIn(tween(Theme.motion.quickMs)) + scaleIn(tween(Theme.motion.quickMs), initialScale = 0.9f),
-                exit = fadeOut(tween(Theme.motion.quickMs)) + scaleOut(tween(Theme.motion.quickMs), targetScale = 0.9f),
-            ) {
-                // 退出动画期间保持最后一帧内容，不闪空
-                var lastAdjust by remember { mutableStateOf<AdjustFeedback?>(null) }
-                SideEffect { if (adjust != null) lastAdjust = adjust }
-                lastAdjust?.let { AdjustPopup(it) }
-            }
+            // 退出动画期间保持最后一帧内容，不闪空
+            var lastAdjust by remember { mutableStateOf<AdjustFeedback?>(null) }
+            SideEffect { if (adjust != null) lastAdjust = adjust }
+            AdjustPopup(visible = adjust != null, feedback = lastAdjust)
         }
-        state.seekPreview?.let { preview ->
+        val preview = state.seekPreview
+        var lastPreview by remember { mutableStateOf<SeekPreview?>(null) }
+        SideEffect { if (preview != null) lastPreview = preview }
+        val shownPreview = preview ?: lastPreview
+        if (shownPreview != null) {
             SeekPreviewPopup(
-                targetMs = preview.targetMs,
-                durationMs = preview.durationMs,
+                visible = preview != null,
+                targetMs = shownPreview.targetMs,
+                durationMs = shownPreview.durationMs,
                 compact = !fullPreview,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -430,26 +418,31 @@ internal fun PlayerGestureFeedback(
 
 /** 长按倍速提示：黑玻璃底 + player_speed 动画图标 + 文案 */
 @Composable
-private fun SpeedBoostPopup(modifier: Modifier = Modifier) {
-    MediaGlassPopup(modifier = modifier, shape = MaterialTheme.shapes.large) {
-        Row(
-            modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LottieIcon(
-                resId = ComponentR.raw.player_speed,
-                contentDescription = null,
-                size = GestureIconSize,
-                tint = null,
-                playback = LottiePlayback.Play(),
-            )
-            Spacer(Modifier.width(Theme.spacing.sm))
-            Text(
-                text = "2x 倍速",
-                style = MaterialTheme.typography.labelLarge,
-                color = MediaContent,
-                maxLines = 1,
-            )
+private fun SpeedBoostPopup(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Popup(visible = visible, modifier = modifier) {
+        MediaGlassPopup(shape = MaterialTheme.shapes.large) {
+            Row(
+                modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LottieIcon(
+                    resId = ComponentR.raw.player_speed,
+                    contentDescription = null,
+                    size = GestureIconSize,
+                    tint = null,
+                    playback = LottiePlayback.Play(),
+                )
+                Spacer(Modifier.width(Theme.spacing.sm))
+                Text(
+                    text = "2x 倍速",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MediaContent,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -457,11 +450,14 @@ private fun SpeedBoostPopup(modifier: Modifier = Modifier) {
 /** 亮度 / 音量调节提示：黑玻璃底 + 动画图标 + 横向进度条 */
 @Composable
 private fun AdjustPopup(
-    feedback: AdjustFeedback,
+    visible: Boolean,
+    feedback: AdjustFeedback?,
     modifier: Modifier = Modifier,
 ) {
-    MediaGlassPopup(modifier = modifier, shape = MaterialTheme.shapes.large) {
-        Row(
+    if (feedback == null) return
+    Popup(visible = visible, modifier = modifier) {
+        MediaGlassPopup(shape = MaterialTheme.shapes.large) {
+            Row(
             modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -489,12 +485,13 @@ private fun AdjustPopup(
                 )
             }
             Spacer(Modifier.width(Theme.spacing.sm))
-            ProgressBar(
-                progress = feedback.level,
-                style = ProgressBarStyle.Overlay,
-                height = ProgressBarDefaults.ThinHeight,
-                width = AdjustBarWidth,
-            )
+                ProgressBar(
+                    progress = feedback.level,
+                    style = ProgressBarStyle.Overlay,
+                    height = ProgressBarDefaults.ThinHeight,
+                    width = AdjustBarWidth,
+                )
+            }
         }
     }
 }
@@ -508,48 +505,50 @@ internal fun SeekPreviewPopup(
     targetMs: Long,
     durationMs: Long,
     compact: Boolean,
+    visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val targetSeconds = targetMs / 1_000L
     val durationSeconds = durationMs / 1_000L
     val timeLabel = "${formatTime(targetSeconds)} / ${formatTime(durationSeconds)}"
     if (compact) {
-        MediaGlassPopup(modifier = modifier, shape = MaterialTheme.shapes.medium) {
-            Text(
-                text = timeLabel,
-                modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.xs),
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MediaContent,
-                maxLines = 1,
-                softWrap = false,
-            )
+        Popup(visible = visible, modifier = modifier) {
+            MediaGlassPopup(shape = MaterialTheme.shapes.medium) {
+                Text(
+                    text = timeLabel,
+                    modifier = Modifier.padding(horizontal = Theme.spacing.md, vertical = Theme.spacing.xs),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MediaContent,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     } else {
-        Column(
-            modifier = modifier,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            MediaGlassPopup(shape = MaterialTheme.shapes.large) {
-                Box(
-                    modifier = Modifier.size(width = 168.dp, height = 94.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = formatTime(targetSeconds),
-                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MediaContent,
-                    )
+        Popup(visible = visible, modifier = modifier) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                MediaGlassPopup(shape = MaterialTheme.shapes.large) {
+                    Box(
+                        modifier = Modifier.size(width = 168.dp, height = 94.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = formatTime(targetSeconds),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MediaContent,
+                        )
+                    }
                 }
+                Spacer(Modifier.height(Theme.spacing.xs))
+                Text(
+                    text = timeLabel,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MediaContent,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
-            Spacer(Modifier.height(Theme.spacing.xs))
-            Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MediaContent,
-                maxLines = 1,
-                softWrap = false,
-            )
         }
     }
 }
@@ -557,7 +556,6 @@ internal fun SeekPreviewPopup(
 /** 画面手势弹窗统一形态：黑色模拟毛玻璃底 + 白字 */
 @Composable
 private fun MediaGlassPopup(
-    modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -568,7 +566,6 @@ private fun MediaGlassPopup(
         border = false,
         color = { Color.Black },
         alpha = { 0.72f },
-        modifier = modifier,
         content = content,
     )
 }

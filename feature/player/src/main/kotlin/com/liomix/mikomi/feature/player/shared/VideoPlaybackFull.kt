@@ -42,6 +42,16 @@ import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.MediaTitleStyle
 import com.liomix.mikomi.core.theme.Theme
 
+/** 填充档位菜单项：自上而下即自动 / 剪裁填充 / 拉伸填充 */
+private val ScaleOptions = VideoScale.entries
+
+/** 填充档位的菜单文案：按用户可读的填充效果命名，不暴露内部枚举名 */
+private fun VideoScale.label(): String = when (this) {
+    VideoScale.Fit -> "自动"
+    VideoScale.Crop -> "剪裁填充"
+    VideoScale.Stretch -> "拉伸填充"
+}
+
 /** 倍速菜单档位：一个连续可选的常用档，当前档在菜单里高亮主题色 */
 private val SpeedOptions = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
 
@@ -63,7 +73,7 @@ private val FullscreenControlHeight = 36.dp
  * 交互规则：
  * - 播放中 3 秒无操作自动隐藏；点画面空白处切换显隐；暂停时自动露出（与行内一致）；
  * - 锁定后所有控件隐藏且不响应误触，点画面只唤出解锁胶囊，点它解锁并恢复控件；
- * - 画面尺寸（铺满 / 裁切）由外部持有，本层只发切换意图；倍速直接改 [PlaybackController]。
+ * - 画面填充方式由外部持有，本层只发切换意图；倍速直接改 [PlaybackController]。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,7 +98,7 @@ internal fun VideoPlaybackFull(
     onNextEpisode: () -> Unit,
     onDanmakuToggle: () -> Unit,
     onDanmakuSettingsClick: () -> Unit,
-    onToggleScale: () -> Unit,
+    onScaleChange: (VideoScale) -> Unit,
     onEpisodesClick: () -> Unit,
     onExitFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -172,7 +182,7 @@ internal fun VideoPlaybackFull(
                 onNextEpisode = onNextEpisode,
                 onDanmakuToggle = onDanmakuToggle,
                 onDanmakuSettingsClick = onDanmakuSettingsClick,
-                onToggleScale = onToggleScale,
+                onScaleChange = onScaleChange,
                 onEpisodesClick = onEpisodesClick,
                 onExitFullscreen = onExitFullscreen,
                 onInteraction = controls::onInteraction,
@@ -318,7 +328,7 @@ private fun FullscreenBottomBar(
     onNextEpisode: () -> Unit,
     onDanmakuToggle: () -> Unit,
     onDanmakuSettingsClick: () -> Unit,
-    onToggleScale: () -> Unit,
+    onScaleChange: (VideoScale) -> Unit,
     onEpisodesClick: () -> Unit,
     onExitFullscreen: () -> Unit,
     onInteraction: () -> Unit,
@@ -342,10 +352,6 @@ private fun FullscreenBottomBar(
         ?.takeIf { durationMs > 0L }
         ?.let { (it * durationMs).toLong() }
         ?: state.positionMs
-    val scaleDescription = when (scale) {
-        VideoScale.Fit -> "填充画面"
-        VideoScale.Crop, VideoScale.Stretch -> "适应画面"
-    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -445,13 +451,10 @@ private fun FullscreenBottomBar(
                         speed = state.speed,
                         onInteraction = onInteraction,
                     )
-                    FullscreenIconButton(
-                        icon = IconSource.Fill,
-                        contentDescription = scaleDescription,
-                        onClick = {
-                            onInteraction()
-                            onToggleScale()
-                        },
+                    ScaleButton(
+                        scale = scale,
+                        onScaleChange = onScaleChange,
+                        onInteraction = onInteraction,
                     )
                     FullscreenIconButton(
                         icon = IconSource.Episodes,
@@ -475,11 +478,21 @@ private fun FullscreenBottomBar(
     }
 }
 
-/** 倍速按钮：图标 + 下拉菜单选档，当前倍速在菜单里用主题色标出 */
+/**
+ * 底栏的「图标 + 下拉菜单」按钮：点图标展开选项，当前项用主题色标出；选中后回调并收起。
+ *
+ * 倍速与填充共用同一套菜单交互，差异只在图标、选项集与文案。
+ *
+ * @param options 菜单自上而下的选项顺序，由调用方决定
+ */
 @Composable
-private fun SpeedButton(
-    controller: PlaybackController,
-    speed: Float,
+private fun <T> OverlayMenuButton(
+    icon: ImageVector,
+    contentDescription: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -487,8 +500,8 @@ private fun SpeedButton(
     val primary = MaterialTheme.colorScheme.primary
     Box(modifier = modifier) {
         FullscreenIconButton(
-            icon = IconSource.Speed,
-            contentDescription = "倍速，当前 ${formatSpeed(speed)}",
+            icon = icon,
+            contentDescription = contentDescription,
             onClick = {
                 onInteraction()
                 expanded = true
@@ -498,18 +511,18 @@ private fun SpeedButton(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            SpeedOptions.forEach { option ->
-                val selected = option == speed
+            options.forEach { option ->
+                val isSelected = option == selected
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = formatSpeed(option),
-                            color = if (selected) primary else Color.Unspecified,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            text = label(option),
+                            color = if (isSelected) primary else Color.Unspecified,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     },
                     onClick = {
-                        controller.setSpeed(option)
+                        onSelect(option)
                         expanded = false
                         onInteraction()
                     },
@@ -517,6 +530,47 @@ private fun SpeedButton(
             }
         }
     }
+}
+
+/** 倍速按钮：图标 + 下拉菜单选档，当前倍速在菜单里用主题色标出 */
+@Composable
+private fun SpeedButton(
+    controller: PlaybackController,
+    speed: Float,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverlayMenuButton(
+        icon = IconSource.Speed,
+        contentDescription = "倍速，当前 ${formatSpeed(speed)}",
+        // 菜单自上而下递减：从下往上读正好是 0.5x → 3x
+        options = SpeedOptions.asReversed(),
+        selected = speed,
+        label = ::formatSpeed,
+        onSelect = controller::setSpeed,
+        onInteraction = onInteraction,
+        modifier = modifier,
+    )
+}
+
+/** 填充按钮：图标 + 下拉菜单选档，当前档位在菜单里用主题色标出 */
+@Composable
+private fun ScaleButton(
+    scale: VideoScale,
+    onScaleChange: (VideoScale) -> Unit,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverlayMenuButton(
+        icon = IconSource.Fill,
+        contentDescription = "填充，当前 ${scale.label()}",
+        options = ScaleOptions,
+        selected = scale,
+        label = VideoScale::label,
+        onSelect = onScaleChange,
+        onInteraction = onInteraction,
+        modifier = modifier,
+    )
 }
 
 /** `1.0` → `1x`、`0.75` → `0.75x`：整倍速不带多余小数，档位文字更短 */

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,7 @@ import kotlinx.coroutines.flow.map
  * @param onDanmakuSettingsClick 全屏弹幕设置
  * @param onScreenshotClick 全屏截屏
  * @param onSettingsClick 全屏右上角设置
- * @param onToggleScale 全屏填充画面切换
+ * @param onScaleChange 全屏填充方式切换
  * @param onEpisodesClick 全屏选集
  * @param isResolving 正在解析播放地址：画面区进入黑底状态层并显示「正在解析...」
  * @param surfaceVisible 画面本体是否可见：页面退场 / 切后台时由页面置 false，把原生 Surface 立刻收起
@@ -100,7 +101,7 @@ fun VideoPlayback(
     onDanmakuSettingsClick: () -> Unit,
     onScreenshotClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onToggleScale: () -> Unit,
+    onScaleChange: (VideoScale) -> Unit,
     onEpisodesClick: () -> Unit,
     isResolving: Boolean = false,
     resolvingText: String = "正在解析...",
@@ -217,7 +218,7 @@ fun VideoPlayback(
                 onNextEpisode = onNextEpisode,
                 onDanmakuToggle = onDanmakuToggle,
                 onDanmakuSettingsClick = onDanmakuSettingsClick,
-                onToggleScale = onToggleScale,
+                onScaleChange = onScaleChange,
                 onEpisodesClick = onEpisodesClick,
                 onExitFullscreen = onToggleFullscreen,
             )
@@ -396,16 +397,21 @@ private fun InlineBottomBar(
         ?.takeIf { durationMs > 0L }
         ?.let { (it * durationMs).toLong() }
         ?: state.positionMs
+    // 松手后保留最后一帧时间，让预览胶囊的退场动画不闪空
+    var lastPreviewMs by remember { mutableStateOf<Long?>(null) }
+    SideEffect { if (scrubState.isScrubbing) lastPreviewMs = shownPositionMs }
+    val previewMs = if (scrubState.isScrubbing) shownPositionMs else lastPreviewMs
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (scrubState.isScrubbing) {
+        if (previewMs != null) {
             SeekPreviewPopup(
-                targetMs = shownPositionMs,
+                targetMs = previewMs,
                 durationMs = state.durationMs,
                 compact = true,
+                visible = scrubState.isScrubbing,
                 modifier = Modifier.padding(bottom = Theme.spacing.xs),
             )
         }

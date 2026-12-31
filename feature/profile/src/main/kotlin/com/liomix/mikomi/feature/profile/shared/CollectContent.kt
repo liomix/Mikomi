@@ -33,6 +33,7 @@ import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.animateItemMotion
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.GridLayout
 import com.liomix.mikomi.core.model.Anime
@@ -134,7 +135,7 @@ internal fun CollectContent(
                         DeleteTarget(
                             state = delete,
                             id = anime.id,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = animateItemMotion().fillMaxWidth(),
                         ) {
                             AnimeCard(
                                 anime = anime,

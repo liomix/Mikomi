@@ -16,13 +16,14 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 /**
- * 弹幕站（弹弹play 开放弹幕网络）的网络装配：只负责 [DanDanPlayApi]。
+ * 弹幕站的网络装配：弹弹play 开放弹幕网络（[DanDanPlayApi]）。
  *
- * 弹幕站要求请求带可识别的 User-Agent；配置了应用凭证时再追加
+ * 弹弹play 要求请求带可识别的 User-Agent；配置了应用凭证时再追加
  * `X-AppId` / `X-Timestamp` / `X-Signature` 签名头，签名按每次请求现算时间戳，
  * 保证重试或长时间停留后签名不过期。凭证经 Gradle 属性
  * `MIKOMI_DANDANPLAY_APP_ID` / `MIKOMI_DANDANPLAY_APP_SECRET` 注入，未配置时匿名调用。
- * 复用 [NetworkBaseModule] 的共享 OkHttpClient / Json，不污染其他数据源。
+ *
+ * 弹幕站从共享 [OkHttpClient] 派生独立客户端，不污染其他数据源。
  */
 @Module
 @InstallIn(SingletonComponent::class)

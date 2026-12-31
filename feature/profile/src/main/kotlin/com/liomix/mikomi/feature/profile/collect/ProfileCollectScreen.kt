@@ -45,6 +45,7 @@ import com.liomix.mikomi.core.component.icon.MikomiIcon
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.DeleteDialog
 import com.liomix.mikomi.core.componentpro.DeleteTarget
+import com.liomix.mikomi.core.componentpro.animateItemMotion
 import com.liomix.mikomi.core.componentpro.rememberDeleteState
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.layout.GridLayout
@@ -198,7 +199,7 @@ fun ProfileCollectScreen(
                     DeleteTarget(
                         state = delete,
                         id = anime.id,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = animateItemMotion().fillMaxWidth(),
                     ) {
                         CollectCell(
                             anime = anime,

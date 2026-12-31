@@ -5,6 +5,7 @@ import com.liomix.mikomi.core.common.DataResult
 import com.liomix.mikomi.core.common.ErrorKind
 import com.liomix.mikomi.core.common.map
 import com.liomix.mikomi.core.model.Danmaku
+import com.liomix.mikomi.core.network.BuildConfig
 import com.liomix.mikomi.core.network.danmaku.client.DanDanPlayApi
 import com.liomix.mikomi.core.network.danmaku.dto.MatchRequestDto
 import com.liomix.mikomi.core.network.safeApiCall
@@ -27,7 +28,9 @@ class DanDanPlaySource @Inject constructor(
 
     override val priority: Int = 0
 
-    override val isAvailable: Boolean = true
+    /** 开放平台强制应用认证：没配凭证时直接跳过，省得白发一次注定 403 的请求 */
+    override val isAvailable: Boolean =
+        BuildConfig.DANDANPLAY_APP_ID.isNotBlank() && BuildConfig.DANDANPLAY_APP_SECRET.isNotBlank()
 
     override suspend fun match(query: DanmakuQuery): DataResult<DanmakuMatch?> =
         safeApiCall {

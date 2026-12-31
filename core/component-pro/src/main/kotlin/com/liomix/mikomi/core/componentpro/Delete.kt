@@ -1,18 +1,29 @@
 package com.liomix.mikomi.core.componentpro
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import com.liomix.mikomi.core.component.AlertDialog
 import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.rememberHaptic
 import com.liomix.mikomi.core.theme.HapticToken
+import com.liomix.mikomi.core.theme.Theme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** 一次待确认的删除请求：单条与批量共用同一套弹窗与粉碎流程 */
 internal data class DeleteRequest(
@@ -24,11 +35,12 @@ internal data class DeleteRequest(
 )
 
 /**
- * 删除动作的 Pro 状态控制器：统一「确认弹窗 → 粉碎 → 真正删除」整条生命周期。
+ * 删除动作的 Pro 状态控制器：统一「确认弹窗 → 粉碎 → 收拢占位 → 真正删除」整条生命周期。
  *
  * - 单条删除由 [requestSingle] 触发：先发长按震动，再在触控点上方弹确认框；
  * - 批量删除由 [requestBatch] 触发：多选状态归页面管理，确认框居中弹出；
- * - 确认后只粉碎当前已挂载的 [DeleteTarget]；不可见 / 未挂载的条目直接视为完成，
+ * - 确认后只处理当前已挂载的 [DeleteTarget]（先粉碎成尘，尘粒刚起飞就把占位高度收拢到 0，
+ *   让后面的条目立刻逐帧滑上来）；不可见 / 未挂载的条目直接视为完成，
  *   全部收尾后统一调用 `onDeleted`，不会因为滚出屏幕而卡住删除；
  * - 同一时间只受理一个请求，粉碎进行中重复触发直接忽略。
  *
@@ -60,7 +72,7 @@ class DeleteState internal constructor(
      * @param title 确认框标题（按具体语义写，如「删除」「取消收藏」）
      * @param anchor 长按触控点窗口坐标；默认居中
      * @param confirmText 确认按钮文案
-     * @param onDeleted 粉碎完成（或无需粉碎）后回调：在这里真正删数据 / 清多选 / 弹 Toast
+     * @param onDeleted 粉碎并收拢占位完成（或无需处理）后回调：在这里真正删数据 / 清多选 / 弹 Toast
      */
     fun requestSingle(
         id: String,
@@ -80,7 +92,7 @@ class DeleteState internal constructor(
      * @param ids 待删除条目 id 集合
      * @param title 确认框标题
      * @param confirmText 确认按钮文案
-     * @param onDeleted 全部粉碎完成后回调：在这里真正删数据 / 清多选 / 弹 Toast
+     * @param onDeleted 全部粉碎并收拢占位完成后回调：在这里真正删数据 / 清多选 / 弹 Toast
      */
     fun requestBatch(
         ids: Collection<String>,
@@ -147,10 +159,16 @@ fun rememberDeleteState(): DeleteState {
 }
 
 /**
- * 绑定单个可删除条目的粉碎外壳：外层尺寸由 [content] 决定。
+ * L3 页内组件动效 · 内容增删（删除侧）：绑定单个可删除条目的删除外壳，外层尺寸由 [content] 决定。
+ * 纵向让位由这里负责，网格的换列 / 换行由调用方套上 [animateItemMotion] 补位。
  *
- * 同一个 [id] 在列表中只应出现一个；[Shatter] 只负责视觉粉碎，
- * 数据移除统一由 [DeleteState] 在所有目标完成后回调。
+ * 生命周期：粉碎成尘 → **尘粒刚起飞占位就开始收拢** → 尘埃落定且高度归零后通知 [DeleteState]。
+ * 列表不等尘化播完才让位：尘粒一开始飘，占位高度就用 [Theme.motion.standardMs] 收拢到 0，
+ * 后面的条目立刻滑上来，尘埃继续在让出的空间上方飘散；中间不会出现一块空槽干等。
+ * 收拢后的节点高度为 0 但仍保留内容、不裁剪子节点，粉碎动画不会因让位被提前拆掉；
+ * 同时用触摸拦截防止点进退场中的条目。收拢完高度已归零，之后摘数据那一帧布局没有位移，不会跳。
+ *
+ * 同一个 [id] 在列表中只应出现一个；[Shatter] 只负责视觉粉碎，数据移除统一由 [DeleteState] 在所有目标完成后回调。
  */
 @Composable
 fun DeleteTarget(
@@ -159,17 +177,72 @@ fun DeleteTarget(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val shatter = rememberShatterState()
+    // 按 id 记忆：列表没给 key、位置被别的条目复用时，不能继承上一条已经粉碎 / 收拢过的状态
+    val shatter = remember(id) { ShatterState() }
+    // 占位高度系数：1 = 保持原高，0 = 收拢完毕
+    val collapse = remember(id) { Animatable(1f) }
+    var collapsing by remember(id) { mutableStateOf(false) }
+    // 尘粒是否已经全部消失（抓帧失败时立即为真，直接走收拢）
+    var dustGone by remember(id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val motion = Theme.motion
     DisposableEffect(state, id) {
         state.register(id, shatter)
         onDispose { state.unregister(id, shatter) }
     }
-    Shatter(
-        state = shatter,
-        onShattered = { state.onShattered(id) },
-        modifier = modifier,
-        content = content,
-    )
+    val startCollapse = {
+        if (!collapsing) {
+            collapsing = true
+            scope.launch {
+                collapse.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(
+                        durationMillis = motion.standardMs,
+                        easing = motion.enterEasing,
+                    ),
+                )
+            }
+        }
+    }
+    LaunchedEffect(id) {
+        snapshotFlow { dustGone && collapse.value == 0f }.first { it }
+        state.onShattered(id)
+    }
+    Layout(
+        modifier = modifier.then(
+            if (collapsing) {
+                Modifier.pointerInput(id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            } else {
+                Modifier
+            },
+        ),
+        content = {
+            Shatter(
+                state = shatter,
+                onDustStarted = startCollapse,
+                onShattered = {
+                    dustGone = true
+                    startCollapse()
+                },
+            ) {
+                content()
+            }
+        },
+    ) { measurables, constraints ->
+        // 内容始终按原高测量、贴顶摆放：高度只在报告给父布局时收拢，
+        // 尘粒不会被裁剪或重新约束，下面的条目跟着这个高度逐帧往上滑
+        val placeable = measurables.first().measure(constraints)
+        val height = (placeable.height * collapse.value).roundToInt()
+        layout(placeable.width, height) {
+            placeable.placeRelative(0, 0)
+        }
+    }
 }
 
 /**

@@ -26,17 +26,19 @@ import kotlin.random.Random
  *   横向外推 `19·sign(vx)·(1-effectFraction)` 与纵向 `-65`，寿命按 `1.2·dt·particleFraction` 扣减；
  * - 片元：贴图采样从格左上起、块边长 `gridSize + 1`，透明度按
  *   `clamp(particleTime, 0, .55) / .55` 淡出，为 0 即不可见；
- * - 死亡：`time > longevity + 0.9`（`longevity = 1.5`、`timeScale = 1.15`）。
+ * - 结束：Telegram 用 `time > longevity + 0.9` 判死，但最后一粒尘的透明度早在
+ *   `particleTime` 归零时就没了，后面全是空转；这里改用「全部粒子透明度归零」收尾。
  *
  * 与 Telegram GLES 管线唯一的实现差异在提交方式：这里没有 transform feedback，
  * 改用 `Canvas.drawVertices` + `BitmapShader` 把每个粒子画成一个带原图小块的四边形。
- * 受 Canvas 批绘制与 16 位索引约束，粒子上限收为 [MaxParticles]、单次提交按
- * [MaxBatchParticles] 分批；粒径按 2dp 定（见 [DustCellSizeDp]），让不同尺寸的内容
- * 看起来是同一种尘，而不是小 Tag 碎成上千微粒、大图才成粒。
+ * 受 Canvas 批绘制与 16 位索引约束，粒子上限低于 Telegram 的 3 / 6 / 12 万档，
+ * 并分两档颗粒（见 [ShatterStyle]）：样式1 粗粒 2dp（上限 1.6 万）给大块内容，
+ * 样式2 细粒照参考 `max(0.4dp, 1px)`（上限 3.2 万）给小件，粒数天然低于上限时与参考同样细。
  */
 internal class ShatterParticles(
     bitmap: Bitmap,
     private val density: Float,
+    style: ShatterStyle,
 ) {
     private val width = bitmap.width.toFloat()
     private val height = bitmap.height.toFloat()
@@ -75,14 +77,17 @@ internal class ShatterParticles(
     /** 模拟时间：`time += Δt · timeScale`，单位秒（含时间尺度） */
     private var time = 0f
 
-    /** `time > longevity + .9f` 即整段动画结束 */
-    val isDead: Boolean get() = time > Longevity + DisappearTail
+    /** 全场最久的一粒还剩多少粒子寿命（透明度归零即不可见），每帧在 [prepareFrame] 刷新 */
+    private var maxParticleTime = 0f
+
+    /** 全部尘粒已透明：再推进也画不出一个像素，动画到此收尾 */
+    val isVanished: Boolean get() = maxParticleTime <= 0f
 
     init {
-        // 网格：按统一粒径算目标粒数，再摊成贴近宽高比的网格，差的一格用加行 / 加列补齐
-        val step = DustCellSizeDp * density
+        // 网格：按样式的目标粒径算目标粒数，再摊成贴近宽高比的网格，差的一格用加行 / 加列补齐
+        val step = style.cellSizePx(density)
         val wanted = (width * height / (step * step)).toInt()
-        val initialCount = wanted.coerceIn(MinParticles, MaxParticles)
+        val initialCount = wanted.coerceIn(MinParticles, style.maxParticles)
 
         val aspect = width / height
         var gh = sqrt(initialCount / aspect).roundToInt().coerceAtLeast(1)
@@ -178,7 +183,9 @@ internal class ShatterParticles(
     private fun prepareFrame() {
         val patch = cellSize + 1f
         val half = patch * 0.5f
+        var maxTime = 0f
         for (i in 0 until count) {
+            maxTime = max(maxTime, particleTime[i])
             val left = posX[i] - half
             val top = posY[i] - half
             val right = left + patch
@@ -208,6 +215,7 @@ internal class ShatterParticles(
             val c = i * 6
             for (k in 0 until 6) vertexColors[c + k] = color
         }
+        maxParticleTime = maxTime
     }
 
     /**
@@ -250,24 +258,40 @@ internal class ShatterParticles(
     }
 }
 
+/** 样式1 粗粒的目标粒径（dp）：大块内容用，粒数少、开销低 */
+private const val CoarseCellSizeDp = 2f
+
 /**
- * 目标尘粒边长（dp）：Telegram 原式取 0.4dp 配 12 万粒，这里 Canvas 批绘制预算收到
- * 1.6 万粒，粒径放大到 2dp —— 小 Tag 不会被铺成一两千粒微粒、大图仍自然撞上限，
- * 图与卡片、标签看起来是同一种尘。
+ * 样式1 的粒子上限：每粒占 6 个顶点（位置 + 贴图坐标 + 顶点色）并由 CPU 填缓冲，
+ * 1.6 万粒一帧只提交两次批绘制。
  */
-private const val DustCellSizeDp = 2f
+private const val CoarseMaxParticles = 16_000
+
+/** 样式2 细粒的目标粒径（dp）：照 Telegram-New `ThanosEffect` 的 `max(0.4dp, 1px)` */
+private const val FineCellSizeDp = 0.4f
+
+/**
+ * 样式2 的粒子上限：小件面积小，粒数天然低于上限、颗粒与参考一样细；
+ * 卡片这类中等面积撞上限时按 `面积 / 上限` 摊成约 1dp 的格距，仍比样式1 细一倍。
+ * 4 批提交（上限 / [MaxBatchParticles]），比样式1 多一倍 CPU 量，只在小件 / 卡片上用。
+ */
+private const val FineMaxParticles = 32_000
 
 /** 再小的内容也至少有几粒可散，不至于网格退化为一两格 */
 private const val MinParticles = 10
 
-/**
- * 一个 Canvas 上要铺的粒子上限。
- *
- * Telegram 走 GPU transform feedback 点精灵，按设备性能档给 3 / 6 / 12 万粒；
- * 这里每粒要占 6 个顶点（位置 + 贴图坐标 + 顶点色）并由 CPU 填缓冲，
- * 收到 1.6 万粒：头图上单粒约 7.6px，尘化观感仍是细沙，但一帧只提交两次批绘制。
- */
-private const val MaxParticles = 16_000
+/** 当前样式的目标粒径（px）：样式1 直接按 dp 换算；样式2 照参考下限取 1px */
+private fun ShatterStyle.cellSizePx(density: Float): Float = when (this) {
+    ShatterStyle.Coarse -> CoarseCellSizeDp * density
+    ShatterStyle.Fine -> max(FineCellSizeDp * density, 1f)
+}
+
+/** 当前样式一屏最多铺多少粒 */
+private val ShatterStyle.maxParticles: Int
+    get() = when (this) {
+        ShatterStyle.Coarse -> CoarseMaxParticles
+        ShatterStyle.Fine -> FineMaxParticles
+    }
 
 /**
  * 单次 drawVertices 的粒子上限：移动端 GPU 只保证 16 位索引（65535 个顶点），
@@ -277,10 +301,6 @@ private const val MaxBatchParticles = 8_000
 
 /** 时间尺度：`timeScale = 1.15f`（Animation 字段默认值） */
 private const val TimeScale = 1.15f
-
-/** 寿命：`longevity = 1.5f`，死亡判定 `time > longevity + 0.9f` */
-private const val Longevity = 1.5f
-private const val DisappearTail = 0.9f
 
 /** 尘化前沿扫过速度系数：`uvOffset = .6f`（非图片编辑器） */
 private const val UvOffset = 0.6f

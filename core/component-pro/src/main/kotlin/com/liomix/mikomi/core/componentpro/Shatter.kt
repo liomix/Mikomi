@@ -35,7 +35,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  * 向外横推、整体上飘、寿命渐隐，最后换回原 View 由列表移除。
  *
  * 这里只负责「拍什么、什么时候拍、什么时候摘」；粒子公式与批绘制在
- * [ShatterParticles] 里，引擎只吃一张位图 + 密度，不认识被碎的是什么。
+ * [ShatterParticles] 里，引擎只吃一张位图、密度与 [ShatterStyle]，不认识被碎的是什么。
+ * 颗粒两档：默认 [ShatterStyle.Fine]（样式2，照 Telegram-New 的 0.4dp 细粒，给卡片 / 标签这类小件）；
+ * 整屏大图（轮播默认图）显式传 [ShatterStyle.Coarse]（样式1，2dp 粗粒，控制开销）。
  *
  * ## 内容契约（Tag / 卡片 / 图片都走同一个入口，不按类型分叉）
  * - 快照是 [content] 自身的自绘像素（`GraphicsLayer.toImageBitmap`）：图片、文字、圆角、
@@ -62,19 +64,25 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
  *
  * @param state 粉碎控制器：由 [rememberShatterState] 创建
  * @param onShattered 尘化播完（或抓帧失败直接收尾）后回调；调用方在此移除 / 替换这一层
+ * @param onDustStarted 抓帧完成、尘粒开始播放时回调一次；宿主可此刻先收拢占位，让列表立刻让位，
+ *   尘粒继续飘在已经让出的空间上方，不用等尘埃落定再动列表
  * @param modifier 外层修饰符；范围的尺寸由 [content] 决定
+ * @param style 颗粒样式：默认 [ShatterStyle.Fine]（样式2 细粒），大块内容用 [ShatterStyle.Coarse]（样式1 粗粒）
  * @param content 会被粉碎的内容（任意 Compose 自绘内容）
  */
 @Composable
 fun Shatter(
     state: ShatterState,
     onShattered: () -> Unit,
+    onDustStarted: () -> Unit = {},
     modifier: Modifier = Modifier,
+    style: ShatterStyle = ShatterStyle.Fine,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current.density
     val layer = rememberGraphicsLayer()
     val latestOnShattered by rememberUpdatedState(onShattered)
+    val latestOnDustStarted by rememberUpdatedState(onDustStarted)
     // 抓帧阶段：本帧把内容录进 layer（与日夜切换抓帧同一套做法）
     var capturing by remember { mutableStateOf(false) }
     // 尘化阶段：非空即正在播放；粒子状态本体只在帧循环里被修改
@@ -104,12 +112,13 @@ fun Shatter(
                 return@LaunchedEffect
             }
 
-            val particles = ShatterParticles(snapshot.toSoftwareBitmap(), density)
+            val particles = ShatterParticles(snapshot.toSoftwareBitmap(), density, style)
             effect = particles
             // 复位帧（time = 0）：先把原图碎片原样铺一帧，下一帧才开始推进
             frame++
+            latestOnDustStarted()
             var lastFrameNanos = 0L
-            while (!particles.isDead) {
+            while (!particles.isVanished) {
                 val now = withFrameNanos { it }
                 if (lastFrameNanos != 0L) {
                     particles.advance((now - lastFrameNanos) / 1_000_000_000f)
@@ -167,6 +176,22 @@ fun Shatter(
             }
         }
     }
+}
+
+/**
+ * 尘化颗粒样式：两档，按被碎内容的大小在调用处显式选，不在运行时按尺寸猜。
+ *
+ * - [Coarse]（样式1 粗粒）：2dp 一格、上限 1.6 万粒；给轮播默认图这类大面积内容，控制 CPU 批绘制开销；
+ * - [Fine]（样式2 细粒）：照 Telegram-New `ThanosEffect` 的 0.4dp 一格（最小 1px）、上限 3.2 万粒；
+ *   给卡片、标签这类小件 —— 面积小，粒数天然落进上限内，颗粒与参考一样细；面积超过上限时
+ *   仍按公式以 `面积 / 上限` 摊大格距，不会超预算。
+ */
+enum class ShatterStyle {
+    /** 样式1：2dp 粗粒，大块内容用 */
+    Coarse,
+
+    /** 样式2：0.4dp 细粒（最小 1px），小件默认用 */
+    Fine,
 }
 
 /**

@@ -44,6 +44,7 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.Shatter
+import com.liomix.mikomi.core.componentpro.ShatterStyle
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
 import com.liomix.mikomi.core.componentpro.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.rememberShatterState
@@ -244,6 +245,8 @@ fun HomeCarousel(
                 Shatter(
                     state = shatterState,
                     onShattered = { revealed = true },
+                    // 整页默认图面积最大：用样式1粗粒，避免细粒撞粒子上限白白多算一倍粒子
+                    style = ShatterStyle.Coarse,
                     // 默认图与粒子层继承同一条底边渐隐（原先整叠统一擦，现按可见层各自擦）
                     modifier = Modifier
                         .matchParentSize()

@@ -48,14 +48,21 @@ data class EnterRhythm(
  * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
  *   页面内首次就绪的列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，**只做入场、只播一次**，
  *   不做退场；默认等 L1 落定，详情用 `EnterStart.WithPageTransition` 与共享封面转场同窗（`detailCoverEnterMs`）。
- * - **L3 页内标签切换**（`core:component-pro` 的 `TabPager`）：同一页里标签切换的**双向连续运动** ——
- *   内容区跟随指示器连续位置做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，
- *   不另开时钟、不重播 L2。
+ * - **L3 页内组件动效**（`core:component-pro`）：只收**两类**由组件自身状态触发、可反复、
+ *   且跨页共用同一套语义的局部过渡 ——
+ *   - **分页切换**（`TabPager`）：同一页里标签切换的**双向连续运动** —— 内容区跟随指示器连续位置
+ *     做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，不另开时钟、不重播 L2；
+ *   - **内容增删**（`DeleteTarget` / `DeleteState` + `animateItemMotion`）：删除条目时先粉碎成尘，
+ *     尘粒一起飞就把占位高度按 `standardMs` 收拢到 0，其余条目立刻补位滑上来（网格换列 / 换行由
+ *     `animateItemMotion` 的 placement 补上，fadeOut 取 `quickMs`）；高度归零且尘粒落定后才摘数据。
  * - **共享元素转场**（`core:component-pro` 的 `SharedElementLayout` / `SharedElementHost`）：
  *   跨页共享元素连续变形；按共享元素族声明配对（海报网格族、搜索胶囊族、宽幅封面源），
  *   整块共享走 `sharedElement`、边界共享走 `sharedBounds`；进详情展开用 `detailCoverEnterMs`，
  *   返回与同层联动用 `standardMs`；命中配对时 L1 页面本体只做 SharedElement 淡化。
- * - 控件显隐与微反馈（组件自身）：`quickMs` / `standardMs`；日夜擦除（独立特效）：`revealMs` / `revealEasing`。
+ * - **其余页内动效不立层，在各自组件内实现**：浮层显隐（`AlertDialog` / `BottomSheet` / `SideSheet` /
+ *   `Popup` / `Toast`）、展开收起、滚动联动、跟手吸附、控件微反馈（开关 / 按下 / 选中）各归组件；
+ *   专属特效（`Shatter` 尘化、日夜擦除 `revealMs` / `revealEasing`）同样各自持有。它们只复用这里的
+ *   `quickMs` / `standardMs` 令牌，不进 L3、不加层级。
  * 原则：同一时刻只做一次主入场；跨页与组件内时长曲线都从这里取值，新场景第二次出现再提炼令牌。
  */
 @Immutable

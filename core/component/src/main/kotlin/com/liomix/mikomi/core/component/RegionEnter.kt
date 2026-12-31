@@ -24,7 +24,8 @@ import com.liomix.mikomi.core.theme.Theme
  * 页面转场（L1）进行中由 `app` 导航层提供 `false`，区域入场会等它变 `true` 再开始 ——
  * 「同一时刻只做一次主入场」：页面级转场和页内区域入场不叠在一起播。
  * 没有导航宿主（预览、独立复用）时默认 `true`，直接按首帧就绪起播。
- * 页内标签切换（L3，见 `TabPager`）不走这里：它只做内容区方向轻移，不重播区域入场。
+ * 页内组件动效（L3：`TabPager` 的分页切换、`DeleteTarget` 的内容增删）不走这里：
+ * 前者只做内容区方向轻移，后者只收拢占位，都不重播区域入场。
  */
 val LocalPageTransitionSettled = staticCompositionLocalOf { true }
 
@@ -41,7 +42,8 @@ enum class EnterStart {
  * L2 区域入场：**只做入场，不做退场**。
  *
  * [ready] 从 `false` 变 `true`（本屏主内容首次就绪）时，整组内容按错峰顺序揭示一次；
- * 列表增删、刷新、排序、切 tab、返回重进都不重播；内容退场交给 L1 页面转场或 L3 标签切换承载，
+ * 列表增删、刷新、排序、切 tab、返回重进都不重播；内容退场交给 L1 页面转场或 L3
+ * （分页切换 / 删除收拢补位）承载，
  * 不会为了播退场拖住数据移除或留下幽灵节点。
  *
  * - 只播一次：`rememberSaveable` 记住已播过，分页追加、下拉刷新、返回、配置恢复都不重播；

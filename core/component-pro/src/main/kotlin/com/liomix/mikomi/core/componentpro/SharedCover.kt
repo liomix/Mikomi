@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.model.Anime
@@ -27,7 +30,9 @@ import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.resolvedCoverUrl
 import com.liomix.mikomi.core.model.sharedElementKey
+import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.core.theme.Theme
+import kotlin.math.roundToInt
 
 /**
  * 共享封面两端配对的 key：只认入口发给「具体条目」的归属 [sharedElementKey]，不按番剧 id 猜。
@@ -58,13 +63,32 @@ fun Modifier.sharedTitleElement(sharedElementKey: String?): Modifier {
 }
 
 /**
+ * 宽幅入口（轮播 / 热搜）的标题共享边界：与同入口的宽幅封面同一条距离自适应节奏。
+ * 热搜有多张卡片、各卡片离详情落点远近不同，节奏由起终点几何决定，不按入口或卡片位置写死。
+ */
+@Composable
+fun Modifier.sharedWideTitleElement(sharedElementKey: String?): Modifier {
+    if (sharedElementKey == null) return this
+    val (enter, exit) = rememberSharedBoundsFade()
+    return sharedBoundsNode(
+        key = sharedTitleKey(sharedElementKey),
+        shape = RectangleShape,
+        boundsTransform = rememberDistanceBoundsTransform(),
+        enter = enter,
+        exit = exit,
+    )
+}
+
+/**
  * 封面的共享元素转场注册口：入口端与详情端都调它，只声明「这个入口的这张封面是什么形态」，
  * 具体怎么变由这里按几何统一定：
  *
  * - [CoverShape.Portrait]：两端同构（2:3 海报 → 2:3 详情封面），共享元素整块随边界等比缩放，
  *   任意进度宽高比恒为 2:3，不会变形；
  * - [CoverShape.Wide]：两端异构（宽幅运营图 → 2:3 详情封面），只共享边界、两端内容各自裁切后淡换，
- *   同一张图读起来是取景窗口收窄；节奏取标准页面时长，与页面交叉淡入同步（同搜索胶囊）。
+ *   同一张图读起来是取景窗口收窄；边界时长按这次转场的实际行程深度在 [Motion.standardMs]..[Motion.detailCoverEnterMs]
+ *   内自适应（靠上短、靠下长），不低于标准时长：宽幅换画与页面交叉淡入按标准时长收尾时边界仍在收尾，
+ *   不会先停住再换画；
  *
  * 不在 [SharedElementHost] 里时两个分支都退化成普通内容，不改变外观。
  *
@@ -87,14 +111,46 @@ fun Modifier.sharedCoverElement(
         sharedBoundsNode(
             key = sharedCoverKey(sharedElementKey),
             shape = shape,
-            boundsTransform = rememberStandardBoundsTransform(),
+            boundsTransform = rememberDistanceBoundsTransform(),
             enter = enter,
             exit = exit,
         )
     }
 }
 
-/** 宽幅入口的封面 / 标题共用标准页面节奏：与页面交叉淡入同起同落（同搜索胶囊） */
+/**
+ * 宽幅入口封面 / 标题共用的行程自适应边界节奏：轮播只有一个固定位置，热搜有多张卡片且受历史区、
+ * 滚动影响各在不同位置 —— 时长只看这次转场真实的起终点矩形，不按入口类型或卡片序号给令牌。
+ *
+ * 宽幅落点（详情封面 / 标题）都贴着屏幕顶部，行程由「两端矩形里更靠下的那个中心离屏幕顶部的
+ * 垂直深度」决定，按屏幕高度归一：卡片在页面里越靠下、要走的路越长。同一张卡片的封面与标题
+ * 在卡片内垂直居中、得到同一份深度，不会出现封面先到、标题后到的错拍。
+ *
+ * 时长在 [Motion.standardMs]（靠上，贴近原有标准节奏）到 [Motion.detailCoverEnterMs]（靠到底部）
+ * 之间线性取值，曲线仍取 [Motion.enterEasing]。下限压在标准时长而不是更短：宽幅换画时间表与
+ * 页面交叉淡入都按 `standardMs` 收尾，边界若先结束会变成「停住后再叠化」的顿挫；
+ * 现在靠上的卡片不再抢拍，越靠下越从容，换画在 240ms 内完成时边界仍在连续移动。
+ */
+@Composable
+private fun rememberDistanceBoundsTransform(): BoundsTransform {
+    val motion = Theme.motion
+    val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    return remember(motion, density, screenHeightDp) {
+        val screenHeightPx = with(density) { screenHeightDp.dp.toPx() }.coerceAtLeast(1f)
+        val minMs = motion.standardMs
+        val maxMs = motion.detailCoverEnterMs
+        BoundsTransform { initial, target ->
+            // 两端里更靠下的中心深度：来源与返回对称，同一张卡片的封面 / 标题拿到同一份度量
+            val depth = maxOf(initial.center.y, target.center.y)
+            val fraction = (depth / screenHeightPx).coerceIn(0f, 1f)
+            val durationMs = (minMs + (maxMs - minMs) * fraction).roundToInt()
+            tween(durationMillis = durationMs, easing = motion.enterEasing)
+        }
+    }
+}
+
+/** 网格族标题的边界节奏：标准页面时长，与页面交叉淡入同起同落 */
 @Composable
 private fun rememberStandardBoundsTransform(): BoundsTransform {
     val motion = Theme.motion
@@ -111,7 +167,8 @@ private fun rememberStandardBoundsTransform(): BoundsTransform {
  * 两张半透明图交叉叠在一起会透出背后页面（画面发雾、变淡）；而目标内容过早淡入，
  * 又会让最终形态（如返回时的热搜卡片）在转场结束前就提前显形、看起来像叠了一层图。
  * 现在前 `standardMs - quickMs` 保持来源不透明、仅边界在变；最后 `quickMs` 才在实底上完成换画，
- * 目标内容铺满的瞬间正好等于转场结束。时长与边界共享（标准页面时长）对齐。
+ * 目标内容铺满的瞬间正好等于标准时长结束。宽幅边界按距离可能提前落位，但换画仍收在标准时长末尾，
+ * 与页面交叉淡入同一拍结束。
  */
 @Composable
 private fun rememberSharedBoundsFade(): Pair<EnterTransition, ExitTransition> {

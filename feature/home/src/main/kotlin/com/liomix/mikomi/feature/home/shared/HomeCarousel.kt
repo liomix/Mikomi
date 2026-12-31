@@ -47,7 +47,7 @@ import com.liomix.mikomi.core.componentpro.shatter.Shatter
 import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.sharedTitleElement
+import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
 import com.liomix.mikomi.core.componentpro.shatter.rememberShatterState
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
@@ -389,7 +389,7 @@ private fun CarouselItem(
                     .padding(Theme.spacing.lg)
                     // 标题与封面分开登记：标题共享自己的边界（宽幅入口节奏与封面同步），
                     // 隐藏标题时不登记，详情页照常显示自己的标题
-                    .sharedTitleElement(sharedElementKey = sharedElementKey),
+                    .sharedWideTitleElement(sharedElementKey = sharedElementKey),
             )
         }
     }

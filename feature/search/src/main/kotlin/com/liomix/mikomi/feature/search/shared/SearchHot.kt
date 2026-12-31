@@ -46,7 +46,7 @@ import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.rememberImageCached
 import com.liomix.mikomi.core.componentpro.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.sharedTitleElement
+import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.bannerCrop
@@ -281,7 +281,7 @@ private fun HotCard(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)
-                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
+                    .sharedWideTitleElement(sharedElementKey = item.sharedElementKey),
             )
         } else {
             Text(
@@ -294,7 +294,7 @@ private fun HotCard(
                     .align(Alignment.CenterStart)
                     .padding(horizontal = Theme.spacing.lg)
                     .fillMaxWidth(0.62f)
-                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
+                    .sharedWideTitleElement(sharedElementKey = item.sharedElementKey),
             )
         }
     }

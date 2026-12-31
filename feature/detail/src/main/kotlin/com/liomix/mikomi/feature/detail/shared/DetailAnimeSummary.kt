@@ -44,7 +44,7 @@ import com.liomix.mikomi.core.component.rememberRegionEnter
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.SharedCover
-import com.liomix.mikomi.core.componentpro.sharedTitleElement
+import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
 import com.liomix.mikomi.core.componentpro.toImageAlignment
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
@@ -128,7 +128,7 @@ fun DetailAnimeSummary(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
-                modifier = Modifier.sharedTitleElement(
+                modifier = Modifier.sharedWideTitleElement(
                     sharedElementKey = sharedElementKey.takeIf {
                         coverShape == CoverShape.Wide
                     },

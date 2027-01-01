@@ -74,18 +74,18 @@ fun SearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // 草稿由 ViewModel 持有：跟返回栈里的页面实例同寿命，不随组合生灭
     val queryState = viewModel.draft
-    val typed by remember { derivedStateOf { queryState.text.toString() } }
+    val queryText by remember { derivedStateOf { queryState.text.toString() } }
     var hotCategory by rememberSaveable { mutableStateOf(SearchHotCategory.Japanese) }
     // 下拉刷新控制器：只刷新热搜卡片（强制忽略热搜缓存 TTL），与历史 / 建议无关
     val hotRefreshState = rememberRefreshState { viewModel.refreshHot() }
 
     // 输入变化交给 ViewModel 防抖拉建议；清空输入会立刻清候选
-    LaunchedEffect(typed) { viewModel.onQueryChange(typed) }
+    LaunchedEffect(queryText) { viewModel.onQueryChange(queryText) }
 
     // 建议显示中（输入非空）时返回先清输入 → 回到历史区，而不是退出搜索页
-    val dismissingSuggestions = typed.isNotBlank()
-    BackHandler(enabled = dismissingSuggestions) { queryState.clearText() }
-    LaunchedEffect(dismissingSuggestions) { onBackTakenChange(dismissingSuggestions) }
+    val showingSuggestions = queryText.isNotBlank()
+    BackHandler(enabled = showingSuggestions) { queryState.clearText() }
+    LaunchedEffect(showingSuggestions) { onBackTakenChange(showingSuggestions) }
 
     // 搜索页离场（转场结束、离开组合）时结算草稿：已提交的草稿在这里作废并清空，
     // 返回时重新进入组合就是空输入 —— 不依赖 onDispose 的内存保存顺序，也不在退场动画里闪空框；
@@ -131,12 +131,12 @@ fun SearchScreen(
                         ),
                     ),
             ) {
-                if (typed.isNotBlank()) {
+                if (queryText.isNotBlank()) {
                     // 建议区自带滚动、左右留白与骨架屏：正在拉建议时铺骨架，拿到候选换建议行
                     SearchSuggestionList(
                         suggestions = state.suggestions,
                         isLoading = state.suggestionsLoading,
-                        query = typed,
+                        query = queryText,
                         onSuggestionClick = { suggestion -> submit(suggestion) },
                         modifier = Modifier.fillMaxSize(),
                         topInset = barHeight,

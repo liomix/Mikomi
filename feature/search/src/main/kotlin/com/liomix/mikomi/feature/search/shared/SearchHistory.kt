@@ -80,10 +80,10 @@ internal fun SearchHistory(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visible = history.isNotEmpty()
+    val hasHistory = history.isNotEmpty()
     // 展开态只属于「有历史」的这段时间：清空后重新进场从收起态开始
-    var expanded by rememberSaveable(visible) { mutableStateOf(false) }
-    val delete = rememberDeleteState()
+    var expanded by rememberSaveable(hasHistory) { mutableStateOf(false) }
+    val deleteState = rememberDeleteState()
     val motion = Theme.motion
 
     val itemContent: @Composable (Int) -> Unit = itemContent@{ index ->
@@ -91,12 +91,12 @@ internal fun SearchHistory(
         // 索引超出当前历史（例如刚清空）就直接留空，不让旧索引越界
         val keyword = history.getOrNull(index) ?: return@itemContent
         // 每个历史标签各持一份删除外壳：长按直接尘化、占位高度收拢，其余标签跟着补位
-        DeleteTarget(state = delete, id = keyword) {
+        DeleteTarget(state = deleteState, id = keyword) {
             HistoryTag(
                 keyword = keyword,
                 onClick = { onSearch(keyword) },
                 onLongClick = {
-                    delete.requestSingle(
+                    deleteState.requestSingle(
                         id = keyword,
                         confirm = DeleteConfirm.Immediate,
                         onDeleted = { onDelete(keyword) },
@@ -107,7 +107,7 @@ internal fun SearchHistory(
     }
 
     AnimatedVisibility(
-        visible = visible,
+        visible = hasHistory,
         modifier = modifier.fillMaxWidth(),
         enter = expandVertically(tween(motion.standardMs, easing = motion.enterEasing)) +
             fadeIn(tween(motion.quickMs, easing = motion.enterEasing)),
@@ -136,7 +136,7 @@ internal fun SearchHistory(
                 IconButton(
                     contentDescription = "清空搜索历史",
                     onClick = {
-                        delete.requestBatch(
+                        deleteState.requestBatch(
                             ids = history,
                             title = "确定清空全部搜索历史吗？",
                             confirmText = "清空",
@@ -188,7 +188,7 @@ internal fun SearchHistory(
         }
     }
 
-    DeleteDialog(state = delete)
+    DeleteDialog(state = deleteState)
 }
 
 /**

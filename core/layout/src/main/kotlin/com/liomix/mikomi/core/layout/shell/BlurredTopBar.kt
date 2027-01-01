@@ -111,6 +111,8 @@ fun BlurredTopBar(
         state = backdrop,
         modifier = modifier.fillMaxSize(),
         active = { strength() > 0f && barHeight > 0.dp },
+        // 页面级顶栏：离场转场期间冻结重录，顶栏毛玻璃沿用离场前快照，不整页重录
+        freezeRecordingWhileLeaving = true,
         overlay = {
             // 顶栏：外层盒子的 bounds 就是玻璃范围与裁剪框（含状态栏，玻璃盖到屏幕顶边）
             Box(

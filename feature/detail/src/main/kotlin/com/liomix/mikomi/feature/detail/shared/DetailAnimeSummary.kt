@@ -3,6 +3,7 @@ package com.liomix.mikomi.feature.detail.shared
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +62,13 @@ private const val MissingValue = "—"
 
 /** 头部背景的高斯模糊半径：把封面纹理化开成柔和色底，只留大块色相 */
 private val BackdropBlurRadius = 40.dp
+
+/**
+ * 背景模糊的降采样倍率：先按 1 / 该倍率尺寸绘制同一张裁剪背景，在低分辨率层上做模糊，
+ * 再等比放大回原尺寸。模糊半径同步除以该倍率，放大后等效屏幕模糊半径仍是 [BackdropBlurRadius]；
+ * 构图、取景对齐与边缘处理都不变，只把模糊层像素量降到 1/4，减轻每帧模糊与合成的开销。
+ */
+private const val BackdropDownsample = 2f
 
 /** 头图上次要文字的透明度 */
 private const val HeaderSecondaryAlpha = 0.9f
@@ -101,15 +112,11 @@ fun DetailAnimeSummary(
             .background(Color.Black),
     ) {
         if (coverUrl != null) {
-            Image(
+            BlurredBackdrop(
                 painter = coverPainter,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
                 // 全屏模糊头图与左侧封面同一取景，视觉上是同一块画面被放大/裁窄
                 alignment = imageAlignment,
-                modifier = Modifier
-                    .matchParentSize()
-                    .blur(BackdropBlurRadius, BlurredEdgeTreatment.Rectangle),
+                modifier = Modifier.matchParentSize(),
             )
         }
         Column(
@@ -144,6 +151,38 @@ fun DetailAnimeSummary(
                 imageAlignment = imageAlignment,
             )
         }
+    }
+}
+
+/**
+ * 头部背景的模糊层：与原先「整张铺满 + 40dp 模糊」同一份取景、同一等效模糊半径，
+ * 只是改为降采样实现 —— 在 1/[BackdropDownsample] 尺寸的低分辨率层上做同比例缩放后的模糊，
+ * 再用绘制层放大回铺满，避免对整块高分辨率画面逐帧做重模糊。
+ */
+@Composable
+private fun BlurredBackdrop(
+    painter: Painter,
+    alignment: Alignment,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        Image(
+            painter = painter,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = alignment,
+            modifier = Modifier
+                .requiredSize(maxWidth / BackdropDownsample, maxHeight / BackdropDownsample)
+                .graphicsLayer {
+                    scaleX = BackdropDownsample
+                    scaleY = BackdropDownsample
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+                .blur(
+                    radius = BackdropBlurRadius / BackdropDownsample,
+                    edgeTreatment = BlurredEdgeTreatment.Rectangle,
+                ),
+        )
     }
 }
 

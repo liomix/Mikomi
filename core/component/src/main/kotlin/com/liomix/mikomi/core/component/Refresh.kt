@@ -189,10 +189,10 @@ fun Refresh(
     val haptic = rememberHaptic()
     val pullState = rememberPullToRefreshState()
     // 阈值 = distanceFraction 到 1；derivedStateOf 把逐帧距离折成一次布尔翻转，只有「刚拉到位」才重组
-    val armed by remember(pullState) { derivedStateOf { pullState.distanceFraction >= 1f } }
-    LaunchedEffect(armed) {
+    val thresholdReached by remember(pullState) { derivedStateOf { pullState.distanceFraction >= 1f } }
+    LaunchedEffect(thresholdReached) {
         // 刷新中/冷却中不再震；拉回阈值以下再拉上来会重新震一次，符合重新蓄力的手感
-        if (armed && state.canRefresh) {
+        if (thresholdReached && state.canRefresh) {
             haptic(HapticToken.Tick)
         }
     }

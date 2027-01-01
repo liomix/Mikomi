@@ -220,8 +220,8 @@ fun MikomiApp(appViewModel: AppViewModel = hiltViewModel()) {
 /**
  * 系统栏图标明暗唯一入口：状态栏与导航栏各写各的。
  *
- * 分成两条 effect 而不是合在一条：导航栏口径变化（如首页 ⇄ 详情）时不该顺带把没变的状态栏
- * 再写一遍 —— 部分机型对同一值重写系统栏外观也会闪一下；口径没变就完全不碰窗口。
+ * 分成两条 effect 而不是合在一条：两条口径在不同页面可能只有一条变化，没变的那条不重写窗口
+ * （部分机型对同一值重写系统栏外观也会闪一下）；LaunchedEffect key 相同就不会重复执行。
  */
 @Composable
 private fun SystemBarAppearance(
@@ -241,40 +241,51 @@ private fun SystemBarAppearance(
 }
 
 /**
- * 页面固定的系统栏图标明暗（`null` = 跟着主题明暗走）。
+ * 页面对系统栏图标的声明：默认交给主题；只有整屏背景与主题无关的页面才显式指定深浅。
  *
- * 状态栏按「栏后面实际是什么」定，**只有顶区背景与主题无关的页面才写死**：
- * - 详情页：深纱头图铺到状态栏后面（深浅主题都如此）→ 固定浅色（白色）图标；
- * - 巡礼地图：站点永远是浅色底 → 固定深色图标；
- * - 播放页：行内是白底 → 深色图标；全屏看视频系统栏滑出 → 浅色图标；
- * - 首页及其余页面（搜索 / 搜索结果 / 我的 / 设置 / 主题等）：背后就是跟主题走的画面 / 页面底色 →
- *   交回主题（浅色主题深色图标、深色主题浅色图标）。首页不再写死白色：浅色主题下它就是浅底，
- *   该黑就得黑，从别的跟主题的页回首页也不会翻色。
- *
- * 导航栏贴页面底部底色：同样交回主题；只有地图（浅底）与播放（行内白底 / 全屏视频）例外。
+ * 系统栏口径按「主题」而不是按「路由」：首页 ⇄ 详情这类普通页面跳转不再改图标明暗，
+ * 避免转场瞬间状态栏翻色（与 Kazumi 的 SysAppBar 只看 Theme.brightness 的口径一致）。
  */
+private enum class SystemBarIconTone {
+    /** 跟主题明暗走：浅色主题深色图标，深色主题浅色图标 */
+    FollowTheme,
+
+    /** 固定深色图标：浅底上保证对比度 */
+    Dark,
+
+    /** 固定浅色图标：深底上保证对比度 */
+    Light,
+    ;
+
+    fun resolveDarkIcons(themeIsDark: Boolean): Boolean = when (this) {
+        FollowTheme -> !themeIsDark
+        Dark -> true
+        Light -> false
+    }
+}
+
+/** 页面声明的系统栏图标口径：不写的页面走默认 [SystemBarIconTone.FollowTheme] */
 private data class PageBarIcons(
-    val statusBarDark: Boolean?,
-    val navigationBarDark: Boolean?,
+    val statusBar: SystemBarIconTone = SystemBarIconTone.FollowTheme,
+    val navigationBar: SystemBarIconTone = SystemBarIconTone.FollowTheme,
 )
 
 private fun pageBarIcons(
     route: NavDestination?,
     playerFullscreen: Boolean,
 ): PageBarIcons = when {
-    route?.hasRoute<DetailRoute>() == true -> PageBarIcons(
-        statusBarDark = false,
-        navigationBarDark = null,
-    )
+    // 巡礼地图：站点永远是浅色底，状态栏与导航栏都固定深色图标
     route?.hasRoute<MapRoute>() == true -> PageBarIcons(
-        statusBarDark = true,
-        navigationBarDark = true,
+        statusBar = SystemBarIconTone.Dark,
+        navigationBar = SystemBarIconTone.Dark,
     )
-    route?.hasRoute<PlayerRoute>() == true -> PageBarIcons(
-        statusBarDark = !playerFullscreen,
-        navigationBarDark = !playerFullscreen,
-    )
-    else -> PageBarIcons(statusBarDark = null, navigationBarDark = null)
+    // 播放页：行内是白底（深色图标），全屏看视频系统栏滑出（浅色图标）
+    route?.hasRoute<PlayerRoute>() == true -> {
+        val tone = if (playerFullscreen) SystemBarIconTone.Light else SystemBarIconTone.Dark
+        PageBarIcons(statusBar = tone, navigationBar = tone)
+    }
+    // 其余页面（含首页 ⇄ 详情）一律跟主题，跨页转场不改状态栏外观
+    else -> PageBarIcons()
 }
 
 @Composable
@@ -322,11 +333,11 @@ private fun AppNavigation(pageMotion: PageMotion) {
     LaunchedEffect(currentDestination) {
         if (currentDestination?.hasRoute<PlayerRoute>() != true) playerFullscreen = false
     }
-    val baseDarkIcons = !Theme.isDark
+    val themeIsDark = Theme.isDark
     val pageBars = pageBarIcons(currentDestination, playerFullscreen)
     SystemBarAppearance(
-        statusBarDarkIcons = pageBars.statusBarDark ?: baseDarkIcons,
-        navigationBarDarkIcons = pageBars.navigationBarDark ?: baseDarkIcons,
+        statusBarDarkIcons = pageBars.statusBar.resolveDarkIcons(themeIsDark),
+        navigationBarDarkIcons = pageBars.navigationBar.resolveDarkIcons(themeIsDark),
     )
 
     // 返回按页守卫：页面退场过渡期间仍留在组合里，同一位置的连点会再次触发它的 onBack，

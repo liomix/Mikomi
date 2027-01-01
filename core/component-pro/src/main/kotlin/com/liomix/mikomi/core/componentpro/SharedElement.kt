@@ -25,19 +25,19 @@ private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransiti
 /** 当前页的共享元素转场作用域：由该页的 [SharedElementHost] 提供 */
 @Stable
 class SharedElementScope internal constructor(
-    private val shared: SharedTransitionScope,
+    private val transitionScope: SharedTransitionScope,
     private val visibility: AnimatedVisibilityScope,
     private val defaultBoundsTransform: BoundsTransform,
     private val renderInPlace: Boolean,
 ) {
     /** 整块共享：同一条目内容跟着边界一起缩放（如海报封面） */
     @Composable
-    internal fun element(
+    internal fun sharedElement(
         modifier: Modifier,
         key: Any,
         shape: Shape,
         boundsTransform: BoundsTransform?,
-    ): Modifier = with(shared) {
+    ): Modifier = with(transitionScope) {
         modifier.sharedElement(
             sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = visibility,
@@ -50,14 +50,14 @@ class SharedElementScope internal constructor(
 
     /** 共享边界：容器边界负责变形、两端内容各自淡入淡出（如搜索胶囊：壳不变的是同一条，内容会换） */
     @Composable
-    internal fun bounds(
+    internal fun sharedBounds(
         modifier: Modifier,
         key: Any,
         shape: Shape,
         boundsTransform: BoundsTransform?,
         enter: EnterTransition?,
         exit: ExitTransition?,
-    ): Modifier = with(shared) {
+    ): Modifier = with(transitionScope) {
         val motion = Theme.motion
         modifier.sharedBounds(
             sharedContentState = rememberSharedContentState(key = key),
@@ -117,7 +117,7 @@ fun SharedElementHost(
     val scope = remember(shared, animatedVisibilityScope, motion, coverTarget, renderInPlace) {
         val durationMs = if (coverTarget) motion.detailCoverEnterMs else motion.standardMs
         SharedElementScope(
-            shared = shared,
+            transitionScope = shared,
             visibility = animatedVisibilityScope,
             defaultBoundsTransform = BoundsTransform { _, _ ->
                 tween(durationMillis = durationMs, easing = motion.enterEasing)
@@ -142,7 +142,7 @@ internal fun Modifier.sharedElementNode(
     boundsTransform: BoundsTransform? = null,
 ): Modifier {
     val scope = LocalSharedElementScope.current ?: return this
-    return scope.element(this, key, shape, boundsTransform)
+    return scope.sharedElement(this, key, shape, boundsTransform)
 }
 
 /**
@@ -164,7 +164,7 @@ internal fun Modifier.sharedBoundsNode(
     exit: ExitTransition? = null,
 ): Modifier {
     val scope = LocalSharedElementScope.current ?: return this
-    return scope.bounds(this, key, shape, boundsTransform, enter, exit)
+    return scope.sharedBounds(this, key, shape, boundsTransform, enter, exit)
 }
 
 /**

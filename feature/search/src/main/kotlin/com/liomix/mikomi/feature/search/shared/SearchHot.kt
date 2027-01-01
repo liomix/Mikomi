@@ -175,14 +175,14 @@ private fun HotCategoryTabBar(
         onSelect = { index -> onCategorySelect(categories[index]) },
         style = TabBarStyle.Pill,
         height = HotTabBarHeight,
-        width = rememberHotTabWidth(),
+        width = rememberHotTabBarWidth(),
         cornerRadius = HotTabBarCornerRadius,
     )
 }
 
 /** 栏宽 = 最长标签的胶囊宽 x 标签数 + 两侧内缩（与 TabBarDefaults 同一份几何） */
 @Composable
-private fun rememberHotTabWidth(): Dp {
+private fun rememberHotTabBarWidth(): Dp {
     val textStyle = MaterialTheme.typography.titleSmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

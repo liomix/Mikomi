@@ -52,11 +52,11 @@ private fun sharedTitleKey(sharedElementKey: String) = "shared-title:$sharedElem
 @Composable
 fun Modifier.sharedTitleElement(sharedElementKey: String?): Modifier {
     if (sharedElementKey == null) return this
-    val (enter, exit) = rememberSharedBoundsFade()
+    val (enter, exit) = rememberContentSwapFade()
     return sharedBoundsNode(
         key = sharedTitleKey(sharedElementKey),
         shape = RectangleShape,
-        boundsTransform = rememberStandardBoundsTransform(),
+        boundsTransform = rememberGridTitleBoundsTransform(),
         enter = enter,
         exit = exit,
     )
@@ -69,11 +69,11 @@ fun Modifier.sharedTitleElement(sharedElementKey: String?): Modifier {
 @Composable
 fun Modifier.sharedWideTitleElement(sharedElementKey: String?): Modifier {
     if (sharedElementKey == null) return this
-    val (enter, exit) = rememberSharedBoundsFade()
+    val (enter, exit) = rememberContentSwapFade()
     return sharedBoundsNode(
         key = sharedTitleKey(sharedElementKey),
         shape = RectangleShape,
-        boundsTransform = rememberDistanceBoundsTransform(),
+        boundsTransform = rememberWideTravelBoundsTransform(),
         enter = enter,
         exit = exit,
     )
@@ -107,11 +107,11 @@ fun Modifier.sharedCoverElement(
         shape = shape,
     )
     CoverShape.Wide -> {
-        val (enter, exit) = rememberSharedBoundsFade()
+        val (enter, exit) = rememberContentSwapFade()
         sharedBoundsNode(
             key = sharedCoverKey(sharedElementKey),
             shape = shape,
-            boundsTransform = rememberDistanceBoundsTransform(),
+            boundsTransform = rememberWideTravelBoundsTransform(),
             enter = enter,
             exit = exit,
         )
@@ -132,7 +132,7 @@ fun Modifier.sharedCoverElement(
  * 现在靠上的卡片不再抢拍，越靠下越从容，换画在 240ms 内完成时边界仍在连续移动。
  */
 @Composable
-private fun rememberDistanceBoundsTransform(): BoundsTransform {
+private fun rememberWideTravelBoundsTransform(): BoundsTransform {
     val motion = Theme.motion
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
@@ -142,8 +142,8 @@ private fun rememberDistanceBoundsTransform(): BoundsTransform {
         val maxMs = motion.detailCoverEnterMs
         BoundsTransform { initial, target ->
             // 两端里更靠下的中心深度：来源与返回对称，同一张卡片的封面 / 标题拿到同一份度量
-            val depth = maxOf(initial.center.y, target.center.y)
-            val fraction = (depth / screenHeightPx).coerceIn(0f, 1f)
+            val depthPx = maxOf(initial.center.y, target.center.y)
+            val fraction = (depthPx / screenHeightPx).coerceIn(0f, 1f)
             val durationMs = (minMs + (maxMs - minMs) * fraction).roundToInt()
             tween(durationMillis = durationMs, easing = motion.enterEasing)
         }
@@ -152,7 +152,7 @@ private fun rememberDistanceBoundsTransform(): BoundsTransform {
 
 /** 网格族标题的边界节奏：标准页面时长，与页面交叉淡入同起同落 */
 @Composable
-private fun rememberStandardBoundsTransform(): BoundsTransform {
+private fun rememberGridTitleBoundsTransform(): BoundsTransform {
     val motion = Theme.motion
     return remember(motion) {
         BoundsTransform { _, _ ->
@@ -171,7 +171,7 @@ private fun rememberStandardBoundsTransform(): BoundsTransform {
  * 与页面交叉淡入同一拍结束。
  */
 @Composable
-private fun rememberSharedBoundsFade(): Pair<EnterTransition, ExitTransition> {
+private fun rememberContentSwapFade(): Pair<EnterTransition, ExitTransition> {
     val motion = Theme.motion
     return remember(motion) {
         val swapDelayMs = (motion.standardMs - motion.quickMs).coerceAtLeast(0)
@@ -265,28 +265,22 @@ private fun SharedCoverFrame(
     content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    // 转场期间落点不画任何占位/底色，直接透出页面背景；共享封面落地时由目标内容无缝接管
+    // 没有可配对的归属（如直接从个人页 / 地图进详情）就不登记，免得和别处的同番剧封面误配
+    val sharedModifier = if (sharedElementKey != null) {
+        Modifier.sharedCoverElement(sharedElementKey = sharedElementKey, coverShape = coverShape, shape = shape)
+    } else {
+        Modifier
+    }
+    // 尺寸、共享节点、圆角裁切收在同一个节点上，去掉外层多余的一层 Box 和一次 clip。
+    // 圆角裁切必须挂在共享节点本身上：共享元素转场把节点提到 overlay 时父级 clip 不再跟随，
+    // 节点自带 clip(shape) 才能让等比封面与宽幅入口两端都保持圆角、不露出直角边
     Box(
         modifier = modifier
             .aspectRatio(AnimeCardDefaults.CoverAspectRatio)
+            .then(sharedModifier)
             .clip(shape),
     ) {
-        // 没有可配对的归属（如直接从个人页 / 地图进详情）就不登记，免得和别处的同番剧封面误配
-        val sharedModifier = if (sharedElementKey != null) {
-            Modifier.sharedCoverElement(sharedElementKey = sharedElementKey, coverShape = coverShape, shape = shape)
-        } else {
-            Modifier
-        }
-        // 圆角裁切同样挂在共享节点本身上：共享元素转场把节点提到 overlay 时父级 clip 不再跟随，
-        // 节点自带 clip(shape) 才能让等比封面与宽幅入口两端都保持圆角、不露出直角边
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .then(sharedModifier)
-                .clip(shape),
-        ) {
-            content()
-        }
+        content()
     }
 }
 

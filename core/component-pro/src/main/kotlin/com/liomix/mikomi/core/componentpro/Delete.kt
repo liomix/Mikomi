@@ -107,7 +107,7 @@ class DeleteState internal constructor(
         val request = DeleteRequest(listOf(id), title, confirmText, anchor, onDeleted)
         if (confirm == DeleteConfirm.Immediate) {
             // 手势本身就是确认：不弹窗，请求直接进入执行态
-            start(request)
+            beginDelete(request)
         } else {
             dialogRequest = request
             confirming = request
@@ -129,10 +129,10 @@ class DeleteState internal constructor(
         onDeleted: () -> Unit,
     ) {
         if (ids.isEmpty() || isBusy) return
-        show(DeleteRequest(ids.toList(), title, confirmText, Offset.Unspecified, onDeleted))
+        showConfirmDialog(DeleteRequest(ids.toList(), title, confirmText, Offset.Unspecified, onDeleted))
     }
 
-    private fun show(request: DeleteRequest) {
+    private fun showConfirmDialog(request: DeleteRequest) {
         dialogRequest = request
         confirming = request
     }
@@ -144,23 +144,23 @@ class DeleteState internal constructor(
     internal fun confirm() {
         val request = confirming ?: return
         confirming = null
-        start(request)
+        beginDelete(request)
     }
 
     /** 把请求交给已挂载的目标开始尘化；不可见 / 未挂载的条目直接算完成，避免批次卡死 */
-    private fun start(request: DeleteRequest) {
+    private fun beginDelete(request: DeleteRequest) {
         active = request
         remaining.clear()
         remaining.addAll(request.ids)
         // 同批一起起的尘化按实际参与的目标数平分总预算，单项时预算高于样式上限即不生效
         val mounted = request.ids.mapNotNull { targets[it] }
         val particleLimit = if (mounted.isEmpty()) null else BatchParticleBudget / mounted.size
-        val done = request.ids.filter { id ->
+        val finishedImmediately = request.ids.filter { id ->
             val target = targets[id]
             target == null || !target.shatter(particleLimit = particleLimit)
         }
-        remaining.removeAll(done.toSet())
-        if (remaining.isEmpty()) finish()
+        remaining.removeAll(finishedImmediately.toSet())
+        if (remaining.isEmpty()) finishActiveRequest()
     }
 
     internal fun register(id: String, shatter: ShatterState) {
@@ -170,15 +170,15 @@ class DeleteState internal constructor(
     internal fun unregister(id: String, shatter: ShatterState) {
         if (targets[id] === shatter) targets.remove(id)
         // 正在粉碎的条目滚出屏幕 / 被外部移除时也按完成计
-        if (active != null && remaining.remove(id) && remaining.isEmpty()) finish()
+        if (active != null && remaining.remove(id) && remaining.isEmpty()) finishActiveRequest()
     }
 
     internal fun onShattered(id: String) {
         if (active == null) return
-        if (remaining.remove(id) && remaining.isEmpty()) finish()
+        if (remaining.remove(id) && remaining.isEmpty()) finishActiveRequest()
     }
 
-    private fun finish() {
+    private fun finishActiveRequest() {
         val request = active ?: return
         active = null
         remaining.clear()

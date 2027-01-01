@@ -58,7 +58,7 @@ internal fun SearchSuggestion(
     val primary = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurface
     val styled = remember(keyword, query, primary, normal) {
-        highlightKeyword(keyword = keyword, query = query, highlight = primary, normal = normal)
+        highlightKeyword(keyword = keyword, query = query, highlightColor = primary, normalColor = normal)
     }
 
     Row(
@@ -90,8 +90,8 @@ internal fun SearchSuggestion(
 private fun highlightKeyword(
     keyword: String,
     query: String,
-    highlight: Color,
-    normal: Color,
+    highlightColor: Color,
+    normalColor: Color,
 ): AnnotatedString {
     val needle = query.trim()
     if (needle.isEmpty()) {
@@ -102,13 +102,13 @@ private fun highlightKeyword(
         while (cursor < keyword.length) {
             val found = keyword.indexOf(needle, cursor, ignoreCase = true)
             if (found < 0) {
-                withStyle(SpanStyle(color = normal)) { append(keyword.substring(cursor)) }
+                withStyle(SpanStyle(color = normalColor)) { append(keyword.substring(cursor)) }
                 break
             }
             if (found > cursor) {
-                withStyle(SpanStyle(color = normal)) { append(keyword.substring(cursor, found)) }
+                withStyle(SpanStyle(color = normalColor)) { append(keyword.substring(cursor, found)) }
             }
-            withStyle(SpanStyle(color = highlight)) {
+            withStyle(SpanStyle(color = highlightColor)) {
                 append(keyword.substring(found, found + needle.length))
             }
             cursor = found + needle.length

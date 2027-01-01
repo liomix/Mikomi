@@ -70,6 +70,9 @@ class BackdropState internal constructor(
     internal var color: Color by mutableStateOf(Color.Unspecified)
 
 
+    /** 是否在前台稳定显示过（页面转场落定过）；离场转场期间据此冻结重录 */
+    internal var hasBeenForeground: Boolean = false
+
     /**
      * 录制抑制计数。页面可以临时关掉（[suppressBackdrop]）。
      *
@@ -241,6 +244,10 @@ internal fun DrawScope.drawBackdrop(sample: BackdropSample.Ready) {
  * 不再每个宿主各自拼一遍两个 CompositionLocalProvider 与 `backdropSource`。
  *
  * @param active 此刻有没有玻璃要取景，false 时整帧跳过录制
+ * @param freezeRecordingWhileLeaving 页面离场转场期间冻结重录：离场页内容不再变化，顶栏玻璃沿用离场前
+ *   已经录好的图层即可（画面不变），避免离场页在共享元素转场期间仍整屏重录；
+ *   新进入的页此前没在前台稳定显示过（[BackdropState.hasBeenForeground] 为 false），照常录制。
+ *   全局宿主包着整段路由转场，底栏玻璃背后的内容确实在变，不能冻结，保持默认 false。
  * @param overlay 浮在内容之上、可以取景的覆盖层
  * @param content 被录进源的内容（通常整页）
  */
@@ -249,9 +256,20 @@ fun BackdropHost(
     state: BackdropState,
     modifier: Modifier = Modifier,
     active: () -> Boolean = { true },
+    freezeRecordingWhileLeaving: Boolean = false,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val transitionSettled = LocalPageTransitionSettled.current
+    // 转场落定过才记为「曾在后台稳定显示」，之后它若再离场，离场期间冻结重录
+    if (freezeRecordingWhileLeaving) {
+        SideEffect { if (transitionSettled) state.hasBeenForeground = true }
+    }
+    val recordActive = {
+        // 只冻结「已稳定显示过且此刻正在离场转场」的旧页；新页首次进场照常录制
+        val frozen = freezeRecordingWhileLeaving && state.hasBeenForeground && !transitionSettled
+        !frozen && active()
+    }
     CompositionLocalProvider(LocalBackdrop provides state) {
         Box(modifier = modifier) {
             // 被录的内容：标成源内部，里面的玻璃不做取景（否则自己录自己）
@@ -259,7 +277,7 @@ fun BackdropHost(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .backdropSource(state, active),
+                        .backdropSource(state, recordActive),
                 ) {
                     content()
                 }

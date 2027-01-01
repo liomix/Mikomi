@@ -32,7 +32,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.Loading
-import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCard
 import com.liomix.mikomi.core.componentpro.AnimeCardSkeleton
@@ -209,7 +209,7 @@ private fun ResultGrid(
     topInset: Dp = 0.dp,
 ) {
     val gridState = rememberLazyGridState()
-    val gridEnter = rememberRegionEnter(ready = items.isNotEmpty())
+    val gridEnter = rememberRegionEnterState(ready = items.isNotEmpty())
     val nearEnd by remember(gridState, items.size) {
         derivedStateOf {
             val info = gridState.layoutInfo

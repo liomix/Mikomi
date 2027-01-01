@@ -10,22 +10,22 @@ import androidx.compose.ui.unit.dp
 /**
  * 区域入场的节奏：一组内容首次就绪时逐项淡入上浮的完整参数。
  *
- * 同一条管线（`rememberRegionEnter` / `staggeredReveal`）按场景选具名节奏：
+ * 同一条管线（`rememberRegionEnterState` / `staggeredReveal`）按场景选具名节奏：
  * 列表/网格里是很多小条目，要快而密；页面区块数量少、块面大，要一拍一拍更从容。
  * 调用方只声明用哪一种节奏，不自己拼毫秒数、位移和曲线。
  *
- * @param itemMs 单项自身的入场时长
- * @param staggerMs 相邻两项的错峰步长
- * @param windowMs 错峰起始延迟的封顶窗口，不随条目数继续拉长
- * @param shift 上浮位移
+ * @param itemDurationMs 单项自身的入场时长
+ * @param staggerDelayMs 相邻两项的错峰延迟步长
+ * @param staggerCapMs 错峰起始延迟的封顶值，不随条目数继续拉长
+ * @param riseDistance 上浮位移
  * @param easing 单项淡入与上浮共用的减速曲线
  */
 @Immutable
 data class EnterRhythm(
-    val itemMs: Int,
-    val staggerMs: Int,
-    val windowMs: Int,
-    val shift: Dp,
+    val itemDurationMs: Int,
+    val staggerDelayMs: Int,
+    val staggerCapMs: Int,
+    val riseDistance: Dp,
     val easing: Easing,
 )
 
@@ -43,19 +43,20 @@ data class EnterRhythm(
  *
  * ## 动效系统（全 App 同一套）
  * - **L1 页面转场**（`app` 的 `PageTransitions`）：跨路由页面的**入场 + 退场成对运动**；
- *   按路由关系分 Push 轻推 / Tab 交叉淡化 / SharedElement 共享元素配对页只淡化 /
- *   Stage 播放升起 / Fade 全局淡化，返回反向重演；进入统一 `standardMs` + `enterEasing`（减速落位），
- *   退场统一 `exitMs` + `exitEasing`（加速清出），新旧页不长时间半透明叠在一起。
- * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
+ *   按路由关系分 Push 整页滑动 / Sibling 交叉淡化 / SharedElement 共享元素配对页淡化 /
+ *   Stage 播放升起 / Fade 全局淡化，返回反向重演。
+ *   方向性位移（Push / Stage）两页共用 `pageMs`、整页不透明地一进一退；
+ *   非方向性淡化进入用 `standardMs` + `enterEasing`（减速落位），退场用 `exitMs` + `exitEasing`（加速清出）。
+ * - **L2 区域入场**（`core:component` 的 `rememberRegionEnterState` / `staggeredReveal`）：
  *   页面内首次就绪的列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，**只做入场、只播一次**，
- *   不做退场；默认等 L1 落定，详情用 `EnterStart.WithPageTransition` 与共享封面转场同窗（`detailCoverEnterMs`）。
+ *   不做退场；默认等 L1 落定，详情用 `EnterStart.WithPageTransition` 随页面转场起播。
  * - **L3 页内组件动效**（`core:component-pro`）：只收**两类**由组件自身状态触发、可反复、
  *   且跨页共用同一套语义的局部过渡 ——
  *   - **分页切换**（`TabPager`）：同一页里标签切换的**双向连续运动** —— 内容区跟随指示器连续位置
  *     做方向轻移 + 淡入淡出，拖动跟手、松手 / 点击由同一弹簧落位，不另开时钟、不重播 L2；
- *   - **内容增删**（`DeleteTarget` / `DeleteState` + `animateItemMotion`）：删除条目时先粉碎成尘，
+ *   - **内容增删**（`DeleteTarget` / `DeleteState` + `animateGridItemMotion`）：删除条目时先粉碎成尘，
  *     尘粒一起飞就把占位高度按 `standardMs` 收拢到 0，其余条目立刻补位滑上来（网格换列 / 换行由
- *     `animateItemMotion` 的 placement 补上，fadeOut 取 `quickMs`）；高度归零且尘粒落定后才摘数据。
+ *     `animateGridItemMotion` 的 placement 补上，fadeIn 取 `quickMs`、fadeOut 取 `exitMs`）；高度归零且尘粒落定后才摘数据。
  * - **共享元素转场**（`core:component-pro` 的 `SharedElementLayout` / `SharedElementHost`）：
  *   跨页共享元素连续变形；按共享元素族声明配对（海报网格族、搜索胶囊族、宽幅封面源），
  *   整块共享走 `sharedElement`、边界共享走 `sharedBounds`；进详情展开用 `detailCoverEnterMs`，
@@ -84,7 +85,11 @@ data class Motion(
     /** 通用进入曲线：页面转场、抽屉、共享元素、尺寸展开共用的减速曲线 */
     val enterEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
     /**
-     * 页面退场时长：比入场短一档。退场页快速让出，新页还在减速落位时旧页已经把空间交出来，
+     * L1 方向性整页位移时长（Push / Stage）：新旧两页在同一个时长里一进一退，先到的一方不会让页面露出底。
+     */
+    val pageMs: Int = 300,
+    /**
+     * 非方向性页面淡出时长：比入场短一档。退场页快速让出，新页还在减速落位时旧页已经把空间交出来，
      * 不会出现两页长时间半透明叠影。
      */
     val exitMs: Int = 200,
@@ -92,33 +97,32 @@ data class Motion(
     val exitEasing: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f),
     /**
      * 列表 / 网格项的入场节奏：条目多，单项短、错峰密、上浮轻（同 `Theme.spacing.md`），
-     * 整组在 [EnterRhythm.windowMs] 内排完，不因条目多越拖越长。
+     * 整组在 [EnterRhythm.staggerCapMs] + [EnterRhythm.itemDurationMs] 内排完，不因条目多越拖越长。
      */
     val listEnter: EnterRhythm = EnterRhythm(
-        itemMs = 280,
-        staggerMs = 32,
-        windowMs = 240,
-        shift = 12.dp,
+        itemDurationMs = 280,
+        staggerDelayMs = 32,
+        staggerCapMs = 240,
+        riseDistance = 12.dp,
         easing = enterEasing,
     ),
     /**
-     * 详情页区块的入场节奏（事实行 / 概览段 / 悬浮按钮组）：从页面进入即起播，
-     * 与共享封面转场共用同一段窗口 —— 转场期间内容已在逐项出现，落地时正好收尾。
+     * 详情页区块的入场节奏（事实行 / 概览段 / 悬浮按钮组）：随页面转场同时起播，
+     * 整组窗口与 L1 方向性页面时长 [pageMs] 对齐，封面/页面落定时内容正好收尾。
      */
     val detailEnter: EnterRhythm = EnterRhythm(
-        itemMs = 340,
-        staggerMs = 80,
-        windowMs = 160,
-        shift = 12.dp,
+        itemDurationMs = 220,
+        staggerDelayMs = 40,
+        staggerCapMs = 80,
+        riseDistance = 12.dp,
         easing = enterEasing,
     ),
 ) {
     /**
-     * 首页 → 详情的共享封面转场时长：详情页区块入场与页面同起点，
-     * 转场覆盖 [detailEnter] 整段（当前 160 + 340 = 500ms），封面落地即入场完。
+     * 首页 → 详情的共享封面转场时长：共享元素转场自有节奏，独立于 L2 文字入场窗口，
+     * 不随 `detailEnter` 的调整被动变化。
      */
-    val detailCoverEnterMs: Int
-        get() = detailEnter.windowMs + detailEnter.itemMs
+    val detailCoverEnterMs: Int = 500
 
     companion object {
         val Default = Motion()

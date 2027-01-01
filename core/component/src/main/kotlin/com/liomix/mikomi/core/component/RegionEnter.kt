@@ -34,7 +34,7 @@ enum class EnterStart {
     /** 默认：等 L1 页面转场落定（当前页 RESUMED）后再播，避免两次主入场重叠 */
     AfterPageTransition,
 
-    /** 与 L1 页面转场同时起播：详情这类需要与共享封面转场同窗的场景用 */
+    /** 与 L1 页面转场同时起播：详情这类需要随页面转场立即开始的区域用 */
     WithPageTransition,
 }
 
@@ -54,56 +54,56 @@ enum class EnterStart {
  * - 页面转场未落定时不起播（[LocalPageTransitionSettled]，[EnterStart.WithPageTransition] 可显式跳过）。
  */
 @Stable
-class RegionEnter internal constructor(
+class RegionEnterState internal constructor(
     private val clock: Animatable<Float, AnimationVector1D>,
-    private val played: State<Boolean>,
+    private val hasPlayed: State<Boolean>,
     internal val rhythm: EnterRhythm,
 ) {
     /** 整组入场进度（0..1），供 [staggeredReveal] 在绘制阶段读取 */
     val progress: () -> Float = { clock.value }
 
     /** 是否已经播完（含恢复时已完成）：播完后不再挂逐项入场图层 */
-    val finished: Boolean get() = played.value
+    val finished: Boolean get() = hasPlayed.value
 }
 
 /**
- * 建一个区域入场时钟：整组总时长 = 节奏的 `windowMs + itemMs`，线性推进；
+ * 建一个区域入场时钟：整组总时长 = 节奏的 `staggerCapMs + itemDurationMs`，线性推进；
  * 每项自身的延迟与曲线由 [staggeredReveal] 按同一份节奏换算。
  *
  * @param ready 区域内容是否已经就绪（首次有数据）
  * @param rhythm 入场节奏：列表/网格项用默认的 `listEnter`，页面区块传 `detailEnter`
- * @param start 起播时机：默认等页面转场落定；详情这类与共享封面转场同窗的场景用 [EnterStart.WithPageTransition]
+ * @param start 起播时机：默认等页面转场落定；详情这类随页面转场同时起播的场景用 [EnterStart.WithPageTransition]
  */
 @Composable
-fun rememberRegionEnter(
+fun rememberRegionEnterState(
     ready: Boolean,
     rhythm: EnterRhythm = Theme.motion.listEnter,
     start: EnterStart = EnterStart.AfterPageTransition,
-): RegionEnter {
-    val totalMs = rhythm.windowMs + rhythm.itemMs
+): RegionEnterState {
+    val totalDurationMs = rhythm.staggerCapMs + rhythm.itemDurationMs
     val settled = LocalPageTransitionSettled.current
-    val gateOpen = start == EnterStart.WithPageTransition || settled
-    val played = rememberSaveable { mutableStateOf(false) }
-    val clock = remember { Animatable(if (played.value) 1f else 0f) }
-    LaunchedEffect(ready, gateOpen, totalMs) {
-        if (played.value || !ready || !gateOpen) return@LaunchedEffect
+    val startAllowed = start == EnterStart.WithPageTransition || settled
+    val hasPlayed = rememberSaveable { mutableStateOf(false) }
+    val clock = remember { Animatable(if (hasPlayed.value) 1f else 0f) }
+    LaunchedEffect(ready, startAllowed, totalDurationMs) {
+        if (hasPlayed.value || !ready || !startAllowed) return@LaunchedEffect
         clock.snapTo(0f)
-        clock.animateTo(1f, tween(durationMillis = totalMs, easing = LinearEasing))
-        played.value = true
+        clock.animateTo(1f, tween(durationMillis = totalDurationMs, easing = LinearEasing))
+        hasPlayed.value = true
     }
-    return remember(clock, played, rhythm) { RegionEnter(clock, played, rhythm) }
+    return remember(clock, hasPlayed, rhythm) { RegionEnterState(clock, hasPlayed, rhythm) }
 }
 
 /**
  * 区域入场的条目修饰符：淡入 + 上浮，延迟与时长全部取自区域时钟携带的 [EnterRhythm]。
  *
- * 整组共用同一个进度 [RegionEnter.progress]（0..1，线性跑完整段总时长），每个条目按 [index] 错峰启动：
- * 相邻间隔 `rhythm.staggerMs`，起始延迟封顶在 `rhythm.windowMs`，
- * 单项自身用 `rhythm.itemMs` 与 `rhythm.easing` 完成上浮淡入。进度在
+ * 整组共用同一个进度 [RegionEnterState.progress]（0..1，线性跑完整段总时长），每个条目按 [index] 错峰启动：
+ * 相邻间隔 `rhythm.staggerDelayMs`，起始延迟封顶在 `rhythm.staggerCapMs`，
+ * 单项自身用 `rhythm.itemDurationMs` 与 `rhythm.easing` 完成上浮淡入。进度在
  * `graphicsLayer` 里读取，动画期间只更新图层属性，不触发重组、不触发重新布局。
  *
  * 单块区域（不分项）也能用：传 `index = 0` 即整块上浮淡入。
- * 播完后（[RegionEnter.finished]）返回原修饰符，不再挂入场图层。
+ * 播完后（[RegionEnterState.finished]）返回原修饰符，不再挂入场图层。
  *
  * @param index 本项在区域里的序号，决定错峰起点
  * @param enter 区域入场时钟，节奏与进度都跟着它走
@@ -111,25 +111,25 @@ fun rememberRegionEnter(
 @Composable
 fun Modifier.staggeredReveal(
     index: Int,
-    enter: RegionEnter,
-): Modifier = if (enter.finished) this else revealLayer(index, enter.rhythm, enter.progress)
+    enter: RegionEnterState,
+): Modifier = if (enter.finished) this else staggeredRevealLayer(index, enter.rhythm, enter.progress)
 
 @Composable
-private fun Modifier.revealLayer(
+private fun Modifier.staggeredRevealLayer(
     index: Int,
     rhythm: EnterRhythm,
     progress: () -> Float,
 ): Modifier {
-    val shiftPx = with(LocalDensity.current) { rhythm.shift.toPx() }
-    val delayMs = (index.coerceAtLeast(0) * rhythm.staggerMs).coerceAtMost(rhythm.windowMs)
-    val totalMs = (rhythm.windowMs + rhythm.itemMs).toFloat()
-    val itemMs = rhythm.itemMs.toFloat()
+    val risePx = with(LocalDensity.current) { rhythm.riseDistance.toPx() }
+    val startDelayMs = (index.coerceAtLeast(0) * rhythm.staggerDelayMs).coerceAtMost(rhythm.staggerCapMs)
+    val totalDurationMs = (rhythm.staggerCapMs + rhythm.itemDurationMs).toFloat()
+    val itemDurationMs = rhythm.itemDurationMs.toFloat()
     val easing = rhythm.easing
     return graphicsLayer {
-        val elapsed = progress().coerceIn(0f, 1f) * totalMs
-        val local = ((elapsed - delayMs) / itemMs).coerceIn(0f, 1f)
+        val elapsed = progress().coerceIn(0f, 1f) * totalDurationMs
+        val local = ((elapsed - startDelayMs) / itemDurationMs).coerceIn(0f, 1f)
         val eased = easing.transform(local)
         alpha = eased
-        translationY = (1f - eased) * shiftPx
+        translationY = (1f - eased) * risePx
     }
 }

@@ -8,7 +8,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.liomix.mikomi.core.componentpro.SharedElementHost
+import com.liomix.mikomi.core.componentpro.motion.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.core.model.WatchHistory
 import com.liomix.mikomi.feature.profile.collect.ProfileCollectScreen

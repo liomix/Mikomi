@@ -46,10 +46,10 @@ import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.shatter.Shatter
 import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
-import com.liomix.mikomi.core.componentpro.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.sharedCoverElement
+import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
 import com.liomix.mikomi.core.componentpro.shatter.rememberShatterState
-import com.liomix.mikomi.core.componentpro.toImageAlignment
+import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.bannerCrop

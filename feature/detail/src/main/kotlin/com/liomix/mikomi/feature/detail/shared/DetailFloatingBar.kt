@@ -20,7 +20,7 @@ import com.liomix.mikomi.core.component.LottieIcon
 import com.liomix.mikomi.core.component.LottiePlayback
 import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.component.rememberHaptic
-import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.theme.HapticToken
 import com.liomix.mikomi.core.theme.Theme
@@ -81,7 +81,7 @@ internal fun DetailFloatingBar(
     modifier: Modifier = Modifier,
 ) {
     // 随详情页进入立即起播，与共享封面转场同窗
-    val enter = rememberRegionEnter(
+    val enter = rememberRegionEnterState(
         ready = true,
         rhythm = Theme.motion.detailEnter,
         start = EnterStart.WithPageTransition,

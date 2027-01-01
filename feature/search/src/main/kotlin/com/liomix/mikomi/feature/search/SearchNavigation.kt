@@ -3,7 +3,7 @@ package com.liomix.mikomi.feature.search
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.liomix.mikomi.core.componentpro.SharedElementHost
+import com.liomix.mikomi.core.componentpro.motion.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import com.liomix.mikomi.feature.search.result.SearchResultScreen
 import kotlinx.serialization.Serializable

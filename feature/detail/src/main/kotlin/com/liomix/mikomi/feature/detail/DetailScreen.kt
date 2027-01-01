@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liomix.mikomi.core.component.EmptyState
 import com.liomix.mikomi.core.component.EnterStart
 import com.liomix.mikomi.core.component.LocalToastState
-import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.componentpro.PlaybackSourceSheet
 import com.liomix.mikomi.core.layout.BaseLayout
 import com.liomix.mikomi.core.theme.Theme
@@ -74,7 +74,7 @@ fun DetailScreen(
     // 改为不占外层 padding，让列表铺到屏幕底部，让位交给列表自己的 contentPadding
     val isCommentsTab = selectedTab == DetailTab.Comments
     // 概览区入场时钟挂在页面这一层：切走标签时概览内容区会重建，时钟留在页面上才不会把「已播过」忘掉
-    val overviewEnter = rememberRegionEnter(
+    val overviewEnter = rememberRegionEnterState(
         ready = anime != null,
         rhythm = Theme.motion.detailEnter,
         start = EnterStart.WithPageTransition,

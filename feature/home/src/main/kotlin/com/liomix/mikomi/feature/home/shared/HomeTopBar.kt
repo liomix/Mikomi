@@ -35,7 +35,7 @@ import com.liomix.mikomi.core.component.Glass
 import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.componentpro.sharedSearchPill
+import com.liomix.mikomi.core.componentpro.motion.sharedSearchPill
 import com.liomix.mikomi.core.theme.GlassDefaults
 import com.liomix.mikomi.core.theme.GlassRole
 import com.liomix.mikomi.core.theme.Theme

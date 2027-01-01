@@ -58,8 +58,8 @@ import com.liomix.mikomi.core.component.Tag
 import com.liomix.mikomi.core.component.TagStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.rememberLottieFrame
-import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
-import com.liomix.mikomi.core.componentpro.RevealAnchor
+import com.liomix.mikomi.core.componentpro.motion.LocalDayNightSwitch
+import com.liomix.mikomi.core.componentpro.motion.RevealAnchor
 import com.liomix.mikomi.core.theme.GlassSpec
 import com.liomix.mikomi.core.theme.Hue
 import com.liomix.mikomi.core.theme.Theme

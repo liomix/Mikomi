@@ -45,9 +45,9 @@ import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.rememberImageCached
-import com.liomix.mikomi.core.componentpro.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
-import com.liomix.mikomi.core.componentpro.toImageAlignment
+import com.liomix.mikomi.core.componentpro.motion.sharedCoverElement
+import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.bannerCrop
 import com.liomix.mikomi.core.model.sharedElementKey

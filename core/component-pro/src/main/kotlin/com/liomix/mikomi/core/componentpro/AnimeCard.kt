@@ -39,6 +39,8 @@ import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.SkeletonDirection
 import com.liomix.mikomi.core.component.rememberImageCached
+import com.liomix.mikomi.core.componentpro.motion.SharedCover
+import com.liomix.mikomi.core.componentpro.motion.sharedTitleElement
 import com.liomix.mikomi.core.theme.Theme
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.resolvedCoverUrl

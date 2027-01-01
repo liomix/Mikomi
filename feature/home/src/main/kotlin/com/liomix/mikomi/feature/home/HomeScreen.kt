@@ -48,7 +48,7 @@ import com.liomix.mikomi.core.component.rememberRefreshState
 import com.liomix.mikomi.core.component.LocalRefreshing
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.prefetchImages
-import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.theme.Theme
@@ -186,7 +186,7 @@ fun HomeScreen(
     }
     // 网格首次从无数据到有数据时播放一次顺序入场：只播放这一次，分页追加、下拉刷新、
     // 滚动回来都不重播；整组共用这一个进度（0..1 线性），逐项进度在 graphicsLayer 里自行换算
-    val gridEnter = rememberRegionEnter(ready = state.trending.isNotEmpty())
+    val gridEnter = rememberRegionEnterState(ready = state.trending.isNotEmpty())
 
     // 封面预取：卡片实际测到的列宽（px），覆盖盒子的高度由 2:3 比例推出；
     // 尺寸与 Image 布局约束一致，内存缓存键才会命中，滚动露新行时不再卡在首轮解码。

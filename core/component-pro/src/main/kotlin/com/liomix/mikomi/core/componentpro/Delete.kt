@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.Layout
 import com.liomix.mikomi.core.component.AlertDialog
 import com.liomix.mikomi.core.component.AlertType
 import com.liomix.mikomi.core.component.rememberHaptic
+import com.liomix.mikomi.core.componentpro.motion.animateGridItemMotion
 import com.liomix.mikomi.core.componentpro.shatter.BatchParticleBudget
 import com.liomix.mikomi.core.componentpro.shatter.Shatter
 import com.liomix.mikomi.core.componentpro.shatter.ShatterState
@@ -70,19 +71,19 @@ class DeleteState internal constructor(
     private val haptic: (HapticToken) -> Unit,
 ) {
     /** 当前待确认请求；null 表示不在确认态 */
-    internal var confirming by mutableStateOf<DeleteRequest?>(null)
+    internal var pendingConfirmation by mutableStateOf<DeleteRequest?>(null)
         private set
 
     /** 最近一次请求：确认 / 取消后保留，供弹窗退场动画期间继续显示原文案与锚点 */
     internal var dialogRequest by mutableStateOf<DeleteRequest?>(null)
         private set
 
-    private var active: DeleteRequest? = null
-    private val remaining = mutableSetOf<String>()
-    private val targets = mutableMapOf<String, ShatterState>()
+    private var activeRequest: DeleteRequest? = null
+    private val pendingIds = mutableSetOf<String>()
+    private val shatterTargets = mutableMapOf<String, ShatterState>()
 
     /** 是否正在确认或粉碎中 */
-    val isBusy: Boolean get() = confirming != null || active != null
+    val isBusy: Boolean get() = pendingConfirmation != null || activeRequest != null
 
     /**
      * 请求删除单条：触发长按震动；按 [confirm] 决定先弹确认框还是直接尘化。
@@ -110,7 +111,7 @@ class DeleteState internal constructor(
             beginDelete(request)
         } else {
             dialogRequest = request
-            confirming = request
+            pendingConfirmation = request
         }
     }
 
@@ -134,54 +135,54 @@ class DeleteState internal constructor(
 
     private fun showConfirmDialog(request: DeleteRequest) {
         dialogRequest = request
-        confirming = request
+        pendingConfirmation = request
     }
 
     internal fun dismiss() {
-        confirming = null
+        pendingConfirmation = null
     }
 
     internal fun confirm() {
-        val request = confirming ?: return
-        confirming = null
+        val request = pendingConfirmation ?: return
+        pendingConfirmation = null
         beginDelete(request)
     }
 
     /** 把请求交给已挂载的目标开始尘化；不可见 / 未挂载的条目直接算完成，避免批次卡死 */
     private fun beginDelete(request: DeleteRequest) {
-        active = request
-        remaining.clear()
-        remaining.addAll(request.ids)
+        activeRequest = request
+        pendingIds.clear()
+        pendingIds.addAll(request.ids)
         // 同批一起起的尘化按实际参与的目标数平分总预算，单项时预算高于样式上限即不生效
-        val mounted = request.ids.mapNotNull { targets[it] }
+        val mounted = request.ids.mapNotNull { shatterTargets[it] }
         val particleLimit = if (mounted.isEmpty()) null else BatchParticleBudget / mounted.size
         val finishedImmediately = request.ids.filter { id ->
-            val target = targets[id]
+            val target = shatterTargets[id]
             target == null || !target.shatter(particleLimit = particleLimit)
         }
-        remaining.removeAll(finishedImmediately.toSet())
-        if (remaining.isEmpty()) finishActiveRequest()
+        pendingIds.removeAll(finishedImmediately.toSet())
+        if (pendingIds.isEmpty()) finishActiveRequest()
     }
 
     internal fun register(id: String, shatter: ShatterState) {
-        targets[id] = shatter
+        shatterTargets[id] = shatter
     }
 
     internal fun unregister(id: String, shatter: ShatterState) {
-        if (targets[id] === shatter) targets.remove(id)
+        if (shatterTargets[id] === shatter) shatterTargets.remove(id)
         // 正在粉碎的条目滚出屏幕 / 被外部移除时也按完成计
-        if (active != null && remaining.remove(id) && remaining.isEmpty()) finishActiveRequest()
+        if (activeRequest != null && pendingIds.remove(id) && pendingIds.isEmpty()) finishActiveRequest()
     }
 
     internal fun onShattered(id: String) {
-        if (active == null) return
-        if (remaining.remove(id) && remaining.isEmpty()) finishActiveRequest()
+        if (activeRequest == null) return
+        if (pendingIds.remove(id) && pendingIds.isEmpty()) finishActiveRequest()
     }
 
     private fun finishActiveRequest() {
-        val request = active ?: return
-        active = null
-        remaining.clear()
+        val request = activeRequest ?: return
+        activeRequest = null
+        pendingIds.clear()
         request.onDeleted()
     }
 }
@@ -195,7 +196,7 @@ fun rememberDeleteState(): DeleteState {
 
 /**
  * L3 页内组件动效 · 内容增删（删除侧）：绑定单个可删除条目的删除外壳，外层尺寸由 [content] 决定。
- * 纵向让位由这里负责，网格的换列 / 换行由调用方套上 [animateItemMotion] 补位。
+ * 纵向让位由这里负责，网格的换列 / 换行由调用方套上 [animateGridItemMotion] 补位。
  *
  * 生命周期：粉碎成尘 → **尘粒刚起飞占位就开始收拢** → 尘埃落定且高度归零后通知 [DeleteState]。
  * 列表不等尘化播完才让位：尘粒一开始飘，占位高度就用 [Theme.motion.standardMs] 收拢到 0，
@@ -281,7 +282,7 @@ fun DeleteTarget(
 fun DeleteDialog(state: DeleteState) {
     val request = state.dialogRequest ?: return
     AlertDialog(
-        visible = state.confirming != null,
+        visible = state.pendingConfirmation != null,
         type = AlertType.Error,
         title = request.title,
         anchor = request.anchor,

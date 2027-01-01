@@ -2,7 +2,7 @@ package com.liomix.mikomi.feature.home
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.liomix.mikomi.core.componentpro.SharedElementHost
+import com.liomix.mikomi.core.componentpro.motion.SharedElementHost
 import com.liomix.mikomi.core.model.AnimePreview
 import kotlinx.serialization.Serializable
 

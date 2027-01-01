@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.componentpro.motion
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box

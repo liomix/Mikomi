@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.liomix.mikomi.core.component.RegionEnter
+import com.liomix.mikomi.core.component.RegionEnterState
 import com.liomix.mikomi.core.component.Skeleton
 import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.Tag
@@ -54,7 +54,7 @@ private const val EmptySynopsis = "暂无简介"
 internal fun DetailOverviewContent(
     anime: Anime,
     isLoading: Boolean,
-    enter: RegionEnter,
+    enter: RegionEnterState,
     modifier: Modifier = Modifier,
 ) {
     if (isLoading) {

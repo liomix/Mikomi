@@ -44,12 +44,12 @@ import com.liomix.mikomi.core.component.SkeletonGroup
 import com.liomix.mikomi.core.component.TextScrolling
 import com.liomix.mikomi.core.component.rememberImagePainter
 import com.liomix.mikomi.core.component.EnterStart
-import com.liomix.mikomi.core.component.rememberRegionEnter
+import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
-import com.liomix.mikomi.core.componentpro.SharedCover
-import com.liomix.mikomi.core.componentpro.sharedWideTitleElement
-import com.liomix.mikomi.core.componentpro.toImageAlignment
+import com.liomix.mikomi.core.componentpro.motion.SharedCover
+import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
 import com.liomix.mikomi.core.model.CoverShape
@@ -256,8 +256,8 @@ private fun SummaryBody(
     imageAlignment: Alignment,
     modifier: Modifier = Modifier,
 ) {
-    // 随页面进入立即起播，与共享封面转场共用同一段窗口；数据晚到时按当前进度原地接上，不补播
-    val factsEnter = rememberRegionEnter(
+    // 随页面进入立即起播，与页面转场同起点；就绪晚于转场则在就绪时起播，不补播已落定的区域
+    val factsEnter = rememberRegionEnterState(
         ready = true,
         rhythm = Theme.motion.detailEnter,
         start = EnterStart.WithPageTransition,

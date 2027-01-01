@@ -51,11 +51,11 @@ import com.liomix.mikomi.core.component.LocalToastState
 import com.liomix.mikomi.core.component.Toast
 import com.liomix.mikomi.core.component.rememberBackdrop
 import com.liomix.mikomi.core.component.rememberToastState
-import com.liomix.mikomi.core.componentpro.DayNightSwitch
-import com.liomix.mikomi.core.componentpro.SharedElementLayout
-import com.liomix.mikomi.core.componentpro.LocalDayNightSwitch
-import com.liomix.mikomi.core.componentpro.RevealAnchor
-import com.liomix.mikomi.core.componentpro.RevealOverlay
+import com.liomix.mikomi.core.componentpro.motion.DayNightSwitch
+import com.liomix.mikomi.core.componentpro.motion.SharedElementLayout
+import com.liomix.mikomi.core.componentpro.motion.LocalDayNightSwitch
+import com.liomix.mikomi.core.componentpro.motion.RevealAnchor
+import com.liomix.mikomi.core.componentpro.motion.RevealOverlay
 import com.liomix.mikomi.core.theme.GlassSpec
 import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.core.theme.Theme

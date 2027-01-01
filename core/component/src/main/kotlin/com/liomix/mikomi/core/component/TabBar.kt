@@ -140,7 +140,7 @@ class TabBarState internal constructor(
     private val scope: CoroutineScope,
 ) {
     /** 连续下标：拖动时等于指尖，松手后由弹簧接管 */
-    var position by mutableFloatStateOf(initialIndex.toFloat())
+    var indicatorPosition by mutableFloatStateOf(initialIndex.toFloat())
         private set
 
     private var animation: Job? = null
@@ -149,7 +149,7 @@ class TabBarState internal constructor(
     internal fun dragTo(value: Float) {
         animation?.cancel()
         animationTarget = null
-        position = value
+        indicatorPosition = value
     }
 
     internal fun springTo(
@@ -161,10 +161,10 @@ class TabBarState internal constructor(
         animationTarget = target
         animation = scope.launch {
             animate(
-                initialValue = position,
+                initialValue = indicatorPosition,
                 targetValue = target,
                 animationSpec = animationSpec,
-            ) { value, _ -> position = value }
+            ) { value, _ -> indicatorPosition = value }
         }
     }
 }
@@ -179,7 +179,7 @@ fun rememberTabBarState(initialIndex: Int = 0): TabBarState {
 /**
  * 标签栏：指示器在标签间滑动，支持按住拖动与松手落位；三种样式各自自带容器。
  *
- * 指示器几何与文字着色只在绘制阶段读 [TabBarState.position]，拖动/弹簧期间不重组、不重排。
+ * 指示器几何与文字着色只在绘制阶段读 [TabBarState.indicatorPosition]，拖动/弹簧期间不重组、不重排。
  * 页面级左右滑切页由 ③ 层 `TabPager` 承担；手势只接管横向，纵向留给外层滚动。
  *
  * @param tabs 标签名；给了 [content] 时只作语义身份，不参与量宽
@@ -374,7 +374,7 @@ private fun TabBarLayout(
                 .matchParentSize()
                 .tabIndicator(
                     style = style,
-                    position = { state.position },
+                    position = { state.indicatorPosition },
                     lastIndex = lastIndex,
                     cell = cell,
                     labelWidths = labelWidths,
@@ -406,14 +406,14 @@ private fun TabBarLayout(
                         // 落点看指示器位置而非位移：越过半格就换；整页滑动只切相邻标签
                         val target = if (paged) {
                             when {
-                                state.position >= currentSelected + 0.5f ->
+                                state.indicatorPosition >= currentSelected + 0.5f ->
                                     (currentSelected + 1).coerceAtMost(lastIndex)
-                                state.position <= currentSelected - 0.5f ->
+                                state.indicatorPosition <= currentSelected - 0.5f ->
                                     (currentSelected - 1).coerceAtLeast(0)
                                 else -> currentSelected
                             }
                         } else {
-                            state.position.roundToInt().coerceIn(0, lastIndex)
+                            state.indicatorPosition.roundToInt().coerceIn(0, lastIndex)
                         }
                         // 先弹向落点再回调选中项，避免选中变化触发的 springTo 重复起跳
                         state.springTo(target.toFloat(), selectionSpec)
@@ -441,7 +441,7 @@ private fun TabBarLayout(
                             idle = idleColor,
                             active = activeColor,
                             weight = {
-                                val p = state.position.coerceIn(0f, lastIndex.toFloat())
+                                val p = state.indicatorPosition.coerceIn(0f, lastIndex.toFloat())
                                 (1f - abs(index - p)).coerceIn(0f, 1f)
                             },
                         ),
@@ -558,7 +558,7 @@ fun Modifier.tabSwipe(
             val down = awaitFirstDown(requireUnconsumed = false)
             velocityTracker.addPointerInputChange(down)
             val fromIndex = selectedIndex.coerceIn(0, lastIndex)
-            val startPosition = state.position
+            val startPosition = state.indicatorPosition
             // 只允许拖向相邻标签
             val minPosition = (fromIndex - 1).coerceAtLeast(0).toFloat()
             val maxPosition = (fromIndex + 1).coerceAtMost(lastIndex).toFloat()
@@ -589,8 +589,8 @@ fun Modifier.tabSwipe(
             val target = when {
                 velocityX <= -flingThresholdPx -> (fromIndex + 1).coerceAtMost(lastIndex)
                 velocityX >= flingThresholdPx -> (fromIndex - 1).coerceAtLeast(0)
-                state.position >= fromIndex + 0.5f -> (fromIndex + 1).coerceAtMost(lastIndex)
-                state.position <= fromIndex - 0.5f -> (fromIndex - 1).coerceAtLeast(0)
+                state.indicatorPosition >= fromIndex + 0.5f -> (fromIndex + 1).coerceAtMost(lastIndex)
+                state.indicatorPosition <= fromIndex - 0.5f -> (fromIndex - 1).coerceAtLeast(0)
                 else -> fromIndex
             }
             state.springTo(target.toFloat())

@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.componentpro.motion
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -11,16 +11,21 @@ import com.liomix.mikomi.core.theme.Theme
  *
  * 被删条目已经先粉碎并收拢过占位（见 [DeleteTarget]），纵向的「往上收」由收拢本身带动；
  * 这里补的是网格独有的「换列 / 换行」—— 后面几张卡要从第 2 列滑到第 1 列，只能靠 placement 动画。
- * 时长与曲线取 [Theme.motion] 的通用位移参数，不另立令牌。
+ * 位移用通用正向节奏（`standardMs` + `enterEasing`），新条目淡入用即时节奏，退场淡出走加速清出，
+ * 与 L1 的进退方向保持一致。
  */
 @Composable
-fun LazyGridItemScope.animateItemMotion(): Modifier = Modifier.animateItem(
+fun LazyGridItemScope.animateGridItemMotion(): Modifier = Modifier.animateItem(
     placementSpec = tween(
         durationMillis = Theme.motion.standardMs,
         easing = Theme.motion.enterEasing,
     ),
-    fadeOutSpec = tween(
+    fadeInSpec = tween(
         durationMillis = Theme.motion.quickMs,
         easing = Theme.motion.enterEasing,
+    ),
+    fadeOutSpec = tween(
+        durationMillis = Theme.motion.exitMs,
+        easing = Theme.motion.exitEasing,
     ),
 )

@@ -1,4 +1,4 @@
-package com.liomix.mikomi.core.componentpro
+package com.liomix.mikomi.core.componentpro.motion
 
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterTransition
@@ -27,6 +27,7 @@ import com.liomix.mikomi.core.component.Image
 import com.liomix.mikomi.core.component.ImageLoadState
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
+import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.resolvedCoverUrl
 import com.liomix.mikomi.core.model.sharedElementKey

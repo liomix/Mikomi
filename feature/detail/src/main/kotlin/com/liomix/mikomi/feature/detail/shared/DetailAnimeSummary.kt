@@ -48,7 +48,7 @@ import com.liomix.mikomi.core.component.rememberRegionEnterState
 import com.liomix.mikomi.core.component.staggeredReveal
 import com.liomix.mikomi.core.componentpro.AnimeCardDefaults
 import com.liomix.mikomi.core.componentpro.motion.SharedCover
-import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
 import com.liomix.mikomi.core.model.Anime
 import com.liomix.mikomi.core.model.CoverCrop
@@ -130,12 +130,12 @@ fun DetailAnimeSummary(
                     bottom = Theme.spacing.lg,
                 ),
         ) {
-            // 只有宽幅入口共享标题；海报网格族 ⇄ 详情只共享封面，标题各留原位
+            // 只有宽幅入口（Banner）共享标题；封面网格页 ⇄ 详情只共享封面，标题各留原位
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
-                modifier = Modifier.sharedWideTitleElement(
+                modifier = Modifier.sharedTitleElement(
                     sharedElementKey = sharedElementKey.takeIf {
                         coverShape == CoverShape.Wide
                     },

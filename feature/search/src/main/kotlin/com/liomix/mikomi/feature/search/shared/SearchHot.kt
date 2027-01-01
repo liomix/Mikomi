@@ -45,10 +45,9 @@ import com.liomix.mikomi.core.component.TabBar
 import com.liomix.mikomi.core.component.TabBarDefaults
 import com.liomix.mikomi.core.component.TabBarStyle
 import com.liomix.mikomi.core.component.rememberImageCached
-import com.liomix.mikomi.core.componentpro.motion.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.sharedBannerElement
+import com.liomix.mikomi.core.componentpro.motion.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
-import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.bannerCrop
 import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.model.SearchHot
@@ -229,9 +228,8 @@ private fun HotCard(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .sharedCoverElement(
+                .sharedBannerElement(
                     sharedElementKey = item.sharedElementKey,
-                    coverShape = CoverShape.Wide,
                     shape = shape,
                 )
                 .clip(shape),
@@ -281,7 +279,7 @@ private fun HotCard(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = Theme.spacing.lg, end = Theme.spacing.sm)
-                    .sharedWideTitleElement(sharedElementKey = item.sharedElementKey),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
             )
         } else {
             Text(
@@ -294,7 +292,7 @@ private fun HotCard(
                     .align(Alignment.CenterStart)
                     .padding(horizontal = Theme.spacing.lg)
                     .fillMaxWidth(0.62f)
-                    .sharedWideTitleElement(sharedElementKey = item.sharedElementKey),
+                    .sharedTitleElement(sharedElementKey = item.sharedElementKey),
             )
         }
     }

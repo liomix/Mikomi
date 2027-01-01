@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import com.liomix.mikomi.core.componentpro.motion.SharedFamily
 import com.liomix.mikomi.core.model.PageMotion
 import com.liomix.mikomi.core.theme.Motion
 import com.liomix.mikomi.feature.detail.DetailRoute
@@ -60,9 +61,10 @@ private object PageTransitionDefaults {
  * - **方向性整页位移**（[PageTransitionKind.Push] / [PageTransitionKind.Stage]）：两页共用
  *   [Motion.pageMs] + [Motion.enterEasing]，整页不透明地一进一退 —— 不用 alpha 淡化，
  *   避免两页同时半透明叠影和整页离屏层；
- * - **非方向性淡化**（[PageTransitionKind.Sibling] / [PageTransitionKind.Fade] /
- *   [PageTransitionKind.SharedElement]）：新页用 [Motion.standardMs] + [Motion.enterEasing] 减速落位，
- *   旧页用 [Motion.exitMs] + [Motion.exitEasing] 加速清出，不让两页长时间各半透明叠在一起。
+ * - **非方向性淡化**（[PageTransitionKind.Sibling] / [PageTransitionKind.Fade]）：新页用
+ *   [Motion.standardMs] + [Motion.enterEasing] 减速落位，旧页用 [Motion.exitMs] + [Motion.exitEasing] 加速清出；
+ * - **共享元素配对页**（[PageTransitionKind.SharedElement]）：新旧页同样淡化让位，但新页淡入取
+ *   [Motion.sharedElementMs]，与共享元素同拍落定（旧页仍按 [Motion.exitMs] 加速清出）。
  *
  * 视觉口径：
  * - 层级进入：新页从右侧铺满滑入，旧页向左退让 1/3 屏做视差；返回完全逆过程；
@@ -74,6 +76,7 @@ private object PageTransitionDefaults {
 class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
     private val pageMs: Int = motion.pageMs
     private val fadeInMs: Int = motion.standardMs
+    private val sharedInMs: Int = motion.sharedElementMs
     private val fadeOutMs: Int = motion.exitMs
     private val enterCurve: Easing = motion.enterEasing
     private val exitCurve: Easing = motion.exitEasing
@@ -83,7 +86,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
             PageTransitionKind.Sibling, PageTransitionKind.Fade ->
                 fadeIn(tween(fadeInMs, easing = enterCurve))
             PageTransitionKind.SharedElement ->
-                fadeIn(tween(fadeInMs, easing = enterCurve))
+                fadeIn(tween(sharedInMs, easing = enterCurve))
             PageTransitionKind.Stage ->
                 slideInVertically(tween(pageMs, easing = enterCurve)) { height ->
                     height / PageTransitionDefaults.StageRiseDivisor
@@ -117,7 +120,7 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
             PageTransitionKind.Sibling, PageTransitionKind.Fade ->
                 fadeIn(tween(fadeInMs, easing = enterCurve))
             PageTransitionKind.SharedElement ->
-                fadeIn(tween(fadeInMs, easing = enterCurve))
+                fadeIn(tween(sharedInMs, easing = enterCurve))
             PageTransitionKind.Stage ->
                 fadeIn(tween(pageMs, easing = enterCurve)) +
                     scaleIn(
@@ -166,47 +169,31 @@ class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
 }
 
 /**
- * 共享元素转场的配对规则（唯一声明处）：页面只声明自己属于哪个「共享元素族」，
- * 哪些路由之间允许配对在这里统一判断。
+ * 共享元素转场的配对规则（唯一声明处）：按页面参与的共享元素族求交集，
+ * 两页有共同的主族（Cover / Banner / SearchBox）才命中配对；Title 随同条目主族自动成立，不单独参与判断。
  *
- * - **海报网格族**（首页动漫区、搜索结果、个人页收藏区、收藏完整页）彼此之间、以及与详情之间；
- *   同族之间是卡片同层展开 / 收起（例如首页 ⇄ 个人页收藏 tab）；
- * - **宽幅封面源**（搜索页热搜卡片）⇄ 详情；
- * - **搜索胶囊族**（首页搜索入口、搜索页顶栏、搜索结果顶栏）彼此之间；
- * - 其余路由组合一律不配对。
+ * | 页面 | 参与族 |
+ * |---|---|
+ * | 首页 | Cover（海报封面）、Banner（轮播）、SearchBox（搜索入口）；Title 随主族 |
+ * | 搜索结果 | Cover（海报封面）、SearchBox（顶栏搜索框）；Title 随 Cover |
+ * | 搜索页 | Banner（热搜）、SearchBox（顶栏搜索框）；Title 随 Banner |
+ * | 详情 | Cover（竖版封面落点）、Banner（宽幅封面落点）；Title 随 Banner |
+ * | 个人页 / 收藏完整页 | Cover（海报封面）；Title 随 Cover |
  *
- * 配对命中后页面本体走 [PageTransitionKind.SharedElement]（只交叉淡化），
- * 元素级运动由共享元素转场负责，节奏见 `SharedElementHost`。
+ * 命中配对后页面本体走 [PageTransitionKind.SharedElement]（淡化让位，进入与元素同拍），
+ * 元素级运动由各族负责，节奏归族不归页面。
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedElementPair(): Boolean {
-    val from = initialState.destination
-    val to = targetState.destination
-    val fromDetail = from.hasRoute<DetailRoute>()
-    val toDetail = to.hasRoute<DetailRoute>()
-
-    val fromCover = from.isCoverGridSurface()
-    val toCover = to.isCoverGridSurface()
-    val coverGridPair = (fromCover && toCover) ||
-        (fromCover && toDetail) ||
-        (fromDetail && toCover)
-
-    val widePair = (from.hasRoute<SearchRoute>() && toDetail) ||
-        (fromDetail && to.hasRoute<SearchRoute>())
-
-    val pillPair = from.isSearchPillSurface() && to.isSearchPillSurface()
-
-    return coverGridPair || widePair || pillPair
+private fun NavDestination.sharedFamilies(): Set<SharedFamily> = when {
+    hasRoute<HomeRoute>() -> setOf(SharedFamily.Cover, SharedFamily.Banner, SharedFamily.SearchBox)
+    hasRoute<SearchResultRoute>() -> setOf(SharedFamily.Cover, SharedFamily.SearchBox)
+    hasRoute<SearchRoute>() -> setOf(SharedFamily.Banner, SharedFamily.SearchBox)
+    hasRoute<DetailRoute>() -> setOf(SharedFamily.Cover, SharedFamily.Banner)
+    hasRoute<ProfileRoute>() || hasRoute<ProfileCollectRoute>() -> setOf(SharedFamily.Cover)
+    else -> emptySet()
 }
 
-/** 海报网格族的页面：这些路由里的 `AnimeCard` 共用 `cover:<id>` 共享元素 key */
-private fun NavDestination.isCoverGridSurface(): Boolean =
-    hasRoute<HomeRoute>() ||
-        hasRoute<SearchResultRoute>() ||
-        hasRoute<ProfileRoute>() ||
-        hasRoute<ProfileCollectRoute>()
-
-/** 搜索胶囊族的页面：这些路由里的搜索框共用同一枚共享元素 key */
-private fun NavDestination.isSearchPillSurface(): Boolean =
-    hasRoute<HomeRoute>() ||
-        hasRoute<SearchRoute>() ||
-        hasRoute<SearchResultRoute>()
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSharedElementPair(): Boolean {
+    val from = initialState.destination.sharedFamilies()
+    val to = targetState.destination.sharedFamilies()
+    return from.isNotEmpty() && to.isNotEmpty() && (from intersect to).isNotEmpty()
+}

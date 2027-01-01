@@ -65,8 +65,8 @@ data class AnimePreview(
 
 /**
  * 竖版海报卡的共享元素 key：按所在列表的番剧 id（同屏网格按 id 去重）。
- * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页同属「海报网格族」，共用这把 key；
- * 哪些路由配对允许共享统一由 app 的 `PageTransitions` 声明，这里只负责条目身份。
+ * 首页动漫区、搜索结果、个人页收藏区 / 收藏完整页共用这把 Cover 族 key；
+ * 哪些页面之间允许配对由 app 的 `PageTransitions` 按共享元素族声明，这里只负责条目身份。
  */
 fun coverSharedElementKey(animeId: String) = "cover:$animeId"
 

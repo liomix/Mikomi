@@ -138,7 +138,7 @@ fun AnimeCard(
         }
         Spacer(Modifier.height(Theme.spacing.xs))
         Box(modifier = Modifier.fillMaxWidth()) {
-            // 网格族标题一律登记，族内互配；详情对海报不发标题 key，不会配到详情
+            // 标题族一律登记，封面网格页之间互配；详情对 Portrait 封面不发标题 key，不会配到详情
             TextScrolling(
                 text = anime.title,
                 style = MaterialTheme.typography.bodyMedium,

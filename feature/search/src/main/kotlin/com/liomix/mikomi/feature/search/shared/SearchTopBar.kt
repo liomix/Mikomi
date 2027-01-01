@@ -25,7 +25,7 @@ import com.liomix.mikomi.core.component.SearchBoxDefaults
 import com.liomix.mikomi.core.component.SearchBoxStyle
 import com.liomix.mikomi.core.component.icon.IconSource
 import com.liomix.mikomi.core.component.icon.MikomiIcon
-import com.liomix.mikomi.core.componentpro.motion.sharedSearchPill
+import com.liomix.mikomi.core.componentpro.motion.sharedSearchBoxElement
 import com.liomix.mikomi.core.theme.IconSize
 import com.liomix.mikomi.core.theme.Theme
 
@@ -98,7 +98,7 @@ internal fun SearchTopBar(
             style = SearchBoxStyle.Tinted,
             modifier = Modifier
                 .weight(1f)
-                .sharedSearchPill(),
+                .sharedSearchBoxElement(),
             onSearch = onSearch,
             onClear = onClear,
         )

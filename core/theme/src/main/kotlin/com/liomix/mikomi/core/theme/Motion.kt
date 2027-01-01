@@ -57,10 +57,10 @@ data class EnterRhythm(
  *   - **内容增删**（`DeleteTarget` / `DeleteState` + `animateGridItemMotion`）：删除条目时先粉碎成尘，
  *     尘粒一起飞就把占位高度按 `standardMs` 收拢到 0，其余条目立刻补位滑上来（网格换列 / 换行由
  *     `animateGridItemMotion` 的 placement 补上，fadeIn 取 `quickMs`、fadeOut 取 `exitMs`）；高度归零且尘粒落定后才摘数据。
- * - **共享元素转场**（`core:component-pro` 的 `SharedElementLayout` / `SharedElementHost`）：
- *   跨页共享元素连续变形；按共享元素族声明配对（海报网格族、搜索胶囊族、宽幅封面源），
- *   整块共享走 `sharedElement`、边界共享走 `sharedBounds`；进详情展开用 `detailCoverEnterMs`，
- *   返回与同层联动用 `standardMs`；命中配对时 L1 页面本体只做 SharedElement 淡化。
+ * - **共享元素转场**（`core:component-pro` 的 `motion` 包）：跨页共享元素连续变形，按内容与归属分四族 ——
+ *   封面 Cover（整块 `sharedElement`）、横幅 Banner / 标题 Title / 搜索框 SearchBox（边界 `sharedBounds` + 末段换画）。
+ *   四族共用 [sharedElementMs]（前进 / 返回对称）与末段 `quickMs` 换画，节奏归族不归页面；
+ *   命中配对时 L1 页面本体只做 SharedElement 淡化，与元素同拍落定。
  * - **其余页内动效不立层，在各自组件内实现**：浮层显隐（`AlertDialog` / `BottomSheet` / `SideSheet` /
  *   `Popup` / `Toast`）、展开收起、滚动联动、跟手吸附、控件微反馈（开关 / 按下 / 选中）各归组件；
  *   专属特效（`Shatter` 尘化、日夜擦除 `revealMs` / `revealEasing`）同样各自持有。它们只复用这里的
@@ -108,7 +108,7 @@ data class Motion(
     ),
     /**
      * 详情页区块的入场节奏（事实行 / 概览段 / 悬浮按钮组）：随页面转场同时起播，
-     * 整组窗口与 L1 方向性页面时长 [pageMs] 对齐，封面/页面落定时内容正好收尾。
+     * 整组窗口（`staggerCapMs + itemDurationMs = 300`）与共享元素落点 [sharedElementMs] 对齐，落地时内容正好收尾。
      */
     val detailEnter: EnterRhythm = EnterRhythm(
         itemDurationMs = 220,
@@ -119,10 +119,10 @@ data class Motion(
     ),
 ) {
     /**
-     * 首页 → 详情的共享封面转场时长：共享元素转场自有节奏，独立于 L2 文字入场窗口，
-     * 不随 `detailEnter` 的调整被动变化。
+     * 共享元素转场时长：四族（封面 / 横幅 / 标题 / 搜索框）共用，前进与返回同一时值同一条曲线。
+     * 与详情区块入场的整组窗口、配对页面的淡入同拍，落地即内容收尾。
      */
-    val detailCoverEnterMs: Int = 500
+    val sharedElementMs: Int = 300
 
     companion object {
         val Default = Motion()

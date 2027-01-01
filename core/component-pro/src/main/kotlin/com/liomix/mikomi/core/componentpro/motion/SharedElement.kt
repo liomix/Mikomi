@@ -9,7 +9,6 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -22,7 +21,12 @@ import com.liomix.mikomi.core.theme.Theme
 /** 全局共享元素转场作用域：由 app 的 [SharedElementLayout] 提供 */
 private val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
-/** 当前页的共享元素转场作用域：由该页的 [SharedElementHost] 提供 */
+/**
+ * 当前页的共享元素转场作用域：由该页的 [SharedElementHost] 提供。
+ *
+ * 只负责「怎么登记」：把共享元素 / 共享边界挂到全局转场坐标系，并按页面声明决定渲染层级；
+ * 具体某个族走整块还是边界、用哪条节奏，全部由调用方（各族入口）显式传入，这里不猜页面身份。
+ */
 @Stable
 class SharedElementScope internal constructor(
     private val transitionScope: SharedTransitionScope,
@@ -30,7 +34,7 @@ class SharedElementScope internal constructor(
     private val defaultBoundsTransform: BoundsTransform,
     private val renderInPlace: Boolean,
 ) {
-    /** 整块共享：同一条目内容跟着边界一起缩放（如海报封面） */
+    /** 整块共享：同一条目内容跟着边界一起缩放（Cover 族） */
     @Composable
     internal fun sharedElement(
         modifier: Modifier,
@@ -48,7 +52,7 @@ class SharedElementScope internal constructor(
         )
     }
 
-    /** 共享边界：容器边界负责变形、两端内容各自淡入淡出（如搜索胶囊：壳不变的是同一条，内容会换） */
+    /** 共享边界：容器边界负责变形、两端内容各自换场（Banner / Title / SearchBox 族） */
     @Composable
     internal fun sharedBounds(
         modifier: Modifier,
@@ -91,12 +95,10 @@ fun SharedElementLayout(
  * 单个页面的共享元素转场宿主：在导航目标的 `composable` 里包住页面，
  * 把该页的 `animatedVisibilityScope` 交给共享元素转场，它才知道这一页何时进场 / 退场。
  *
- * 边界节奏按页面角色声明，不做几何猜测：
- * - [coverTarget] = true 只给封面落点页（详情）：放大进入按 `detailCoverEnterMs`，与详情区块入场同窗；
- * - 其余页面（来源页、返回、同层卡片联动）一律 `standardMs`；
- * - 宽幅封面 / 标题 / 搜索胶囊自带显式节奏，不依赖宿主默认值。
+ * 时长与曲线不在这里决定：节奏归族（见 `SharedFamily.kt`），各族入口显式自带；
+ * 宿主只提供公共默认值兜底，不再按页面身份（如详情落点页）改默认时长。
  *
- * 渲染层级按页面角色声明：
+ * 渲染层级按页面容器声明：
  * - [renderInPlace] = true：共享元素留在页面自身层级里做形变，由所在容器（如带头部条的收藏网格）裁剪，
  *   不会浮到页面上方盖住头部 —— 给带页内头部 / 列表容器的页面用；
  * - 默认 false：浮到全局共享转场浮层（跨页封面去详情这类需要越过页面层级的情况）。
@@ -104,7 +106,6 @@ fun SharedElementLayout(
 @Composable
 fun SharedElementHost(
     animatedVisibilityScope: AnimatedVisibilityScope,
-    coverTarget: Boolean = false,
     renderInPlace: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -113,15 +114,12 @@ fun SharedElementHost(
         content()
         return
     }
-    val motion = Theme.motion
-    val scope = remember(shared, animatedVisibilityScope, motion, coverTarget, renderInPlace) {
-        val durationMs = if (coverTarget) motion.detailCoverEnterMs else motion.standardMs
+    val defaultBounds = rememberSharedElementBoundsTransform()
+    val scope = remember(shared, animatedVisibilityScope, defaultBounds, renderInPlace) {
         SharedElementScope(
             transitionScope = shared,
             visibility = animatedVisibilityScope,
-            defaultBoundsTransform = BoundsTransform { _, _ ->
-                tween(durationMillis = durationMs, easing = motion.enterEasing)
-            },
+            defaultBoundsTransform = defaultBounds,
             renderInPlace = renderInPlace,
         )
     }
@@ -129,11 +127,11 @@ fun SharedElementHost(
 }
 
 /**
- * 整块共享元素（如封面）：不在 [SharedElementHost] 里时退化为普通内容，不改变外观。
+ * 整块共享元素（Cover 族）：不在 [SharedElementHost] 里时退化为普通内容，不改变外观。
  *
  * @param key 两端共用的稳定标识
  * @param shape 共享元素转场中的裁切形状（与落点一致，圆角不会在转场中跳）
- * @param boundsTransform 显式覆写边界动画；不传走宿主默认（展开 `detailCoverEnterMs` / 收回 `standardMs`）
+ * @param boundsTransform 边界动画；族入口传入族规则，不传走宿主默认
  */
 @Composable
 internal fun Modifier.sharedElementNode(
@@ -146,14 +144,13 @@ internal fun Modifier.sharedElementNode(
 }
 
 /**
- * 共享边界（外壳一起变形，内容淡入淡出）：用于「首页搜索入口 → 搜索页顶栏搜索框」这类
- * 外形同构、两端内容不同的组件。
+ * 共享边界（Banner / Title / SearchBox 族）：容器边界负责变形、两端内容各自换场。
  *
  * @param key 两端共用的稳定标识
  * @param shape 胶囊 / 容器的裁切形状
- * @param boundsTransform 显式覆写边界动画；不传走宿主默认
- * @param enter 目标页内容淡入；不传用 `quickMs` 淡入
- * @param exit 来源页内容淡出；不传用 `quickMs` 淡出
+ * @param boundsTransform 边界动画；族入口传入族规则，不传走宿主默认
+ * @param enter 目标内容淡入
+ * @param exit 来源内容淡出
  */
 @Composable
 internal fun Modifier.sharedBoundsNode(
@@ -166,19 +163,3 @@ internal fun Modifier.sharedBoundsNode(
     val scope = LocalSharedElementScope.current ?: return this
     return scope.sharedBounds(this, key, shape, boundsTransform, enter, exit)
 }
-
-/**
- * 首页搜索入口与搜索页顶栏搜索框共用的共享元素（共享边界）：
- * - 唯一 key：两端不各自写字符串，改一处就同步；
- * - 都是 40dp 高的圆形胶囊，外壳随边界从首页位置展开到顶栏；
- * - 两端内容（提示文字 / 输入框）按共享边界的默认进入 / 退出淡入淡出；
- * - 节奏直接跟宿主默认（首页 / 搜索页都不是封面落点页 → `standardMs`），不单独出锅：
- *   页面其余部分同时淡入，搜索框不该独自结束时还停在屏幕上等半拍。
- */
-private const val SearchPillKey = "shared-search-pill"
-
-@Composable
-fun Modifier.sharedSearchPill(): Modifier = sharedBoundsNode(
-    key = SearchPillKey,
-    shape = CircleShape,
-)

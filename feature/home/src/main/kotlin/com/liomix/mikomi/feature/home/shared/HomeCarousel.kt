@@ -46,12 +46,11 @@ import com.liomix.mikomi.core.component.R as ComponentR
 import com.liomix.mikomi.core.componentpro.shatter.Shatter
 import com.liomix.mikomi.core.componentpro.shatter.ShatterHost
 import com.liomix.mikomi.core.componentpro.shatter.ShatterStyle
-import com.liomix.mikomi.core.componentpro.motion.sharedCoverElement
-import com.liomix.mikomi.core.componentpro.motion.sharedWideTitleElement
+import com.liomix.mikomi.core.componentpro.motion.sharedBannerElement
+import com.liomix.mikomi.core.componentpro.motion.sharedTitleElement
 import com.liomix.mikomi.core.componentpro.shatter.rememberShatterState
 import com.liomix.mikomi.core.componentpro.motion.toImageAlignment
 import com.liomix.mikomi.core.model.Carousel
-import com.liomix.mikomi.core.model.CoverShape
 import com.liomix.mikomi.core.model.bannerCrop
 import com.liomix.mikomi.core.model.sharedElementKey
 import com.liomix.mikomi.core.theme.Theme
@@ -322,9 +321,8 @@ private fun CarouselItem(
     modifier: Modifier = Modifier,
 ) {
     val sharedCoverModifier = if (sharedElementKey != null) {
-        Modifier.sharedCoverElement(
+        Modifier.sharedBannerElement(
             sharedElementKey = sharedElementKey,
-            coverShape = CoverShape.Wide,
             // 轮播整页出血、静止时是直角：共享元素转场起点保持直角（不让圆角在起跳瞬间突然冒出来），
             // 只有最后一段淡入的详情封面带 12dp 圆角，两端圆角靠换场自然衔接；返回时相反
             shape = RectangleShape,
@@ -389,7 +387,7 @@ private fun CarouselItem(
                     .padding(Theme.spacing.lg)
                     // 标题与封面分开登记：标题共享自己的边界（宽幅入口节奏与封面同步），
                     // 隐藏标题时不登记，详情页照常显示自己的标题
-                    .sharedWideTitleElement(sharedElementKey = sharedElementKey),
+                    .sharedTitleElement(sharedElementKey = sharedElementKey),
             )
         }
     }

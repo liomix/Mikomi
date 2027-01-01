@@ -73,9 +73,7 @@ fun NavGraphBuilder.detailSection(
     ) -> Unit,
 ) {
     composable<DetailRoute> {
-        // 详情是封面落点页：共享元素放大进入用 detailCoverEnterMs（与详情区块入场同窗），
-        // 返回与同层联动走 standardMs
-        SharedElementHost(animatedVisibilityScope = this, coverTarget = true) {
+        SharedElementHost(animatedVisibilityScope = this) {
             DetailScreen(
                 onPlayEpisode = onPlayEpisode,
             )

@@ -44,7 +44,8 @@ data class EnterRhythm(
  * ## 动效系统（全 App 同一套）
  * - **L1 页面转场**（`app` 的 `PageTransitions`）：跨路由页面的**入场 + 退场成对运动**；
  *   按路由关系分 Push 轻推 / Tab 交叉淡化 / SharedElement 共享元素配对页只淡化 /
- *   Stage 播放升起 / Fade 全局淡化，返回反向重演；统一 `standardMs` + `enterEasing`。
+ *   Stage 播放升起 / Fade 全局淡化，返回反向重演；进入统一 `standardMs` + `enterEasing`（减速落位），
+ *   退场统一 `exitMs` + `exitEasing`（加速清出），新旧页不长时间半透明叠在一起。
  * - **L2 区域入场**（`core:component` 的 `rememberRegionEnter` / `staggeredReveal`）：
  *   页面内首次就绪的列表、网格或区块按 `listEnter` / `detailEnter` 错峰淡入上浮，**只做入场、只播一次**，
  *   不做退场；默认等 L1 落定，详情用 `EnterStart.WithPageTransition` 与共享封面转场同窗（`detailCoverEnterMs`）。
@@ -82,6 +83,13 @@ data class Motion(
     val standardMs: Int = 240,
     /** 通用进入曲线：页面转场、抽屉、共享元素、尺寸展开共用的减速曲线 */
     val enterEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
+    /**
+     * 页面退场时长：比入场短一档。退场页快速让出，新页还在减速落位时旧页已经把空间交出来，
+     * 不会出现两页长时间半透明叠影。
+     */
+    val exitMs: Int = 200,
+    /** 页面退场曲线：加速清出（与进入的减速落位相反） */
+    val exitEasing: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f),
     /**
      * 列表 / 网格项的入场节奏：条目多，单项短、错峰密、上浮轻（同 `Theme.spacing.md`），
      * 整组在 [EnterRhythm.windowMs] 内排完，不因条目多越拖越长。

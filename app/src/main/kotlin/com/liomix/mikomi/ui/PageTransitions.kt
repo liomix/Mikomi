@@ -43,61 +43,64 @@ private enum class PageTransitionKind { Push, Tab, SharedElement, Stage, Fade }
  *
  * **入场和退场成对实现**：每次切换由新页 `enter` + 旧页 `exit` 组成；返回由
  * `popEnter` + `popExit` 反向重演同一组语义，不做只进场不退场。
- * 时长与曲线取 [Motion] 的 `standardMs` + `enterEasing`。
+ * 进入走 [Motion.standardMs] + [Motion.enterEasing]（减速落位）；退场走 [Motion.exitMs] +
+ * [Motion.exitEasing]（加速清出）——旧页先快速让出空间，新页随后稳稳落位，避免两页长时间半透明叠影。
  *
  * 视觉口径：
- * - 层级进入：新页从右侧轻推入（约屏宽 1/6）并淡入，旧页向左微移（约 1/8）并淡出；
+ * - 层级进入：新页从右侧轻推入（约屏宽 1/6）并淡入，旧页向左微移（约 1/8）并加速淡出；
  *   返回完全逆过程；
- * - 平级切换：交叉淡入淡出，无方向暗示，底栏保持不动；
- * - 共享元素配对页：页面本体只交叉淡化，共享元素自己变形，不与页面运动抢方向；
- * - 详情 ⇄ 播放：播放页从下方升起（约屏高 1/10），详情原地淡出微缩 0.98；返回反向。
+ * - 平级切换：新页淡入、旧页快速淡出，无方向暗示，底栏保持不动；
+ * - 共享元素配对页：页面本体只淡化让位，旧页更快退场，共享元素自己变形，不与页面运动抢方向；
+ * - 详情 ⇄ 播放：播放页从下方升起（约屏高 1/10），详情原地淡出微缩 0.98 并加速清出；返回反向。
  */
 @Immutable
 class PageTransitions(motion: Motion, private val pageMotion: PageMotion) {
-    private val durationMs: Int = motion.standardMs
-    private val easing: Easing = motion.enterEasing
+    private val enterMs: Int = motion.standardMs
+    private val exitMs: Int = motion.exitMs
+    private val enterCurve: Easing = motion.enterEasing
+    private val exitCurve: Easing = motion.exitEasing
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
-                fadeIn(tween(durationMs, easing = easing))
-            PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
-                slideInVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
-            PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
-                slideInHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
+                fadeIn(tween(enterMs, easing = enterCurve))
+            PageTransitionKind.Stage -> fadeIn(tween(enterMs, easing = enterCurve)) +
+                slideInVertically(tween(enterMs, easing = enterCurve)) { height -> height / 10 }
+            PageTransitionKind.Push -> fadeIn(tween(enterMs, easing = enterCurve)) +
+                slideInHorizontally(tween(enterMs, easing = enterCurve)) { width -> width / 6 }
         }
     }
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
-                fadeOut(tween(durationMs, easing = easing))
-            PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
-                scaleOut(tween(durationMs, easing = easing), targetScale = StageExitScale)
-            PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
-                slideOutHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
+                fadeOut(tween(exitMs, easing = exitCurve))
+            PageTransitionKind.Stage -> fadeOut(tween(exitMs, easing = exitCurve)) +
+                scaleOut(tween(exitMs, easing = exitCurve), targetScale = StageExitScale)
+            PageTransitionKind.Push -> fadeOut(tween(exitMs, easing = exitCurve)) +
+                slideOutHorizontally(tween(exitMs, easing = exitCurve)) { width -> -width / 8 }
         }
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
-                fadeIn(tween(durationMs, easing = easing))
-            PageTransitionKind.Stage -> fadeIn(tween(durationMs, easing = easing)) +
-                scaleIn(tween(durationMs, easing = easing), initialScale = StageExitScale)
-            PageTransitionKind.Push -> fadeIn(tween(durationMs, easing = easing)) +
-                slideInHorizontally(tween(durationMs, easing = easing)) { width -> -width / 8 }
+                fadeIn(tween(enterMs, easing = enterCurve))
+            PageTransitionKind.Stage -> fadeIn(tween(enterMs, easing = enterCurve)) +
+                scaleIn(tween(enterMs, easing = enterCurve), initialScale = StageExitScale)
+            PageTransitionKind.Push -> fadeIn(tween(enterMs, easing = enterCurve)) +
+                slideInHorizontally(tween(enterMs, easing = enterCurve)) { width -> -width / 8 }
         }
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kindOf()) {
             PageTransitionKind.Tab, PageTransitionKind.SharedElement, PageTransitionKind.Fade ->
-                fadeOut(tween(durationMs, easing = easing))
-            PageTransitionKind.Stage -> fadeOut(tween(durationMs, easing = easing)) +
-                slideOutVertically(tween(durationMs, easing = easing)) { height -> height / 10 }
-            PageTransitionKind.Push -> fadeOut(tween(durationMs, easing = easing)) +
-                slideOutHorizontally(tween(durationMs, easing = easing)) { width -> width / 6 }
+                fadeOut(tween(exitMs, easing = exitCurve))
+            PageTransitionKind.Stage -> fadeOut(tween(exitMs, easing = exitCurve)) +
+                slideOutVertically(tween(exitMs, easing = exitCurve)) { height -> height / 10 }
+            PageTransitionKind.Push -> fadeOut(tween(exitMs, easing = exitCurve)) +
+                slideOutHorizontally(tween(exitMs, easing = exitCurve)) { width -> width / 6 }
         }
     }
 
